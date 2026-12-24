@@ -1,0 +1,83 @@
+FROSTGRENZE  (Arbeitstitel)  -  Prototyp
+Koop-Winter-Survival für 2 Spieler (bis zu 4 können beitreten)
+
+
+STARTEN
+  Windows: ZIP entpacken, Frostgrenze.exe starten. Eine Installation ist nicht
+           nötig. Falls Windows warnt ("Der Computer wurde durch Windows
+           geschützt"): "Weitere Informationen", dann "Trotzdem ausführen". Die
+           Warnung kommt, weil das Programm nicht signiert ist.
+  Das Spiel braucht eine Grafikkarte mit Vulkan oder Direct3D 12.
+  Updates: Das Spiel sucht bei jedem Start nach einer neuen Version, lädt sie
+           und startet sich neu. Ihr startet immer dieselbe Frostgrenze.exe.
+           Frostgrenze.exe und Frostgrenze.pck müssen im selben Ordner bleiben.
+           Ohne Internet startet einfach die vorhandene Version.
+  Ruckelt es: im Menü "Grafik" auf Niedrig stellen.
+
+
+ZUSAMMEN SPIELEN
+  Einer hostet, die anderen treten bei. Alle brauchen dieselbe Version.
+  1. Host: "Neues Spiel hosten". Fragt die Windows-Firewall, Zugriff erlauben.
+  2. Host: Esc drücken. Dort stehen die Adressen, die Mitspieler eingeben.
+  3. Mitspieler: Adresse unter "Adresse des Hosts" eintragen, "Beitreten".
+
+  Gleiches Netzwerk (WLAN/LAN):
+    Die Adresse nehmen, die meist mit 192.168. beginnt.
+  Übers Internet, Weg A:
+    Das Spiel bittet den Router des Hosts beim Hosten, Port 24555 (UDP) zu
+    öffnen (UPnP). Klappt das, steht im Esc-Menü eine Internet-Adresse.
+    Beim Verlassen schließt das Spiel den Port wieder.
+    Sonst Port 24555 UDP von Hand im Router auf den Host-PC weiterleiten.
+  Übers Internet, Weg B (meist am einfachsten, wenn A nicht klappt):
+    Beide installieren ein privates VPN, zum Beispiel Tailscale oder Radmin
+    VPN, und der Mitspieler gibt die VPN-Adresse des Hosts ein.
+
+  Im Spiel gibt es keinen Sprachchat. Für das Rätsel solltet ihr nebenher
+  telefonieren oder Discord benutzen.
+
+
+STEUERUNG
+  WASD laufen            Umschalt rennen        Leertaste springen
+  Linksklick angreifen   Rechtsklick zielen     R nachladen
+  1 Gewehr   2 Axt       F Lampe                E benutzen (oft halten)
+  G essen                H verbinden            Tab Ausrüstung
+  B bauen: Mausrad wählt das Teil, Q dreht, Linksklick baut, X reißt ab
+  Esc Menü (das Spiel läuft dabei weiter)
+
+
+SO ÜBERLEBT IHR
+  - Unten links steht eure Körpertemperatur. Wind, Nässe, Nacht und Sturm kühlen
+    euch aus. Wände und Dach halten Wind ab, Feuer und Ofen wärmen und trocknen.
+  - Mit der Startkleidung wird es im Freien nach etwa 10 Minuten gefährlich, im
+    Sturm nach etwa 5. Mit guter Kleidung haltet ihr dort dreimal so lange durch.
+  - Holz: mit der Axt Bäume fällen. Stoff, Schrott, Patronen und Konserven liegen
+    in Kisten in der Hütte, im Lager, auf dem Hof und am Steg.
+  - Lagerfeuer, Wände, Dach, Ofen, Truhe und Werkbank baut ihr mit B. An der
+    Werkbank näht ihr Kleidung und stellt Patronen her.
+  - Nachts und bei Alarm kommen die Erfrorenen. Kopftreffer lohnen sich.
+  - Geht jemand zu Boden: hingehen und E halten.
+
+
+DAS RÄTSEL: RELAISSTATION 7
+  Im Nordosten, am roten Licht auf dem Mast zu erkennen. Es braucht zwei Leute,
+  die miteinander reden. Tipp unten nur lesen, wenn ihr feststeckt.
+  Wer allein spielt, bekommt an beiden Stellen etwas mehr Zeit und schafft es
+  mit Laufen.
+
+
+
+
+
+
+  TIPP: Die beiden Kurbeln außen müssen gleichzeitig gedreht werden. Drinnen
+  zeigt der Prüfstand das Lampenmuster nur, solange jemand den Knopf hält. Die
+  andere Person stellt danach im Nebenraum die Schalter und zieht den Hebel.
+  Ein falsches Muster löst Alarm aus.
+
+
+SPIELSTAND
+  Der Host speichert automatisch und beim Verlassen über das Esc-Menü. Weiter
+  geht es mit "Gespeicherte Welt hosten". Mitspieler behalten ihre Sachen, wenn
+  sie wieder denselben Namen eintragen.
+  Ein neues Spiel überschreibt die gespeicherte Welt.
+  Windows-Ordner: %APPDATA%\Godot\app_userdata\Frostgrenze

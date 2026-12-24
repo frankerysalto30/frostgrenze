@@ -1,0 +1,21 @@
+# Frostgrenze (Arbeitstitel)
+Koop-Winter-Survival in Egoperspektive, Prototyp für Windows.
+
+**Spielen:** [Frostgrenze-Windows.zip herunterladen](https://github.com/frankerysalto30/frostgrenze/releases/latest/download/Frostgrenze-Windows.zip), entpacken, `Frostgrenze.exe` starten. Danach aktualisiert sich das Spiel bei jedem Start selbst. Anleitung: [ANLEITUNG.txt](ANLEITUNG.txt)
+
+## Neue Version veröffentlichen
+`config/version` in `project.godot` erhöhen und nach `main` pushen. GitHub baut, testet unter Windows und veröffentlicht. Ohne neue Versionsnummer passiert nichts. Wechselt die Godot-Version, müssen alle einmal die ZIP neu laden, sonst reicht das automatische Update.
+
+## Aufbau
+Godot 4.8, GDScript. Projektordner in Godot öffnen und starten.
+- `scripts/start.gd`: Update beim Spielstart
+- `scripts/world.gd`: Welt, Netzwerk (Host entscheidet; `c_*` Bitte an Host, `s_*` Entscheidung an alle, `p_*` Spieler an alle), Spielstand
+- `scripts/build.gd` Bauteile, `station.gd` Rätsel, `weather.gd` Wetter, `player.gd` und `enemy.gd` Figuren, `places.gd` Orte und Beute, `game.gd` Gegenstände, Einstellungen, Verbindung
+- `tools/`: Blender- und Python-Skripte für Modelle, Texturen und Geräusche (Pfade darin zeigen auf den ursprünglichen Bauordner)
+
+## Tests
+Argumente nach `--path . --headless --`:
+- zu zweit: `--host --test=coop --name=Anna --nospawn --profile=ctA`, gleichzeitig `--join=127.0.0.1 --test=coop --name=Ben --profile=ctB`
+- einzeln: `--host --test=solo --part=walk|reach|cold|fight --nospawn --bot`
+
+Lizenzen der verwendeten Grafiken: [LIZENZEN.txt](LIZENZEN.txt)

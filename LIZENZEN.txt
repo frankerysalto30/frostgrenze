@@ -1,0 +1,41 @@
+FROSTGRENZE - verwendete Werke
+
+Alle fremden Grafiken stehen unter CC0 1.0 (gemeinfrei, auch für kommerzielle
+Spiele, ohne Pflicht zur Namensnennung). Trotzdem danke an:
+
+Quaternius (CC0): Grundfigur, Grundmodell des Gewehrs ("50 Low Poly Guns"),
+  Bewegungen (Universal Animation Library 1 und 2). Figur und Gewehr wurden
+  umgebaut. Bezogen über die GitHub-Repositorys Touhid-HZ/shooter-asset-library
+  und IAFahim/humanoid-clips.
+ambientCG (CC0): Bark007, Bricks066, Concrete012, Concrete044D,
+  CorrugatedSteel005, DiamondPlate008A, Metal047B, Metal063, Planks023A,
+  Rock030, Snow006, Wood060, WoodSiding008. Bezogen über die GitHub-Repositorys
+  petroulacl/fps-buildings-env-kit, Seerban/godot-vehicle,
+  UPTPC/olimpiadas-programacion-juegos-2-apex-labs und
+  Yni-Viar/scp-continued-path.
+
+Für dieses Projekt neu erstellt: Axt, Kleidung, Bäume, Felsen, Gebäude, Gelände,
+Zweig-, Gras-, Frost- und Schneetexturen, alle Geräusche, alle Shader, der Code.
+
+Godot Engine 4.8 (MIT-Lizenz):
+Copyright (c) 2014-present Godot Engine contributors (see AUTHORS.md).
+Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+Weitere Bestandteile der Engine: https://godotengine.org/license

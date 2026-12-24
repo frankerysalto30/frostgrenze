@@ -1,0 +1,392 @@
+class_name Player
+extends CharacterBody3D
+## Eigener Spieler (Steuerung, Werte, Waffen, Bauen) oder Abbild eines Mitspielers (nur Darstellung)
+const WALK:=3.4
+const RUN:=5.7
+const GUN_MAG:=5
+var pid:=1
+var pname:=""
+var mine:=false
+var color:=Color(0.10,0.13,0.10)
+# Werte
+var hp:=100.0
+var body:=36.9
+var wet:=0.0
+var stamina:=100.0
+var inv:={"wood":6,"scrap":0,"cloth":0,"ammo":10,"food":1,"bandage":1}
+var cloth:={"head":0,"body":0,"hands":0,"feet":0}
+var mag:=5
+var downed:=false
+var down_t:=0.0
+# Umgebung
+var shelter:=0.0
+var roofed:=false
+var feels:=-10.0
+var heat:=0.0
+# Steuerung
+var cam:Camera3D
+var yaw:=0.0
+var pitch:=0.0
+var wpn:=1        # 1 Gewehr, 2 Axt
+var vm:={}
+var vmr:Node3D
+var aim:=0.0
+var busy:=0.0
+var act_kind:=""
+var recoil:=0.0
+var swing_hit:=false
+var bob:=0.0
+var step_d:=0.0
+var wall_near:=0.0
+var light:SpotLight3D
+var torch:=false
+var target:Act
+var hold_t:=0.0
+var holding:Act
+var revive_t:=0.0
+var muzzle:OmniLight3D
+var hurt_fx:=0.0
+var shiver_t:=0.0
+var env_t:=0.0
+var send_t:=0.0
+var regen_block:=0.0
+var lock:=false     # Menue offen
+var build_i:=-1
+var ghost:MeshInstance3D
+var ghost_t:=""
+var ghost_ok:=false
+var ghost_xf:=Transform3D()
+var ghost_rot:=0.0
+var ghost_msg:=""
+var spawn_grace:=2.0
+# Abbild
+var hum:Human
+var net_pos:=Vector3.ZERO
+var net_yaw:=0.0
+var net_speed:=0.0
+var tag:Label3D
+var gun3:Node3D
+var axe3:Node3D
+var anim_t:=0.0
+
+func _ready()->void:
+	collision_layer=2; collision_mask=1; floor_max_angle=deg_to_rad(50); floor_snap_length=0.35
+	var cs:=CollisionShape3D.new(); var c:=CapsuleShape3D.new(); c.radius=0.32; c.height=1.8; cs.shape=c; cs.position.y=0.9; add_child(cs)
+	light=SpotLight3D.new(); light.light_color=Color(1.0,0.93,0.80); light.light_energy=5.5; light.spot_range=34; light.spot_angle=27; light.spot_angle_attenuation=0.8; light.spot_attenuation=0.9; light.shadow_enabled=true; light.light_volumetric_fog_energy=0.6; light.visible=false
+	if mine: _setup_own()
+	else:
+		_setup_other()
+func _setup_own()->void:
+	cam=Camera3D.new(); cam.fov=Game.cfg.fov; cam.near=0.04; cam.far=700; cam.position.y=1.68; add_child(cam); cam.current=true; cam.add_child(light); light.position=Vector3(0.22,-0.18,0.1); light.rotation_degrees=Vector3(-1.5,1,0)
+	vmr=Node3D.new(); cam.add_child(vmr)
+	for k in [[1,"fp_rifle"],[2,"fp_axe"]]:
+		var n:Node3D=(load("res://assets/models/%s.glb"%k[1]) as PackedScene).instantiate(); n.rotation.y=PI; var h:=Node3D.new(); h.add_child(n); vmr.add_child(h); vm[k[0]]=h; dress(n)
+	muzzle=OmniLight3D.new(); muzzle.light_color=Color(1,0.75,0.4); muzzle.omni_range=12; muzzle.light_energy=0; muzzle.position=Vector3(0.12,-0.1,-1.2); cam.add_child(muzzle)
+	ghost=MeshInstance3D.new(); ghost.visible=false; ghost.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; World.add_child(ghost); show_weapon()
+func dress(n:Node)->void:
+	for m in n.find_children("*","MeshInstance3D",true,false):
+		m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for i in m.mesh.get_surface_count():
+			var mn:String=(m.mesh.surface_get_material(i) as Material).resource_name; m.set_surface_override_material(i,weapon_mat(mn))
+static var wm:={}
+static func weapon_mat(n:String)->Material:
+	if wm.has(n): return wm[n]
+	var r:Material
+	match n:
+		"M_Gloves": r=Human.cloth(Color(0.075,0.055,0.04),0.7); r.set_shader_parameter("frost",0.0); r.set_shader_parameter("weave",0.4)
+		"M_Parka": r=Human.cloth(Color(0.10,0.13,0.10)); r.set_shader_parameter("frost",0.0)
+		"Material_2","Material_4","GunWood": r=Mats.surf("w_wood","Wood060",{"scale":5.0,"normal_strength":0.3,"tint":Color(0.44,0.26,0.16),"saturation":0.9,"local_space":true,"rough_add":-0.15,"swap_xy":true})
+		"Edge": r=Mats.surf("w_edge","Metal063",{"scale":3.0,"tint":Color(0.85,0.87,0.9),"metallic":0.9,"local_space":true,"rough_add":0.1})
+		_: r=Mats.surf("w_metal","Metal063",{"scale":2.5,"tint":Color(0.20,0.20,0.21),"metallic":0.85,"local_space":true,"rough_add":0.16})
+	if not n.begins_with("Material") : wm[n]=r
+	return r
+func _setup_other()->void:
+	hum=Human.new(); add_child(hum); add_child(light); light.position=Vector3(0.2,1.55,-0.25); color=[Color(0.10,0.13,0.10),Color(0.09,0.12,0.17),Color(0.17,0.10,0.07),Color(0.14,0.13,0.09)][World.pidx(pid)%4]; hum.player_look(cloth,color)
+	gun3=(load("res://assets/models/rifle.glb") as PackedScene).instantiate(); axe3=(load("res://assets/models/axe.glb") as PackedScene).instantiate()
+	for g in [gun3,axe3]: hum.hand.add_child(g); dress(g); for m in g.find_children("*","MeshInstance3D",true,false): m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	tag=Label3D.new(); tag.text=pname; tag.billboard=BaseMaterial3D.BILLBOARD_ENABLED; tag.position.y=2.12; tag.pixel_size=0.0032; tag.font_size=40; tag.outline_size=8; tag.modulate=Color(0.9,0.9,0.85,0.8); add_child(tag); net_pos=position
+func show_weapon()->void: for k in vm: vm[k].visible=(k==wpn and build_i<0)
+func insul()->float:
+	var s:=0.0
+	for k in cloth:
+		s+=Game.INSUL[k][cloth[k]]
+	return s
+func data()->Dictionary: return {"inv":inv,"cloth":cloth,"hp":hp,"body":body,"wet":wet,"mag":mag,"pos":position}
+func load_data(d:Dictionary)->void:
+	for k in d.get("inv",{}): inv[k]=d.inv[k]
+	cloth.merge(d.get("cloth",{}),true); hp=maxf(30,d.get("hp",100)); body=maxf(35.5,d.get("body",36.9)); wet=d.get("wet",0.0); mag=d.get("mag",5); if d.has("pos"): position=d.pos+Vector3(0,0.3,0)
+
+func _process(d:float)->void:
+	if not mine: _other(d); return
+	_vitals(d); _view(d); _interact(d); _building(d)
+	send_t-=d
+	if send_t<=0: send_t=0.05; World.p_state.rpc(position,yaw,pitch,Vector2(velocity.x,velocity.z).length() if is_on_floor() else -1.0,wpn if build_i<0 else 0,torch,downed,cloth)
+func _unhandled_input(e:InputEvent)->void:
+	if not mine or lock: return
+	if e is InputEventMouseMotion and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
+		var s:float=0.0021*Game.cfg.sens*lerpf(1.0,0.6,aim); yaw-=e.relative.x*s; pitch=clampf(pitch-e.relative.y*s,-1.5,1.5); return
+	if downed: return
+	if e is InputEventMouseButton and e.pressed and build_i>=0:
+		if e.button_index==MOUSE_BUTTON_WHEEL_UP: set_build(posmod(build_i+1,Build.ORDER.size()))
+		elif e.button_index==MOUSE_BUTTON_WHEEL_DOWN:
+			set_build(posmod(build_i-1,Build.ORDER.size()))
+		elif e.button_index==MOUSE_BUTTON_LEFT:
+			place()
+		elif e.button_index==MOUSE_BUTTON_RIGHT:
+			set_build(-1)
+		return
+	if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]: switch(3-wpn)
+	if e.is_action_pressed("w1"): switch(1)
+	if e.is_action_pressed("w2"): switch(2)
+	if e.is_action_pressed("reload"): reload()
+	if e.is_action_pressed("light"): torch=not torch; light.visible=torch; Sfx.ui("empty",-12)
+	if e.is_action_pressed("build"): set_build(-1 if build_i>=0 else 0)
+	if e.is_action_pressed("rotate"): ghost_rot+=PI/4
+	if e.is_action_pressed("heal"): heal()
+	if e.is_action_pressed("eat"): eat()
+	if e.is_action_pressed("demolish") and build_i>=0: demolish()
+func switch(w:int)->void:
+	if act_kind=="reload" or busy>0.3: return
+	set_build(-1); if wpn!=w: wpn=w; busy=0.35; act_kind="draw"; Sfx.ui("pickup",-10)
+	show_weapon()
+func _physics_process(d:float)->void:
+	if not mine: return
+	spawn_grace-=d; var mv:=Vector2.ZERO; var cold:=clampf((35.2-body)/3.0,0,1)
+	if not lock and not downed: mv=Input.get_vector("left","right","fwd","back")
+	var run:=Input.is_action_pressed("sprint") and mv.y<-0.1 and stamina>1.0 and aim<0.3 and not lock and not downed
+	var sp:=(RUN if run else WALK)*(1.0-0.38*cold)*lerpf(1.0,0.55,aim); var dir:=Vector3(mv.x,0,mv.y).rotated(Vector3.UP,yaw)
+	stamina=clampf(stamina+(-11.0 if run and mv.length()>0.1 else 9.0*(1.0-0.5*cold))*d,0,100)
+	if run: wet=minf(100,wet+d*0.10)
+	var acc:=11.0 if is_on_floor() else 2.5; velocity.x=lerpf(velocity.x,dir.x*sp,minf(1,acc*d)); velocity.z=lerpf(velocity.z,dir.z*sp,minf(1,acc*d))
+	if is_on_floor():
+		if Input.is_action_just_pressed("jump") and not lock and not downed and stamina>8: velocity.y=4.7; stamina-=6
+	else:
+		velocity.y-=13.5*d
+	var vy:=velocity.y; _step_up(d); move_and_slide()
+	if is_on_floor() and vy<-11.0 and spawn_grace<0: hurt((-vy-10.0)*9.0,Vector3.ZERO)
+	if position.y<World.ter.height(position.x,position.z)-1.5: position.y=World.ter.height(position.x,position.z)+0.2; velocity.y=0
+	var fs:=Vector2(velocity.x,velocity.z).length()
+	if is_on_floor() and fs>0.6:
+		step_d+=fs*d; bob+=fs*d*2.1
+		if step_d>(1.9 if run else 1.45): step_d=0; footstep(1.0 if run else 0.6)
+func _step_up(_d:float)->void:
+	# kleine Stufen (Fundament, Schwelle) hochsteigen
+	var h:=Vector3(velocity.x,0,velocity.z); if not is_on_floor() or h.length()<0.5: return
+	var m:=h.normalized()*0.12
+	if test_move(global_transform,m):
+		for s in [0.2,0.38,0.52]:
+			var up:=global_transform.translated(Vector3(0,s,0))
+			if not test_move(global_transform,Vector3(0,s,0)) and not test_move(up,m*2.0):
+				var r:=ray(global_position+m*3.5+Vector3(0,s+0.05,0),Vector3.DOWN,s+0.1,1)
+				if r and r.normal.y>0.75: position.y+=s; return
+func ray(o:Vector3,dir:Vector3,l:float,mask:int)->Dictionary:
+	var q:=PhysicsRayQueryParameters3D.create(o,o+dir*l,mask,[get_rid()]); return get_world_3d().direct_space_state.intersect_ray(q)
+func footstep(v:float)->void:
+	var r:=ray(position+Vector3(0,0.3,0),Vector3.DOWN,0.8,1); var wood:bool=not r.is_empty() and r.collider.name!="Ground"; Sfx.at("%s%d"%["wood" if wood else "snow",randi()%(3 if wood else 4)],position,linear_to_db(v)-7.0,18.0)
+
+func _vitals(d:float)->void:
+	env_t-=d
+	if env_t<=0: env_t=0.25; _sense()
+	var wx:Weather=World.wx; var ex:=1.0-shelter; var eff:=wx.temp-wx.wind()*15.0*ex+shelter*7.0; feels=eff+heat
+	var comfort:=9.0-insul()*2.45+wet*0.13; var dl:=feels-comfort
+	if not downed:
+		if dl<0: body-=minf(0.028,-dl*0.00046)*d
+		else:
+			body=move_toward(body,37.0,minf(0.06,dl*0.0036)*d)
+	body=clampf(body,24.0,37.2)
+	if not roofed: wet=minf(100,wet+d*(0.22*wx.storm+0.015))
+	wet=maxf(0,wet-d*(heat*0.035+(0.12 if roofed else 0.0)))
+	if body<32.5 and not downed: damage((32.5-body)*0.55*d+0.25*d)
+	regen_block-=d
+	if body>35.8 and regen_block<=0 and hp<100 and not downed: hp=minf(100,hp+0.55*d)
+	wx.indoor=move_toward(wx.indoor,shelter if roofed else 0.0,d*0.9); hurt_fx=move_toward(hurt_fx,0,d*1.4)
+	shiver_t-=d
+	if body<35.0 and shiver_t<=0 and not downed: shiver_t=randf_range(4,8); Sfx.ui("shiver",-9)
+	if hp<30 and fmod(Time.get_ticks_msec()/1000.0,1.0)<d and not downed: Sfx.ui("heart",-6)
+	if downed:
+		down_t-=d
+		if down_t<=0: respawn()
+func _sense()->void:
+	var o:=position+Vector3(0,1.4,0); var b:=0
+	for i in 8: var a:=TAU*i/8; if ray(o,Vector3(cos(a),0.06,sin(a)),7.0,1): b+=1
+	roofed=not ray(o,Vector3.UP,9.0,1).is_empty(); shelter=clampf(b/8.0*(0.62 if roofed else 0.38)+(0.38 if roofed else 0.0),0,1); if roofed and b>=7: shelter=1.0
+	heat=0.0
+	for s in World.structs.values(): if s.fuel>0: heat=maxf(heat,s.heat(position+Vector3(0,0.5,0)))
+	if World.pz.powered and World.st.to_local(position).abs().x<8 and absf(World.st.to_local(position).z+1)<6: heat=maxf(heat,30.0)
+func hurt(a:float,from:Vector3)->void:
+	if downed or spawn_grace>0: return
+	hurt_fx=minf(1.0,hurt_fx+0.35+a/60.0); recoil+=0.03; regen_block=9.0; Sfx.ui("hurt",-6); damage(a)
+	if from!=Vector3.ZERO: velocity+=(position-from).normalized()*2.5
+func damage(a:float)->void:
+	hp-=a
+	if hp<=0 and not downed:
+		hp=0; downed=true; down_t=45.0 if World.players.size()>1 else 4.0; set_build(-1); release(); World.hud.msg("Du bist am Boden. %s"%("Dein Mitspieler kann dir aufhelfen." if World.players.size()>1 else ""),5)
+func revive()->void: if downed: downed=false; hp=35; body=maxf(body,34.5); spawn_grace=2.0; World.hud.msg("Du bist wieder auf den Beinen.",3)
+func respawn()->void:
+	downed=false; hp=70; body=36.5; wet=0; spawn_grace=4.0; velocity=Vector3.ZERO
+	for k in ["wood","scrap","cloth","ammo"]: inv[k]=int(ceil(inv[k]*0.5))
+	position=World.spawn_pos(); World.hud.msg("Du wachst in der Hütte auf. Die Hälfte deiner Vorräte ist verloren.",6)
+func heal()->void: if inv.bandage>0 and hp<98: inv.bandage-=1; hp=minf(100,hp+45); Sfx.ui("pickup"); World.hud.msg("Verband angelegt",2)
+func eat()->void: if inv.food>0: inv.food-=1; hp=minf(100,hp+15); body=minf(37.0,body+0.7); stamina=100; Sfx.ui("empty",-6); World.hud.msg("Konserve gegessen: +0,7 °C",2)
+func give(it:Dictionary)->void:
+	var a:=PackedStringArray()
+	for k in it:
+		if k=="parka":
+			if cloth.body<3: cloth.body=3; a.append("Polar-Parka")
+			else: inv.cloth+=6; a.append("+6 Stoff")
+		else: inv[k]=inv.get(k,0)+it[k]; a.append("+%d %s"%[it[k],Game.ITEMS[k]])
+	if a.size(): World.hud.toast(", ".join(a)); Sfx.ui("pickup",-4)
+func has(c:Dictionary)->bool:
+	for k in c:
+		if inv.get(k,0)<c[k]:
+			return false
+	return true
+func pay(c:Dictionary)->void: for k in c: inv[k]-=c[k]
+func add_fuel(s:Structure)->void:
+	if inv.wood<1: World.hud.msg("Kein Holz. Mit der Axt (2) Bäume fällen.",3); return
+	if s.fuel>540: World.hud.msg("Mehr passt nicht hinein.",2); return
+	inv.wood-=1; World.c_fuel.rpc_id(1,s.id); Sfx.ui("wood1",-6)
+
+func _interact(d:float)->void:
+	if lock or downed: target=null; release(); World.hud.prompt("",0); return
+	var o:=cam.global_position; var f:=-cam.global_basis.z; target=null; revive_t=maxf(0,revive_t-d*2)
+	for p in World.players.values():
+		if p!=self and p.downed and p.position.distance_to(position)<2.3 and f.dot((p.position+Vector3(0,0.5,0)-o).normalized())>0.6:
+			World.hud.prompt("[E] halten: %s aufhelfen"%p.pname,revive_t/3.0)
+			if Input.is_action_pressed("use"): revive_t+=d*3; if revive_t>=3.0: revive_t=0; World.c_revive.rpc_id(1,p.pid)
+			return
+	target=find_target(o,f)
+	if holding and (holding!=target or not Input.is_action_pressed("use")): release()
+	var txt:String=target.label.call() if target else ""
+	if txt=="": hold_t=0; World.hud.prompt("",0); return
+	if target.held.is_valid():
+		if Input.is_action_just_pressed("use"): holding=target; target.held.call(true)
+		World.hud.prompt("[E] "+txt,1.0 if holding else 0.0); return
+	if target.hold<=0:
+		World.hud.prompt("[E] "+txt,0); if Input.is_action_just_pressed("use"): target.use.call()
+	else:
+		if Input.is_action_pressed("use"):
+			hold_t+=d
+			if hold_t>=target.hold:
+				hold_t=-0.6; target.use.call()
+		else:
+			hold_t=0
+		World.hud.prompt("[E] halten: "+txt,maxf(0,hold_t)/target.hold)
+func find_target(o:Vector3,f:Vector3)->Act:
+	var r:=ray(o,f,2.7,9)
+	if r.is_empty(): return null
+	if r.collider is Act: return r.collider
+	# Act liegt oft im Inneren des Gegenstands: ein Stueck weiter suchen
+	var r2:=ray(o,f,minf(2.7,o.distance_to(r.position)+0.75),8)
+	return r2.collider if r2 and r2.collider is Act else null
+func release()->void:
+	if holding:
+		if is_instance_valid(holding):
+			holding.held.call(false)
+	holding=null
+
+func _view(d:float)->void:
+	var cold:=clampf((35.0-body)/2.5,0,1); recoil=lerpf(recoil,0,minf(1,d*9)); var t:=Time.get_ticks_msec()/1000.0; var fs:=Vector2(velocity.x,velocity.z).length(); var mvk:=clampf(fs/WALK,0,1.4) if is_on_floor() else 0.0
+	rotation.y=yaw; var shake:=Vector2(sin(t*31.0),cos(t*27.0))*0.0022*cold
+	cam.rotation=Vector3(pitch+recoil*0.9+shake.x,shake.y,sin(bob*0.5)*0.004*mvk); cam.position=Vector3(sin(bob*0.5)*0.022*mvk*(1-aim),1.68+absf(sin(bob*0.5))*0.035*mvk*(1-aim*0.8),0)
+	if downed: cam.position.y=0.45; cam.rotation.z=0.5
+	var can:=not lock and not downed and build_i<0 and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED or Game.args.has("bot")
+	var want:=1.0 if can and wpn==1 and Input.is_action_pressed("aim") and act_kind!="reload" else 0.0; aim=move_toward(aim,want,d*5.0); cam.fov=lerpf(Game.cfg.fov,Game.cfg.fov*0.66,smoothstep(0,1,aim))
+	var w:=ray(cam.global_position,-cam.global_basis.z,1.15,1); wall_near=lerpf(wall_near,1.0-cam.global_position.distance_to(w.position)/1.15 if w else 0.0,minf(1,d*9))
+	busy=maxf(0,busy-d); if busy<=0 and act_kind!="": if act_kind=="reload": _reloaded()
+	if busy<=0: act_kind=""
+	if can and busy<=0 and Input.is_action_pressed("fire") and not Game.args.has("bot"): attack()
+	# Haltung der Waffe
+	var sway:=Vector3(sin(bob*0.5)*0.010,-absf(cos(bob*0.5))*0.009,0)*mvk*(1-aim*0.85)+Vector3(sin(t*1.1)*0.0016,sin(t*1.7)*0.0022,0)*(1-aim*0.6)+Vector3(shake.x,shake.y,0)*1.5
+	var p:=sway; var rot:=Vector3.ZERO
+	if wpn==1:
+		p+=Vector3(-0.1200,0.0985,0.06)*smoothstep(0,1,aim)+Vector3(0,-recoil*0.05,recoil*0.55); rot.x=recoil*0.8
+		if act_kind=="bolt": var k:=sin(clampf((0.95-busy)/0.95,0,1)*PI); rot.z-=k*0.22; rot.x-=k*0.05; p+=Vector3(-0.01,-0.03,0.05)*k
+		if act_kind=="reload": var k:=smoothstep(0,0.25,2.3-busy)*smoothstep(0,0.3,busy); rot+=Vector3(0.35,0.35,-0.55)*k; p+=Vector3(-0.05,-0.06+sin(t*7)*0.008,0.05)*k
+		if fs>WALK+0.6 and aim<0.1: rot+=Vector3(-0.16,0.42,0.12); p+=Vector3(-0.03,-0.06,0.02)
+	else:
+		if act_kind=="swing":
+			var q:=1.0-busy/0.72; var wind_up:=smoothstep(0.0,0.30,q)*(1.0-smoothstep(0.30,0.46,q)); var hit:=smoothstep(0.30,0.46,q)*(1.0-smoothstep(0.55,1.0,q))
+			rot+=Vector3(0.62,-0.20,-0.30)*wind_up+Vector3(-1.05,0.35,0.40)*hit; p+=Vector3(0.05,0.12,0.10)*wind_up+Vector3(-0.17,-0.05,-0.14)*hit
+			if q>0.40 and not swing_hit: swing_hit=true; _axe_hit()
+	if act_kind=="draw": p.y-=0.35*busy/0.35
+	rot.x-=wall_near*0.75; p+=Vector3(0,-0.05,0.16)*wall_near
+	var h:Node3D=vm[wpn]; h.position=h.position.lerp(p,minf(1,d*18)); h.rotation=h.rotation.lerp(rot,minf(1,d*18)); muzzle.light_energy=lerpf(muzzle.light_energy,0,minf(1,d*22))
+func attack()->void:
+	if wpn==1:
+		if mag>0: shoot()
+		elif inv.ammo>0: reload()
+		else: busy=0.4; Sfx.ui("empty"); World.hud.msg("Keine Patronen mehr",2)
+	elif stamina>5:
+		busy=0.72; act_kind="swing"; swing_hit=false; stamina-=7; Sfx.ui("swing",-6); World.p_anim.rpc("swing")
+func shoot()->void:
+	mag-=1; busy=0.95; act_kind="bolt"; recoil=0.085; muzzle.light_energy=9
+	get_tree().create_timer(0.28).timeout.connect(func()->void: if World.running: Sfx.ui("bolt",-9))
+	var sp:=lerpf(0.034,0.0012,aim)+clampf(velocity.length()/RUN,0,1)*0.02; var f:=(-cam.global_basis.z+cam.global_basis.x*randf_range(-sp,sp)+cam.global_basis.y*randf_range(-sp,sp)).normalized(); var o:=cam.global_position
+	var r:=ray(o,f,260,1|4); var e:Vector3=r.position if r else o+f*260; World.p_shot.rpc(o+cam.global_basis*Vector3(0.12,-0.08,-1.1),e,r.normal if r else Vector3.UP,not r.is_empty() and not r.collider is Enemy)
+	if r and r.collider is Enemy: var hd:bool=r.position.y-r.collider.global_position.y>1.50; World.c_hit.rpc_id(1,r.collider.id,150.0 if hd else 58.0,f); World.hud.hitmark(hd)
+func _axe_hit()->void:
+	var o:=cam.global_position; var f:=-cam.global_basis.z; var best:Enemy=null; var bd:=2.5
+	for e in World.enemies.values():
+		var v:Vector3=e.global_position+Vector3(0,1.2,0)-o; if v.length()<bd and f.dot(v.normalized())>0.72 and not e.dead: best=e; bd=v.length()
+	if best: World.c_hit.rpc_id(1,best.id,38.0,f); World.hud.hitmark(false); recoil=0.02; return
+	var r:=ray(o,f,2.5,1)
+	if r:
+		recoil=0.025
+		if r.collider.has_meta("tree"): World.c_chop.rpc_id(1,r.collider.get_meta("tree"),f)
+		World.p_impact.rpc(r.position,r.normal,"chop%d"%(randi()%3) if r.collider.has_meta("tree") or r.collider.has_meta("st") else "hit")
+func reload()->void:
+	if wpn!=1 or mag>=GUN_MAG or inv.ammo<=0 or busy>0: return
+	busy=2.3; act_kind="reload"; Sfx.ui("reload",-5)
+func _reloaded()->void: var n:=mini(GUN_MAG-mag,inv.ammo); mag+=n; inv.ammo-=n
+
+# ---------- Bauen ----------
+func set_build(i:int)->void:
+	build_i=i; if vm.size(): show_weapon()
+	if ghost: ghost.visible=i>=0
+	if World.hud: World.hud.build_changed(i)
+func _building(_d:float)->void:
+	if build_i<0: return
+	var ty:String=Build.ORDER[build_i]
+	if ghost_t!=ty: ghost_t=ty; ghost.mesh=Build.get_mesh(ty)
+	var o:=cam.global_position; var f:=-cam.global_basis.z; var r:=ray(o,f,6.0,1); var p:Vector3=r.position if r else o+f*5.0
+	var res:=World.snap(ty,p,yaw+ghost_rot,r); ghost_xf=res[0]; ghost_msg=res[1]; ghost_ok=ghost_msg=="" and has(Build.DEFS[ty].cost)
+	if ghost_msg=="" and not ghost_ok: ghost_msg="Es fehlt Material: "+Build.cost_text(Build.DEFS[ty].cost)
+	ghost.visible=true; ghost.global_transform=ghost_xf; ghost.scale=Vector3.ONE*1.005; ghost.material_override=Mats.get_m("ghost_ok" if ghost_ok else "ghost_bad")
+func place()->void:
+	if not ghost_ok: World.hud.msg(ghost_msg,2); Sfx.ui("empty",-6); return
+	var ty:String=Build.ORDER[build_i]; pay(Build.DEFS[ty].cost); World.c_build.rpc_id(1,ty,ghost_xf)
+func demolish()->void:
+	var r:=ray(cam.global_position,-cam.global_basis.z,5.0,16)
+	if r and r.collider.has_meta("st"): World.c_demolish.rpc_id(1,r.collider.get_meta("st"))
+	else:
+		World.hud.msg("Zum Abreißen ein gebautes Teil anschauen",2)
+
+# ---------- Mitspieler ----------
+func net(p:Vector3,y:float,pi:float,sp:float,w:int,l:bool,dn:bool,c:Dictionary)->void:
+	net_pos=p; net_yaw=y; pitch=pi; net_speed=sp; torch=l; downed=dn
+	if position.distance_to(p)>6: position=p
+	if wpn!=w: wpn=w
+	if c!=cloth: cloth=c.duplicate(); hum.player_look(cloth,color)
+func anim(n:String)->void: if hum: hum.play(n,1.3,true); anim_t=0.45
+func _other(d:float)->void:
+	var ov:=position; position=position.lerp(net_pos,minf(1,d*14)); yaw=lerp_angle(yaw,net_yaw,minf(1,d*14)); hum.rotation.y=yaw; light.visible=torch and not downed; light.rotation=Vector3(pitch,yaw,0); light.position=Vector3(0.2,1.55,0)+Basis(Vector3.UP,yaw)*Vector3(0,0,-0.45)
+	gun3.visible=wpn==1 and not downed; axe3.visible=wpn==2 and not downed; anim_t-=d; tag.modulate=Color(1,0.4,0.3) if downed else Color(0.9,0.9,0.85,0.8); tag.text=pname+(" (am Boden)" if downed else ""); tag.visible=true
+	var gb:=Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,pitch*0.8)*Basis(Vector3.UP,PI); gun3.global_transform=Transform3D(gb,hum.hand.global_position+gb*Vector3(0.0,0.05,0.06))
+	if axe_b==Basis(): var hb:=hum.sk.get_bone_global_rest(hum.sk.find_bone("hand_r")).basis.orthonormalized(); axe_b=hb.inverse()*Basis(Vector3(0,-1,0),Vector3(0,0,1),Vector3(-1,0,0)); axe_o=hb.inverse()*Vector3(-0.085,-0.03,-0.14)
+	axe3.transform=Transform3D(axe_b,axe_o)
+	if downed: hum.play("death"); return
+	if anim_t>0: return
+	var sf:="_gun" if wpn==1 else ("_axe" if wpn==2 else "")
+	if net_speed<0: hum.play("jump"+sf)
+	elif net_speed<0.4:
+		hum.play("idle"+sf)
+	elif net_speed<2.4:
+		hum.play("walk"+sf,maxf(0.7,net_speed/1.5))
+	elif net_speed<4.6:
+		hum.play("jog"+sf,net_speed/3.6)
+	else:
+		hum.play("sprint"+sf,net_speed/6.0)
+	hum.position=Vector3.ZERO; if ov==position: pass
+static var axe_b:=Basis()
+static var axe_o:=Vector3.ZERO

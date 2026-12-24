@@ -1,0 +1,103 @@
+class_name Build
+extends RefCounted
+## Bauteile: Kosten, Aussehen, Raster
+const G:=3.0
+const WH:=2.85
+const DEFS:={
+	"campfire":{"name":"Lagerfeuer","cost":{"wood":4},"hp":60,"info":"Wärmt im Umkreis von 7 m. Mit Holz nachlegen."},
+	"foundation":{"name":"Fundament","cost":{"wood":4},"hp":400,"info":"Grundfläche 3 × 3 m. Weitere rasten daneben ein."},
+	"wall":{"name":"Wand","cost":{"wood":4},"hp":300,"info":"Hält Wind ab."},
+	"window":{"name":"Fensterwand","cost":{"wood":4,"scrap":1},"hp":240,"info":"Sicht nach draußen, trotzdem windgeschützt."},
+	"door":{"name":"Türwand","cost":{"wood":5,"scrap":1},"hp":260,"info":"Mit E öffnen und schließen."},
+	"roof":{"name":"Dach / Decke","cost":{"wood":5},"hp":300,"info":"Hält Schnee ab. Darauf kann man weiterbauen."},
+	"stove":{"name":"Ofen","cost":{"scrap":6},"hp":300,"info":"Heizt stärker und länger als ein Lagerfeuer."},
+	"chest":{"name":"Truhe","cost":{"wood":6},"hp":200,"info":"Gemeinsames Lager für alle."},
+	"bench":{"name":"Werkbank","cost":{"wood":6,"scrap":4},"hp":200,"info":"Nötig für Kleidung und Munition."},
+	"spikes":{"name":"Barrikade","cost":{"wood":3},"hp":350,"info":"Bremst Angreifer aus."},
+	"lantern":{"name":"Laterne","cost":{"scrap":2},"hp":60,"info":"Licht für die Basis."},
+}
+const ORDER:=["campfire","foundation","wall","window","door","roof","stove","chest","bench","spikes","lantern"]
+static var cache:={}
+
+static func geo(t:String)->Geo:
+	var g:=Geo.new(t.hash())
+	match t:
+		"foundation":
+			g.planks("newwood_h",Transform3D(Basis(Vector3.RIGHT,-PI/2),Vector3(0,-0.03,G/2)),G,G,true,0.25,0.06)
+			for x in [-1.42,0.0,1.42]: g.box("beam",Vector3(x,-0.16,0),Vector3(0.14,0.2,G),Vector3.ZERO,false)
+			for x in [-1.4,1.4]:
+				for z in [-1.4,1.4]: g.box("beam",Vector3(x,-1.1,z),Vector3(0.18,2.0,0.18),Vector3.ZERO,false)
+			g.solid(Vector3(0,-0.15,0),Vector3(G,0.3,G)); g.solid(Vector3(0,-0.9,0),Vector3(G-.1,1.4,G-.1))
+		"wall","window","door":
+			var hole:=Rect2(-0.55,1.05,1.1,0.95) if t=="window" else (Rect2(-0.52,0,1.04,2.12) if t=="door" else Rect2())
+			g.planks("newwood",Transform3D(Basis(),Vector3(0,0,0.045)),G,WH,true,0.2,0.035,hole); g.planks("newwood_h",Transform3D(Basis(),Vector3(0,0,-0.045)),G,WH,false,0.24,0.03,hole)
+			for x in [-1.44,1.44]: g.box("beam",Vector3(x,WH/2,0),Vector3(0.12,WH,0.15),Vector3.ZERO,false)
+			g.box("beam",Vector3(0,WH-0.06,0),Vector3(G,0.12,0.15),Vector3.ZERO,false)
+			if t=="wall": g.solid(Vector3(0,WH/2,0),Vector3(G,WH,0.16))
+			else:
+				var w:=hole.size.x; var sx:=(G-w)/2
+				for s in [-1,1]:
+					g.solid(Vector3(s*(w/2+sx/2),WH/2,0),Vector3(sx,WH,0.16)); g.box("beam",Vector3(s*(w/2+0.03),hole.position.y+hole.size.y/2,0),Vector3(0.07,hole.size.y,0.17),Vector3.ZERO,false)
+				var top:=hole.end.y; g.solid(Vector3(0,(top+WH)/2,0),Vector3(w,WH-top,0.16)); g.box("beam",Vector3(0,top+0.03,0),Vector3(w+0.2,0.07,0.17),Vector3.ZERO,false)
+				if t=="window":
+					g.solid(Vector3(0,0.52,0),Vector3(w,1.05,0.16)); g.box("beam",Vector3(0,1.03,0),Vector3(w+0.2,0.06,0.24),Vector3.ZERO,false); g.box("glass",Vector3(0,1.52,0),Vector3(w,0.95,0.012)); g.box("beam",Vector3(0,1.52,0),Vector3(0.04,0.95,0.04),Vector3.ZERO,false); g.box("beam",Vector3(0,1.52,0),Vector3(w,0.04,0.04),Vector3.ZERO,false)
+		"doorleaf":
+			g.planks("newwood_h",Transform3D(Basis(),Vector3(0.51,0.01,0)),1.0,2.09,true,0.2,0.045)
+			for y in [0.4,1.7]: g.box("beam",Vector3(0.51,y,0.04),Vector3(0.96,0.13,0.03),Vector3.ZERO,false)
+			g.box("darksteel",Vector3(0.93,1.05,0),Vector3(0.03,0.14,0.16),Vector3.ZERO,false); g.solid(Vector3(0.51,1.05,0),Vector3(1.0,2.09,0.07))
+		"roof":
+			g.planks("newwood_h",Transform3D(Basis(Vector3.RIGHT,-PI/2),Vector3(0,-0.12,G/2)),G,G,true,0.25,0.05)
+			for x in [-1.42,0.0,1.42]: g.box("beam",Vector3(x,-0.08,0),Vector3(0.12,0.12,G),Vector3.ZERO,false)
+			g.box("snowroof",Vector3(0,-0.005,0),Vector3(G+0.02,0.05,G+0.02),Vector3.ZERO,false)
+			g.solid(Vector3(0,-0.07,0),Vector3(G,0.15,G))
+		"campfire":
+			for i in 11: var a:=TAU*i/11; g.box("rock",Vector3(cos(a)*0.42,0.05,sin(a)*0.42),Vector3(0.19,0.17,0.15),Vector3(i,a,i*2.0),false)
+			for i in 6: var a:=TAU*i/6+0.3; g.cyl("bark",Vector3(cos(a)*0.13,0.17,sin(a)*0.13),0.035,0.045,0.5,Vector3(cos(a+PI/2)*0.0+sin(a)*-0.75,0,cos(a)*0.75))
+			g.cyl("black",Vector3(0,0.015,0),0.33,0.36,0.04); g.solid(Vector3(0,0.1,0),Vector3(0.7,0.2,0.7))
+		"stove":
+			g.box("darksteel",Vector3(0,0.55,0),Vector3(0.62,0.62,0.52)); g.box("rust_in",Vector3(0,0.88,0),Vector3(0.7,0.045,0.6),Vector3.ZERO,false)
+			for x in [-0.25,0.25]:
+				for z in [-0.2,0.2]: g.box("darksteel",Vector3(x,0.12,z),Vector3(0.05,0.24,0.05),Vector3.ZERO,false)
+			for s in [[Vector3(0,0.75,0.27),Vector3(0.36,0.05,0.03)],[Vector3(0,0.40,0.27),Vector3(0.36,0.05,0.03)],[Vector3(-0.17,0.57,0.27),Vector3(0.05,0.36,0.03)],[Vector3(0.17,0.57,0.27),Vector3(0.05,0.36,0.03)]]: g.box("rust_in",s[0],s[1],Vector3.ZERO,false)
+			for x in [-0.08,0.0,0.08]: g.box("darksteel",Vector3(x,0.57,0.275),Vector3(0.02,0.32,0.02),Vector3.ZERO,false)
+			g.cyl("darksteel",Vector3(0,1.95,-0.14),0.07,0.07,2.15); g.cyl("rust",Vector3(0,3.15,-0.14),0.075,0.075,0.5)
+		"chest":
+			g.planks("newwood_h",Transform3D(Basis(),Vector3(0,0.05,0.27)),1.05,0.5,false,0.17,0.03); g.planks("newwood_h",Transform3D(Basis(),Vector3(0,0.05,-0.27)),1.05,0.5,false,0.17,0.03)
+			for x in [-0.51,0.51]: g.planks("newwood_h",Transform3D(Basis(Vector3.UP,PI/2),Vector3(x,0.05,0)),0.54,0.5,false,0.17,0.03); g.box("darksteel",Vector3(x*0.75,0.30,0.29),Vector3(0.05,0.52,0.02),Vector3.ZERO,false)
+			g.planks("newwood_h",Transform3D(Basis(Vector3.RIGHT,-PI/2),Vector3(0,0.57,0.29)),1.1,0.58,false,0.145,0.04); g.box("darksteel",Vector3(0,0.46,0.295),Vector3(0.12,0.14,0.03),Vector3.ZERO,false); g.solid(Vector3(0,0.3,0),Vector3(1.08,0.6,0.58))
+		"bench":
+			g.planks("newwood_h",Transform3D(Basis(Vector3.RIGHT,-PI/2),Vector3(0,0.88,0.35)),1.7,0.7,false,0.175,0.06)
+			for x in [-0.75,0.75]:
+				for z in [-0.27,0.27]: g.box("beam",Vector3(x,0.43,z),Vector3(0.1,0.86,0.1),Vector3.ZERO,false)
+			g.box("beam",Vector3(0,0.25,0),Vector3(1.5,0.05,0.5),Vector3.ZERO,false); g.box("darksteel",Vector3(-0.55,0.98,0.12),Vector3(0.13,0.14,0.2),Vector3.ZERO,false); g.box("rust_in",Vector3(-0.55,1.0,0.26),Vector3(0.15,0.09,0.05),Vector3.ZERO,false)
+			g.cyl("newwood_h",Vector3(0.25,0.935,0.05),0.016,0.018,0.34,Vector3(0,0.6,PI/2)); g.box("darksteel",Vector3(0.39,0.94,-0.05),Vector3(0.05,0.05,0.13),Vector3(0,0.6,0),false); g.box("cloth",Vector3(0.6,0.94,-0.12),Vector3(0.3,0.06,0.25),Vector3(0,0.2,0),false); g.solid(Vector3(0,0.45,0),Vector3(1.7,0.9,0.7))
+		"spikes":
+			for i in 7: g.cyl("bark",Vector3(-1.2+i*0.4,0.55,0.1*(1 if i%2 else -1)),0.012,0.065,1.7,Vector3(0.75*(1 if i%2 else -1),0,0.05*i-0.15))
+			g.cyl("bark",Vector3(0,0.55,0),0.06,0.06,2.9,Vector3(0,0,PI/2)); g.solid(Vector3(0,0.5,0),Vector3(2.8,1.1,0.5))
+		"lantern":
+			g.cyl("beam",Vector3(0,0.75,0),0.035,0.05,1.5); g.box("beam",Vector3(0.12,1.46,0),Vector3(0.34,0.05,0.05),Vector3.ZERO,false); g.cyl("darksteel",Vector3(0.24,1.36,0),0.03,0.06,0.05); g.cyl("darksteel",Vector3(0.24,1.14,0),0.065,0.07,0.04); g.cyl("lamp_warm",Vector3(0.24,1.23,0),0.035,0.04,0.12); g.solid(Vector3(0,0.75,0),Vector3(0.12,1.5,0.12))
+	return g
+static func get_mesh(t:String)->ArrayMesh: return get_geo(t)[0]
+static func get_geo(t:String)->Array:
+	if not cache.has(t): var g:=geo(t); cache[t]=[g.mesh(),g.shapes]
+	return cache[t]
+static func cost_text(c:Dictionary)->String:
+	var a:=PackedStringArray()
+	for k in c: a.append("%d %s"%[c[k],Game.ITEMS[k]])
+	return ", ".join(a)
+static func fire_fx(power:float)->Node3D:
+	var n:=Node3D.new(); n.name="Fire"
+	var l:=OmniLight3D.new(); l.name="L"; l.light_color=Color(1.0,0.55,0.24); l.light_energy=2.6*power; l.omni_range=11.0*power; l.omni_attenuation=1.3; l.shadow_enabled=true; l.position.y=0.55; l.light_volumetric_fog_energy=1.5; n.add_child(l)
+	for k in 2:
+		var p:=GPUParticles3D.new(); var pm:=ParticleProcessMaterial.new(); var q:=QuadMesh.new(); var m:=StandardMaterial3D.new()
+		m.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED if k==0 else BaseMaterial3D.SHADING_MODE_PER_VERTEX; m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_texture=load("res://assets/tex/puff.png"); m.vertex_color_use_as_albedo=true; m.billboard_mode=BaseMaterial3D.BILLBOARD_PARTICLES; m.billboard_keep_scale=true
+		pm.direction=Vector3.UP; pm.angle_min=-180; pm.angle_max=180; pm.emission_shape=ParticleProcessMaterial.EMISSION_SHAPE_SPHERE; var gr:=Gradient.new(); var gt:=GradientTexture1D.new(); var cv:=Curve.new(); var ct:=CurveTexture.new()
+		if k==0:
+			m.blend_mode=BaseMaterial3D.BLEND_MODE_ADD; q.size=Vector2(0.42,0.5)*power; p.amount=34; p.lifetime=0.75; pm.emission_sphere_radius=0.13*power; pm.spread=12; pm.initial_velocity_min=0.7; pm.initial_velocity_max=1.3; pm.gravity=Vector3(0,0.6,0)
+			gr.set_color(0,Color(2.2,1.3,0.45,0.9)); gr.set_color(1,Color(0.9,0.08,0.0,0.0)); gr.add_point(0.4,Color(1.9,0.55,0.1,0.75)); cv.add_point(Vector2(0,0.7)); cv.add_point(Vector2(0.25,1)); cv.add_point(Vector2(1,0.15))
+		else:
+			q.size=Vector2(0.9,0.9); p.amount=20; p.lifetime=5.0; pm.emission_sphere_radius=0.1; pm.spread=10; pm.initial_velocity_min=0.7; pm.initial_velocity_max=1.1; pm.gravity=Vector3(0.25,0.05,0.1); gr.set_color(0,Color(0.25,0.24,0.24,0.0)); gr.set_color(1,Color(0.5,0.5,0.52,0.0)); gr.add_point(0.15,Color(0.32,0.31,0.31,0.22)); cv.add_point(Vector2(0,0.35)); cv.add_point(Vector2(1,2.4)); p.name="Smoke"; cv.max_value=3.0
+		gt.gradient=gr; pm.color_ramp=gt; ct.curve=cv; pm.scale_curve=ct; q.material=m; p.process_material=pm; p.draw_pass_1=q; p.position.y=0.18 if k==0 else 0.8; p.visibility_aabb=AABB(Vector3(-4,-1,-4),Vector3(8,10,8)); n.add_child(p)
+	var em:=MeshInstance3D.new(); var cy:=CylinderMesh.new(); cy.top_radius=0.17*power; cy.bottom_radius=0.24*power; cy.height=0.05; em.mesh=cy; em.material_override=Mats.get_m("ember"); em.position.y=0.05; n.add_child(em)
+	var a:=AudioStreamPlayer3D.new(); a.stream=Sfx.loop("fire"); a.unit_size=3.0; a.max_distance=28; a.volume_db=-2; a.autoplay=true; n.add_child(a)
+	return n

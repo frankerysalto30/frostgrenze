@@ -1,0 +1,65 @@
+name: Bauen und veröffentlichen
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: release
+env:
+  GODOT: 4.8-stable
+  VORLAGEN: 4.8.stable
+jobs:
+  bauen:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version prüfen
+        id: v
+        run: |
+          v=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot); echo "version=$v" >> "$GITHUB_OUTPUT"
+          if gh release view "v$v" >/dev/null 2>&1; then echo "neu=nein" >> "$GITHUB_OUTPUT"; echo "v$v gibt es schon"; else echo "neu=ja" >> "$GITHUB_OUTPUT"; fi
+      - name: Godot laden
+        if: steps.v.outputs.neu == 'ja'
+        run: |
+          mkdir -p "$RUNNER_TEMP/g" "$APPDATA/Godot/export_templates/$VORLAGEN"; cd "$RUNNER_TEMP/g"
+          gh release download "$GODOT" -R godotengine/godot -p "Godot_v${GODOT}_win64.exe.zip" -p "Godot_v${GODOT}_export_templates.tpz" -p SHA512-SUMS.txt
+          grep -E "_win64.exe.zip|[^o]_export_templates.tpz" SHA512-SUMS.txt | sha512sum -c --ignore-missing
+          7z x -y "Godot_v${GODOT}_win64.exe.zip" >/dev/null; 7z x -y "Godot_v${GODOT}_export_templates.tpz" templates/windows_release_x86_64.exe templates/version.txt >/dev/null
+          cp templates/* "$APPDATA/Godot/export_templates/$VORLAGEN/"
+          echo "G=$(cygpath -u "$PWD")/Godot_v${GODOT}_win64_console.exe" >> "$GITHUB_ENV"
+      - name: Bauen
+        if: steps.v.outputs.neu == 'ja'
+        run: |
+          mkdir -p build/Frostgrenze build/update build/release
+          "$G" --headless --path . --import
+          # Version 99.0 nur für den Update-Test
+          cp project.godot build/p.bak; sed -i 's/^config\/version=.*/config\/version="99.0"/' project.godot
+          "$G" --headless --path . --export-pack Windows build/update/Frostgrenze.pck
+          cp build/p.bak project.godot
+          "$G" --headless --path . --export-release Windows build/Frostgrenze/Frostgrenze.exe
+          beschreibung(){ printf '{"version":"%s","engine":"%s","size":%s,"sha256":"%s"}' "$1" "$(python -c "import os;p=(os.environ['GODOT'].split('-')[0]+'.0.0').split('.');print('.'.join(p[:3]))")" "$(stat -c %s "$2")" "$(sha256sum "$2" | cut -c1-64)"; }
+          beschreibung 99.0 build/update/Frostgrenze.pck > build/update/version.json
+          cp build/Frostgrenze/Frostgrenze.pck build/release/
+          beschreibung "${{ steps.v.outputs.version }}" build/release/Frostgrenze.pck > build/release/version.json
+          cat build/release/version.json; ls -la build/*
+      - name: Update-Test
+        if: steps.v.outputs.neu == 'ja'
+        shell: pwsh
+        run: tests/update_windows.ps1
+      - name: Koop-Test
+        if: steps.v.outputs.neu == 'ja'
+        shell: pwsh
+        run: tests/coop_windows.ps1 -Godot (cygpath -w $env:G)
+      - name: Veröffentlichen
+        if: steps.v.outputs.neu == 'ja'
+        run: |
+          for f in ANLEITUNG LIZENZEN; do sed 's/\r*$/\r/' $f.txt > build/Frostgrenze/$f.txt; done
+          (cd build && 7z a -mx=5 release/Frostgrenze-Windows.zip Frostgrenze >/dev/null)
+          gh release create "v${{ steps.v.outputs.version }}" build/release/* --target "$GITHUB_SHA" --title "Frostgrenze ${{ steps.v.outputs.version }}" --notes "$(git log -1 --format=%B | grep -v -E '^(Co-Authored-By|Claude-Session)')"
