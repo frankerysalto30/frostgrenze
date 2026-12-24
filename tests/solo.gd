@@ -154,6 +154,8 @@ func rescue(w:Node3D)->void:
 	var q:Vector3=w.ter.at(4,44,0.1); p.position=w.ter.at(6,38,0.2); R.who[0].position=q; R.who[1].position=q+Vector3(2,0,2); R.who[2].position=q+Vector3(-60,0,0); R.who[2].position.y=w.ter.height(q.x-60,q.z)+0.1; await wait(3); ok(R.who[0].position.distance_to(p.position)<4.5,"Folgt (%.1f m)"%R.who[0].position.distance_to(p.position)); ok(R.who[2].position.distance_to(p.position)>45,"Bleibt stehen, wenn man zu weit weg ist")
 	R.who[2].position=q; p.position=w.ter.at(3,27,0.2); ok(await until(func()->bool: return R.saved()==3,20),"Alle in der Hütte (%d)"%R.saved()); w._new_day(); ok(w.structs.values().any(func(x:Structure)->bool: return x.label=="Von euren Gästen" and Bag.count(x.items,"meal")==2),"Morgens liegt ein Beutel bereit")
 	w.save_game(); Game.leave(); await wait(1.0); ok(Game.host(true),"Neu geladen"); await wait(1.0); ok(World.story.rescue.saved()==3 and World.story.state.winter==1,"Rettung gespeichert"); p=World.local
+	var old:Dictionary=World.story.state.duplicate(true); for k in Rescue.FRESH: old.erase(k)
+	World.story.set_state(old); await wait(0.3); ok(World.story.state.nspot.size()==3 and World.story.rescue.who.size()==3 and World.story.rescue.saved()==0,"Spielstand aus 0.6 im zweiten Winter bekommt die Notrufe")
 func _near(a:Act)->bool:
 	var c:=a.global_position; var sp:=World.get_world_3d().direct_space_state; var cap:=CapsuleShape3D.new(); cap.radius=0.3; cap.height=1.6
 	for dist in [1.1,1.5,1.9]:

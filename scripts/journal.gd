@@ -65,7 +65,7 @@ func code(title:String)->void:
 ## Uebersicht nach der Abfahrt
 func finale()->void:
 	_start("end","Der letzte Eisbrecher"); var s:=stats; box.add_child(_text("Ihr seid an Bord der NORDSTERN. Tag %d%s."%[s.get("day",1),"" if s.get("winter",0)==0 else ", Winter %d"%(s.winter+1)],20,560))
-	box.add_child(_text("Fahrt über den Pass und Kampf um den Kai: %d Minuten\nBesiegte Gegner: %d\nZu Boden gegangen: %d-mal%s"%[ceili(s.get("t",0)/60.0),s.get("kills",0),s.get("downs",0),"" if s.get("winter",0)==0 else "\nGerettet: Marta, Karl und Ilse"],17,560))
+	box.add_child(_text("Fahrt über den Pass und Kampf um den Kai: %d Minuten\nBesiegte Gegner: %d\nZu Boden gegangen: %d-mal%s"%[ceili(s.get("t",0)/60.0),s.get("kills",0),s.get("downs",0),"" if s.get("winter",0)==0 else "\nGerettet: %d von 3"%s.get("saved",0)],17,560))
 	box.add_child(_text("Im nächsten Winter kommt ihr zurück, denn da draußen sind noch andere. Eure Basis und eure Sachen bleiben. Es wird kälter, und es werden mehr.",16,560))
 	if multiplayer.is_server(): box.add_child(hud.btn("In den nächsten Winter",func()->void: World.c_story.rpc_id(1,"again")))
 	else: box.add_child(_text("Der Host startet den nächsten Winter.",15,560))

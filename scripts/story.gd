@@ -52,6 +52,8 @@ func set_state(d:Dictionary)->void:
 		# Spielstand von vor der Geschichte: Raupe dorthin, wo niemand gebaut hat
 		state.seed=randi_range(1,999999)
 		state.spot=pick_spot()
+	# Spielstand aus 0.6, schon im zweiten Winter: Notrufe nachtraeglich auslosen
+	if state.winter>0 and state.nspot.is_empty() and multiplayer.is_server(): rescue.choose()
 	if state.spot!=sp and raupe: _place_raupe()
 	refresh()
 func pick_spot()->int:

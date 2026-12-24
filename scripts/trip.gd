@@ -247,7 +247,7 @@ func _wave(k:Array)->void:
 		var e:=World.spawn_enemy(o+Vector3(randf_range(-5,5),0,randf_range(-5,5)),Vector3.ZERO,t); var ps:=World.players.values(); e.alert(ps[randi()%ps.size()].position,999)
 func _finish()->void:
 	var s:=st(); s.trip=3; for id in World.enemies.keys(): World.s_egone.rpc(id)
-	S.push("end",{"day":World.day,"kills":s.kills,"downs":s.downs,"t":s.t,"winter":s.winter})
+	S.push("end",{"day":World.day,"kills":s.kills,"downs":s.downs,"t":s.t,"winter":s.winter,"saved":S.rescue.saved()})
 
 # ---------- Alle: Ereignisse ----------
 func event(ev:String,a:Variant)->void:
@@ -261,7 +261,7 @@ func event(ev:String,a:Variant)->void:
 		"free": hud.msg("Die Raupe ist frei.",4)
 		"port": Sfx.at("horn",pas.at_.ship,8,320); S.journal.say(PORT_RADIO)
 		"steam": Sfx.at("horn",pas.at_.ship,8,320); S.journal.say(STEAM_RADIO)
-		"end": ending=0.001; S.journal.stats=a; hud.fade(2.0); Sfx.at("horn",pas.at_.ship,8,320); S.journal.say(END_RADIO if S.state.winter==0 else END_RADIO2)
+		"end": ending=0.001; S.journal.stats=a; hud.fade(2.0); Sfx.at("horn",pas.at_.ship,8,320); S.journal.say(END_RADIO2 if S.state.winter>0 and S.rescue.saved()==3 else END_RADIO)
 		"home":
 			var p:=World.local; hud.close(); hud.root.visible=true; p.cam.current=true; p.vmr.visible=true; p.position=World.spawn_pos(); p.velocity=Vector3.ZERO; p.hp=100; p.body=37.0; p.downed=false; p.wet=0; seat_was=-1; hud.fade(2.5); hud.msg("Ein neuer Winter. Eure Basis steht noch, und das Funkgerät rauscht wieder.",9)
 ## Schlussbild: Das Schiff legt ab, danach die Uebersicht

@@ -44,6 +44,7 @@ STEUERUNG
   F Lampe                E benutzen (oft halten)
   G essen                H verbinden            Tab Inventar
   J Tagebuch (Ziele, Funksprüche, Zettel, offene Schlösser)
+  T Peilgerät (ab dem zweiten Winter)
   B bauen: Mausrad wählt das Teil, Q dreht, Linksklick baut, X reißt ab
   V Gleiches in nahe Truhen einlagern
   Mausrad drücken: Stelle für alle markieren
@@ -95,6 +96,14 @@ DAS ZIEL: DER LETZTE EISBRECHER
   danach nicht mehr, dafür verliert ihr auch nichts: Wer unterwegs stirbt, wacht
   neben der Raupe auf. Am Hafen haltet ihr den Kai, bis das Schiff ablegt.
   Danach beginnt ein härterer Winter mit eurer alten Basis.
+
+DER ZWEITE WINTER: STIMMEN IM SCHNEE
+  Drei Menschen funken im Tal um Hilfe. Sobald Relaisstation 7 wieder läuft und
+  ihr den Funkspruch gehört habt, zeigt das Peilgerät (T) beim Drehen, aus
+  welcher Richtung ein Notruf kommt. Steht ihr weit auseinander und vergleicht
+  die Gradzahlen, findet ihr die Stelle schneller. Jeder braucht einen Verband
+  und etwas zu essen, dann folgt er euch zur Jagdhütte. Wer gerettet ist, legt
+  dort jeden Morgen etwas für euch bereit. Die Raupe braucht nur neuen Diesel.
 
 
 DAS RÄTSEL: RELAISSTATION 7
