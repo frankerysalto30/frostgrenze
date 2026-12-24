@@ -4,7 +4,7 @@ extends Node3D
 const SAVE_V:=1
 const NEAR:=20.0	## so weit reichen nahe Truhen beim Bauen, Herstellen und Einlagern
 const FUEL_MAX:=1200.0
-const WOOD_BURN:={"campfire":150.0,"stove":240.0}	## Sekunden pro Holz
+const WOOD_BURN:={"campfire":150.0,"stove":240.0,"torch":600.0}	## Sekunden pro Holz
 var running:=false
 var players:={}
 var enemies:={}
@@ -42,6 +42,7 @@ var night_wave:=false
 var warned:=false
 var building:Node3D
 var story:Story
+var orte:Orte
 var thrown:={}		## fliegende und brennende Wurfgegenstaende
 var next_t:=1
 
@@ -62,22 +63,28 @@ func _build_world()->void:
 	wx=Weather.new(); building.add_child(wx); tracks=Tracks.new(); building.add_child(tracks)
 	loot_acts.clear(); var spots:=Places.loot_spots(ter)
 	for s in [[Vector3(-6.5,0.35,-3.0),0.0,"boxi","mil"],[Vector3(-6.5,0.35,-4.6),0.0,"boxi","cloth"],[Vector3(-3.4,0.02,-6.2),0.0,"vault","parka"],[Vector3(5.2,0.44,4.2),PI,"boxi","scrap"]]: spots.append([st.position+s[0],s[1],s[2],s[3]])
-	for i in spots.size():
-		var g:=Places.loot_node(spots[i][2]); var b:=g.body(); b.position=spots[i][0]; b.rotation.y=spots[i][1]; b.set_meta("tab",spots[i][3]); b.set_meta("kind",spots[i][2])
-		b.add_child(Act.make(Vector3(0.95,1.9 if spots[i][2]=="locker" else 0.7,0.65),Vector3(0,0.95 if spots[i][2]=="locker" else 0.3,0),func()->String: return ("Öffnen (leer)" if box_empty("l%d"%i) else "Öffnen") if looted.has(i) else "Durchsuchen",func()->void: open_box("l%d"%i),0.9)); building.add_child(b); loot_acts.append(b)
+	_loot(spots)
 	story=Story.new(); building.add_child(story); story.setup(ter)
+	orte=Orte.new(); building.add_child(orte); orte.setup(ter); var more:=[]
+	for s in orte.spots: orte.loot_ids[loot_acts.size()+more.size()]=s[0]; more.append(s[1])
+	_loot(more)
 	hud=Hud.new(); add_child(hud); story.journal=Journal.new(hud); hud.add_child(story.journal)
+func _loot(spots:Array)->void:
+	var from:=loot_acts.size()
+	for k in spots.size():
+		var i:=from+k; var g:=Places.loot_node(spots[k][2]); var b:=g.body(); b.position=spots[k][0]; b.rotation.y=spots[k][1]; b.set_meta("tab",spots[k][3]); b.set_meta("kind",spots[k][2])
+		b.add_child(Act.make(Vector3(0.95,1.9 if spots[k][2]=="locker" else 0.7,0.65),Vector3(0,0.95 if spots[k][2]=="locker" else 0.3,0),func()->String: return "" if orte.locked(i) else ("Öffnen (leer)" if box_empty("l%d"%i) else "Öffnen") if looted.has(i) else "Durchsuchen",func()->void: open_box("l%d"%i),0.9)); building.add_child(b); loot_acts.append(b)
 func stop()->void:
-	running=false; local=null; ter=null; forest=null; st=null; wx=null; hud=null; story=null; thrown.clear()
+	running=false; local=null; ter=null; forest=null; st=null; wx=null; hud=null; story=null; orte=null; thrown.clear()
 	for c in get_children(): remove_child(c); c.queue_free()
 	players.clear(); enemies.clear(); structs.clear(); names.clear(); order.clear(); looted.clear(); boxes.clear(); kept.clear(); saved_players.clear(); tree_hp.clear(); next_id=1; next_e=1; day=1; storm_in=540; storm_left=0; night_wave=false; warned=false; spawn_t=5.0; solo_show=0; solo_cr=[0.0,0.0]
 	pz={"gate":0.0,"gate_open":false,"cr":[false,false],"pattern":0,"brk":0,"show":false,"powered":false,"alarm":0.0}
 func start_host(load_save:bool)->void:
-	stop(); _build_world(); running=true; new_pattern(); story.new_game()
+	stop(); _build_world(); running=true; new_pattern(); story.new_game(); orte.new_game()
 	var ok:=load_save and _load()
 	if not ok: _add_struct("stove",Transform3D(Basis(Vector3.UP,0),Vector3(-0.6,ter.pad_y["cabin"]+0.18,18.0)),{"fuel":600.0})
 	_add_player(1,Game.cfg.name,saved_players.get(Game.cfg.name,{})); multiplayer.multiplayer_peer.refuse_new_connections=false
-	hud.msg("Bleibt warm. Inventar: Tab. Bauen: B.",7)
+	hud.msg("Bleibt warm. Inventar: Tab. Bauen: B. Karte: M.",7)
 func _add_player(id:int,n:String,d:Dictionary)->void:
 	if players.has(id): return
 	if not order.has(id): order.append(id)
@@ -102,20 +109,21 @@ func _struct_data()->Array:
 	while names.values().has(n): n+="*"
 	var en:=[]
 	for e in enemies.values(): en.append([e.id,e.position,e.rotation.y,e.dead,e.corpse==null,e.kind,e.sleep])
-	order.append(id); s_full.rpc_id(id,{"hour":wx.hour,"storm":wx.storm_t,"temp":wx.temp,"day":day,"structs":_struct_data(),"trees":forest.gone.keys(),"looted":looted.keys(),"boxes":boxes,"pz":pz,"names":names,"order":order,"enemies":en,"me":saved_players.get(n,{}),"myname":n,"story":story.state})
+	order.append(id); s_full.rpc_id(id,{"hour":wx.hour,"storm":wx.storm_t,"temp":wx.temp,"day":day,"structs":_struct_data(),"trees":forest.gone.keys(),"looted":looted.keys(),"boxes":boxes,"pz":pz,"names":names,"order":order,"enemies":en,"me":saved_players.get(n,{}),"myname":n,"story":story.state,"orte":orte.state})
 	s_join.rpc(id,n,order)
 @rpc("authority","reliable") func s_refuse(t:String)->void: Game.fail(t)
 @rpc("authority","reliable") func s_full(d:Dictionary)->void:
 	stop(); _build_world(); order=d.order; pz=d.pz; day=d.day; wx.hour=d.hour; wx.storm_t=d.storm; wx.storm=d.storm; wx.temp=d.temp
 	for s in d.structs: _add_struct(s.type,s.xf,s)
+	slopes()
 	for t in d.trees: forest.fell(t,Vector3.FORWARD,false)
 	for l in d.looted: _mark_looted(l,true)
-	boxes=d.boxes; story.set_state(d.story)
+	boxes=d.boxes; story.set_state(d.story); orte.set_state(d.orte)
 	for e in d.enemies:
 		var x:=_mk_enemy(e[0],e[1],e[5]); x.rotation.y=e[2]; if e[6]: x.freeze(true)
 		if e[3]: x.die(false); if e[4]: x.looted()
 	running=true; for id in d.names: _add_player(id,d.names[id],{})
-	_add_player(multiplayer.get_unique_id(),d.myname,d.me); st.refresh(); get_tree().call_group("menu","queue_free"); hud.msg("Verbunden. Bleibt warm. Inventar: Tab. Bauen: B.",6)
+	_add_player(multiplayer.get_unique_id(),d.myname,d.me); st.refresh(); get_tree().call_group("menu","queue_free"); hud.msg("Verbunden. Bleibt warm. Inventar: Tab. Bauen: B. Karte: M.",6)
 @rpc("authority","call_local","reliable") func s_join(id:int,n:String,ord:Array)->void:
 	if not running or id==multiplayer.get_unique_id(): return
 	order=ord; _add_player(id,n,{})
@@ -161,11 +169,14 @@ func roll(tab:String)->Dictionary:
 		"food": return {"food":randi_range(1,3),"cloth":randi_range(0,2)}
 		"cloth": return {"cloth":randi_range(3,6),"bandage":randi_range(0,1)}
 		"mil": return {"ammo":randi_range(5,10),"bandage":randi_range(0,2),"cloth":randi_range(0,2),"scrap":randi_range(1,3)}
+		"wood": return {"wood":randi_range(14,24),"scrap":randi_range(0,2)}
+		"air": return {"ammo":randi_range(4,9),"flare":randi_range(1,3),"steel":1 if randf()<0.5 else 0,"scrap":randi_range(1,3)}
+		"crypt": return {"steel":5,"ammo":30,"thermos":maxi(1,players.size()),"meal":2,"flare":3}
 		"parka": return {"body3":maxi(2,players.size()),"ammo":40,"scrap":16,"bandage":4}
 	return {"scrap":randi_range(4,8),"ammo":randi_range(0,3)}
-## Mehr Spieler finden mehr Stoff, Schrott, Patronen und Essen: 35 % je weiterem Spieler
+## Mehr Spieler finden mehr Stoff, Schrott, Patronen und Essen: 50 % je weiterem Spieler
 func share(d:Dictionary)->Dictionary:
-	for k in ["cloth","scrap","ammo","food"]: if d.has(k): d[k]=roundi(d[k]*(1.0+0.35*(players.size()-1)))
+	for k in ["cloth","scrap","ammo","food"]: if d.has(k): d[k]=roundi(d[k]*(1.0+0.5*(players.size()-1)))
 	return d
 func clean(d:Dictionary)->Dictionary:
 	for k in d.keys(): if d[k]<=0: d.erase(k)
@@ -197,12 +208,12 @@ func _slots(a:Variant,ty:String)->Array:
 func open_box(k:String)->void: c_open.rpc_id(1,k)
 @rpc("any_peer","call_local","reliable") func c_open(k:String)->void:
 	if not is_host() or not box_there(k): return
-	var i:=int(k.substr(1)); var by:=sid()
+	var i:=int(k.substr(1)); var by:=sid(); if k.begins_with("l") and orte.locked(i): return
 	if k.begins_with("l"):
-		if not looted.has(i): boxes[k]=Bag.from_dict(clean(roll(loot_acts[i].get_meta("tab")) if loot_acts[i].get_meta("tab") in ["start","parka"] else share(roll(loot_acts[i].get_meta("tab")))),Bag.BOX); s_looted.rpc(i,true)
+		if not looted.has(i): boxes[k]=Bag.from_dict(clean(roll(loot_acts[i].get_meta("tab")) if loot_acts[i].get_meta("tab") in ["start","parka","crypt"] else share(roll(loot_acts[i].get_meta("tab")))),Bag.BOX); s_looted.rpc(i,true)
 		elif not boxes.has(k): boxes[k]=Bag.empty(Bag.BOX)
 	elif k.begins_with("e") and not boxes.has(k):
-		boxes[k]=Bag.from_dict(clean({"wolf":{"meat":randi_range(1,3),"cloth":randi_range(1,2)},"howler":{"cloth":randi_range(1,3),"scrap":randi_range(1,3),"ammo":randi_range(2,5)},"brute":{"steel":randi_range(3,4),"scrap":randi_range(4,8),"ammo":randi_range(6,12)}}.get(enemies[i].kind,{"cloth":randi_range(1,3),"ammo":randi_range(0,3),"scrap":randi_range(0,1),"food":1 if randf()<0.2 else 0})),Bag.BOX)
+		boxes[k]=Bag.from_dict(clean({"ren":{"meat":randi_range(3,5),"cloth":randi_range(2,4)},"wolf":{"meat":randi_range(1,3),"cloth":randi_range(1,2)},"howler":{"cloth":randi_range(1,3),"scrap":randi_range(1,3),"ammo":randi_range(2,5)},"brute":{"steel":randi_range(3,4),"scrap":randi_range(4,8),"ammo":randi_range(6,12)}}.get(enemies[i].kind,{"cloth":randi_range(1,3),"ammo":randi_range(0,3),"scrap":randi_range(0,1),"food":1 if randf()<0.2 else 0})),Bag.BOX)
 	s_box.rpc(k,box(k)); s_open.rpc_id(by,k)
 @rpc("authority","call_local","reliable") func s_open(k:String)->void: if running and not local.downed: hud.open_box(k)
 @rpc("authority","call_local","reliable") func s_box(k:String,a:Array)->void:
@@ -310,19 +321,38 @@ func snap(ty:String,p:Vector3,yaw:float,hit:Dictionary)->Array:
 					var e:Transform3D=s.transform*Transform3D(Basis(Vector3.UP,k*PI/2),Basis(Vector3.UP,k*PI/2)*Vector3(0,0,1.5)); var dd:=e.origin.distance_to(p)+(0.0 if absf(e.origin.y-p.y)<1.5 else 1.5)
 					if dd<bd: bd=dd; xf=e; found=true
 			if not found: err="Braucht ein Fundament oder eine Decke"
-		"roof":
+		"roof","slope":
 			var bd:=4.5; var found:=false
 			for s in bases:
 				for c in [Vector3.ZERO,Vector3(3,0,0),Vector3(-3,0,0),Vector3(0,0,3),Vector3(0,0,-3)]:
 					var e:Transform3D=s.transform*Transform3D(Basis(),c+Vector3(0,3.0,0)); var dd:=Vector2(e.origin.x-p.x,e.origin.z-p.z).length()+absf(e.origin.y-1.5-p.y)*0.35
 					if dd<bd and _wall_under(e): bd=dd; xf=e; found=true
 			if not found: err="Braucht mindestens eine Wand darunter"
+			elif ty=="slope": xf=_quarter(xf,yaw)
+		"stairs":
+			var bd:=2.4; var found:=false
+			for s in bases:
+				var dd:float=s.position.distance_to(p); if dd<bd: bd=dd; xf=_quarter(s.transform,yaw); found=true
+			if not found: err="Braucht ein Fundament oder eine Decke"
+		"palisade","gate":
+			if absf(p.y-ter.height(p.x,p.z))>1.2: err="Nur auf dem Erdboden"
+			var bd:=1.5
+			for s in structs.values():
+				if _cls(s.type)!="fence" or s.position.distance_to(p)>5.0: continue
+				for e in [-1.5,1.5]:
+					var q:Vector3=s.transform*Vector3(e,0,0); var c:=q+(xf.basis.x*1.5 if xf.basis.x.dot(p-q)>0 else xf.basis.x*-1.5); var dd:=Vector2(c.x-p.x,c.z-p.z).length()
+					if dd<bd: bd=dd; xf.origin=Vector3(c.x,0,c.z)
+			var a:=xf*Vector3(-1.2,0,0); var b:=xf*Vector3(1.2,0,0); var ha:=ter.height(a.x,a.z); var hb:=ter.height(b.x,b.z); xf.origin.y=(ha+hb)/2.0
+			if absf(ha-hb)>1.5 or ter.is_ice(xf.origin.x,xf.origin.z): err="Gelände zu steil" if absf(ha-hb)>1.5 else "Auf dem Eis hält das nicht"
+			for i in forest.bodies: var t:Vector3=xf.affine_inverse()*forest.trees[i][0]; if absf(t.x)<1.6 and absf(t.z)<0.4 and absf(t.y)<4: err="Hier steht ein Baum"; break
 		_:
 			if hit.is_empty() or hit.normal.y<0.75: err="Braucht ebenen Boden"
-			for s in structs.values(): if not s.type in ["foundation","roof","wall","window","door","sack"] and s.position.distance_to(p)<(0.9 if ty=="lantern" else 1.05): err="Kein Platz"
+			for s in structs.values(): if not _cls(s.type) in ["foundation","roof","wall","fence","sack"] and s.position.distance_to(p)<(0.9 if ty in ["lantern","torch"] or s.type=="torch" else 1.05): err="Kein Platz"
 	for s in structs.values(): if s.position.distance_to(xf.origin)<0.35 and _cls(s.type)==_cls(ty): err="Hier steht schon etwas"
 	return [xf,err]
-func _cls(t:String)->String: return "wall" if t in ["wall","window","door"] else t
+func _cls(t:String)->String: return {"window":"wall","door":"wall","slope":"roof","palisade":"fence","gate":"fence"}.get(t,t)
+## auf 90 Grad gerundete Drehung im Raster des Bauteils darunter
+func _quarter(b:Transform3D,yaw:float)->Transform3D: return b*Transform3D(Basis(Vector3.UP,roundf((yaw-b.basis.get_euler().y)/(PI/2))*PI/2),Vector3.ZERO)
 func _wall_under(e:Transform3D)->bool:
 	for s in structs.values():
 		if _cls(s.type)=="wall": var l:Vector3=e.affine_inverse()*s.position; if absf(l.y+3.0)<0.3 and maxf(absf(l.x),absf(l.z))<1.7: return true
@@ -331,8 +361,8 @@ func _wall_under(e:Transform3D)->bool:
 	if not is_host() or not Build.ORDER.has(ty): return
 	for s in structs.values(): if s.position.distance_to(xf.origin)<0.35 and _cls(s.type)==_cls(ty): s_give.rpc_id(sid(),Build.DEFS[ty].cost); return
 	if structs.size()>1500: s_give.rpc_id(sid(),Build.DEFS[ty].cost); s_msg.rpc_id(sid(),"Baulimit erreicht",3); return
-	s_build.rpc({"id":next_id,"type":ty,"xf":xf,"fuel":300.0 if ty=="campfire" else 0.0})
-@rpc("authority","call_local","reliable") func s_build(d:Dictionary)->void: if running: _add_struct(d.type,d.xf,d); Sfx.at("pickup" if d.type=="sack" else "build",d.xf.origin,-5,24)
+	s_build.rpc({"id":next_id,"type":ty,"xf":xf,"fuel":{"campfire":300.0,"torch":600.0}.get(ty,0.0)})
+@rpc("authority","call_local","reliable") func s_build(d:Dictionary)->void: if running: _add_struct(d.type,d.xf,d); if d.type=="slope": slopes(); Sfx.at("pickup" if d.type=="sack" else "build",d.xf.origin,-5,24)
 @rpc("any_peer","call_local","reliable") func c_demolish(id:int)->void:
 	if not is_host() or not structs.has(id): return
 	var s:Structure=structs[id]; var b:={}; for k in Build.DEFS[s.type].cost: b[k]=int(ceil(Build.DEFS[s.type].cost[k]*0.5))
@@ -340,10 +370,19 @@ func _wall_under(e:Transform3D)->bool:
 	s_give.rpc_id(sid(),clean(b)); s_remove.rpc(id)
 @rpc("authority","call_local","reliable") func s_remove(id:int)->void:
 	if structs.has(id): if structs[id].type!="sack": Sfx.at("chop1",structs[id].position,-3,24,0.7)
-	if structs.has(id): structs[id].queue_free(); structs.erase(id); hud.box_changed("s%d"%id)
+	if structs.has(id): var sl:bool=structs[id].type=="slope"; structs[id].queue_free(); structs.erase(id); hud.box_changed("s%d"%id); if sl: slopes()
 func hurt_struct(id:int,a:float)->void:
 	if not structs.has(id): return
-	structs[id].hp-=a; p_impact.rpc(structs[id].position+Vector3(0,1.2,0),Vector3.UP,"chop%d"%(randi()%3)); if structs[id].hp<=0: var it:Array=structs[id].items; var at:Vector3=structs[id].position; s_remove.rpc(id); if not Bag.is_empty(it): _sack(it,at)
+	structs[id].hp-=a; p_impact.rpc(structs[id].position+Vector3(0,1.2,0),Vector3.UP,"chop%d"%(randi()%3)); s_hp.rpc(id,structs[id].hp); if structs[id].hp<=0: var it:Array=structs[id].items; var at:Vector3=structs[id].position; s_remove.rpc(id); if not Bag.is_empty(it): _sack(it,at)
+@rpc("authority","call_local","reliable") func s_hp(id:int,h:float)->void: if structs.has(id): structs[id].hp=h
+## Ausbessern: 1 Holz fuer 40 % des Zustands
+@rpc("any_peer","call_local","reliable") func c_repair(id:int)->void:
+	if not is_host() or not structs.has(id): return
+	var s:Structure=structs[id]; var full:float=Build.DEFS[s.type].hp; s_hp.rpc(id,minf(full,s.hp+full*0.4)); p_impact.rpc(s.position+Vector3(0,1.0,0),Vector3.UP,"build")
+## Giebeldreiecke nur dort zeigen, wo keine Dachschraege anschliesst
+func slopes()->void:
+	var a:=structs.values().filter(func(s:Structure)->bool: return s.type=="slope")
+	for s in a: for k in s.sides.size(): var q:Vector3=s.transform*Vector3(3.0 if k else -3.0,0,0); s.sides[k].visible=not a.any(func(o:Structure)->bool: return o.position.distance_to(q)<0.4 and o.basis.z.dot(s.basis.z)>0.9)
 @rpc("any_peer","call_local","reliable") func c_door(id:int)->void: if is_host() and structs.has(id): s_door.rpc(id,not structs[id].open)
 @rpc("authority","call_local","reliable") func s_door(id:int,o:bool)->void: if structs.has(id): structs[id].set_open(o)
 @rpc("any_peer","call_local","reliable") func c_fuel(id:int)->void: if is_host() and structs.has(id): s_fuel.rpc(id,minf(FUEL_MAX,structs[id].fuel+WOOD_BURN.get(structs[id].type,0.0)))
@@ -364,7 +403,7 @@ func _mk_enemy(id:int,p:Vector3,k:="husk")->Enemy: var e:=Enemy.make(id,p,k); ad
 func alive()->int:
 	var n:=0
 	for e in enemies.values():
-		n+=0 if e.dead or e.sleep else 1
+		n+=0 if e.dead or e.sleep or e.kind=="ren" else 1
 	return n
 func spawn_enemy(p:Vector3,hunt_p:=Vector3.ZERO,k:="husk")->Enemy:
 	p.y=ter.height(p.x,p.z)+0.15; var id:=next_e; s_espawn.rpc(id,p,k); if hunt_p!=Vector3.ZERO: enemies[id].alert(hunt_p,999)
@@ -383,8 +422,15 @@ func _spawner(d:float)->void:
 	if day==1 and wx.hour<10.0: cap=5
 	if alive()<cap:
 		var c:=[Vector2(-78,-98),Vector2(96,92),Vector2(112,-70),Vector2(-60,70),Vector2(40,-110),Vector2(-130,-20),Vector2(20,130)]; var q:Vector2=c[randi()%c.size()]; _roam(Vector3(q.x,0,q.y))
+	_herd()
 	if night and not night_wave: night_wave=true; _wave("Etwas kommt aus der Dunkelheit …",2+players.size()+mini(day,5))
 	if not night: night_wave=false
+## Hoechstens eine Herde im Tal, nie in Sichtweite auftauchen lassen
+func _herd()->void:
+	if enemies.values().any(func(e:Enemy)->bool: return e.kind=="ren" and not e.dead) or randf()<0.65: return
+	for tr in 10:
+		var a:=randf()*TAU; var c:=Vector2(cos(a),sin(a))*randf_range(45,135); if ter.is_ice(c.x,c.y) or not forest.free_spot(c,2.0) or players.values().any(func(q:Player)->bool: return q.position.distance_to(ter.at(c.x,c.y))<65.0): continue
+		spawn_near(ter.at(c.x,c.y),3+randi()%2,false,1.0,9.0,["ren"]); return
 func _wave(t:String,n:int)->void:
 	var ps:=players.values(); if ps.is_empty(): return
 	# Alle kommen aus einer Richtung, die man vorher hoert
@@ -398,7 +444,7 @@ func _mix()->Array:
 	if day<=1: return ["husk"]
 	if day==2: return ["husk","wolf","wolf","husk"]
 	if day<=4: return ["husk","howler","husk","wolf","wolf"]
-	return ["brute","husk","wolf","howler","wolf","husk","husk"]
+	return ["brute","husk","wolf","howler","wolf","husk","husk","husk"]
 func _roam(p:Vector3)->void:
 	var x:=randf()
 	if day>=2 and x<0.28: spawn_near(p,2+randi()%2,false,2,24,["wolf"])
@@ -407,17 +453,17 @@ func _roam(p:Vector3)->void:
 ## Naechstes Feuer im Umkreis r, sonst Vector3.ZERO
 func fire_near(p:Vector3,r:float)->Vector3:
 	var b:=Vector3.ZERO
-	for s in structs.values(): if s.fuel>0 and s.type=="campfire" and s.position.distance_to(p)<r: r=s.position.distance_to(p); b=s.position
+	for s in structs.values(): if s.fuel>0 and s.type in ["campfire","torch"] and s.position.distance_to(p)<r: r=s.position.distance_to(p); b=s.position
 	for t in thrown.values(): if t.lit and t.position.distance_to(p)<r: r=t.position.distance_to(p); b=t.position
-	var q:=story.fire_near(p,r); return q if q!=Vector3.ZERO else b
+	var q=story.fire_near(p,r); return q if q!=Vector3.ZERO else b
 func warm(p:Vector3)->float:
-	var h:=story.heat(p)
+	var h=story.heat(p)
 	for t in thrown.values(): h=maxf(h,t.heat(p))
 	return h
 func e_scream(e:Enemy)->void:
 	e_anim.rpc(e.id,"!howl")
 	for q in players.values(): if not q.downed and q.position.distance_to(e.position)<Enemy.SCREAM_R and not e.ray(e.position+Vector3(0,1.6,0),q.position+Vector3(0,1.4,0)): s_chill.rpc_id(q.pid)
-	for o in enemies.values(): if o!=e: o.alert(e.position,60.0)
+	for o in enemies.values(): if o!=e and o.kind!="ren": o.alert(players[e.tgt].position if players.has(e.tgt) else e.position,60.0,e.position)
 @rpc("authority","call_local","reliable") func s_chill()->void: if local: local.chill()
 @rpc("authority","call_local","reliable") func e_burn(id:int,t:float)->void: if running and enemies.has(id): enemies[id].show_burn(t)
 @rpc("authority","call_local","reliable") func e_sleep(id:int)->void: if running and enemies.has(id): enemies[id].freeze(true)
@@ -493,6 +539,9 @@ func _pz()->void: s_pz.rpc(pz)
 ## Bitte an die Story (siehe story.gd) und ihr neuer Stand fuer alle
 @rpc("any_peer","call_local","reliable") func c_story(w:String,v:Variant=null)->void: if is_host(): story.ask(w,v,sid())
 @rpc("authority","call_local","reliable") func s_story(d:Dictionary,ev:String,v:Variant)->void: if running: story.apply(d,ev,v)
+## Bitte an die Orte (siehe orte.gd)
+@rpc("any_peer","call_local","reliable") func c_orte(w:String,v:Variant=null)->void: if is_host(): orte.ask(w,v,sid())
+@rpc("authority","call_local","reliable") func s_orte(d:Dictionary,ev:String,v:Variant)->void: if running: orte.apply(d,ev,v)
 @rpc("any_peer","call_local","reliable") func c_main()->void:
 	if not is_host() or pz.powered: return
 	if pz.brk==pz.pattern: pz.powered=true; pz.show=false; Sfx.at("power",st.position+Vector3(3,1,-6),6,40); s_msg.rpc("Strom ist da. Das Lager ist offen.",6)
@@ -546,7 +595,7 @@ func _step(d:float)->void:
 
 ## Neuer Tag: Fundkisten fuellen sich, ausser jemand lagert dort etwas. Weit weg von Basen wachsen Baeume nach.
 func _new_day()->void:
-	for i in looted.keys(): if loot_acts[i].get_meta("tab")!="parka" and not kept.has(i) and randf()<0.6: s_looted.rpc(i,false)
+	for i in looted.keys(): if loot_acts[i].get_meta("tab") not in ["parka","crypt"] and not kept.has(i) and randf()<0.6: s_looted.rpc(i,false)
 	var g:=[]
 	for i in forest.gone:
 		var p:Vector3=forest.trees[i][0]; if randf()>0.15 or story.cleared.has(i): continue
@@ -560,21 +609,29 @@ func _new_day()->void:
 	if not running or not p.is_finite() or not names.has(sid()): return
 	hud.marks["ping%d"%sid()]={"pos":p+Vector3(0,0.4,0),"color":Color(1.0,0.35,0.25) if foe else Color(1.0,0.85,0.4),"text":("Gegner! " if foe else "")+names[sid()],"left":14.0}; Sfx.ui("empty",-14,1.3)
 
+## Wegpunkt aus der Karte: bleibt, bis er versetzt oder weggenommen wird
+@rpc("any_peer","call_local","reliable") func p_way(p:Vector3,on:bool)->void:
+	if not running or not p.is_finite() or not names.has(sid()): return
+	var k:="way%d"%sid(); if on: hud.marks[k]={"pos":p,"color":Color(1.0,0.72,0.30),"text":"Wegpunkt" if players.size()<2 else "Wegpunkt "+names[sid()]}
+	else: hud.marks.erase(k)
+	Sfx.ui("empty",-14,1.2)
+
 # ---------- Speichern ----------
 func save_game()->void:
 	if not is_host(): return
 	if local: saved_players[local.pname]=local.data()
 	var p:=pz.duplicate(true); p.cr=[false,false]; p.show=false; p.alarm=0.0; var keep:={}; for k in boxes: if k.begins_with("l"): keep[k]=boxes[k]
 	var f:=FileAccess.open(Game.save_path()+".neu",FileAccess.WRITE); if f==null: return
-	f.store_var({"v":SAVE_V,"hour":wx.hour,"day":day,"structs":_struct_data(),"trees":forest.gone.keys(),"looted":looted.keys(),"boxes":keep,"kept":kept.keys(),"pz":p,"players":saved_players,"storm_in":storm_in,"story":story.state}); f.close()
+	f.store_var({"v":SAVE_V,"hour":wx.hour,"day":day,"structs":_struct_data(),"trees":forest.gone.keys(),"looted":looted.keys(),"boxes":keep,"kept":kept.keys(),"pz":p,"players":saved_players,"storm_in":storm_in,"story":story.state,"orte":orte.state}); f.close()
 	DirAccess.rename_absolute(Game.save_path()+".neu",Game.save_path())
 func _load()->bool:
 	var f:=FileAccess.open(Game.save_path(),FileAccess.READ); if f==null: return false
 	var d=f.get_var(); if not d is Dictionary or d.get("v",0)!=SAVE_V: return false
 	wx.hour=d.hour; day=d.day; pz=d.pz; storm_in=maxf(120,d.storm_in); saved_players=d.players
 	for s in d.structs: _add_struct(s.type,s.xf,s)
+	slopes()
 	for t in d.trees: forest.fell(t,Vector3.FORWARD,false)
 	for l in d.looted: _mark_looted(l,true)
 	var bx:Dictionary=d.get("boxes",{}); for k in bx: boxes[k]=Bag.clean(bx[k],Bag.BOX)
 	for i in d.get("kept",[]): kept[i]=true
-	story.set_state(d.get("story",{})); st.refresh(); return true
+	story.set_state(d.get("story",{})); orte.set_state(d.get("orte",{})); st.refresh(); return true

@@ -109,6 +109,18 @@ func run()->void:
 	if host: w.c_story.rpc_id(1,"code",w.story.code()); w.spawn_enemy(w.ter.at(60,60),Vector3.ZERO,"wolf"); w.spawn_enemy(w.ter.at(64,60),Vector3.ZERO,"brute"); w.e_sleep.rpc(w.next_e-1)
 	else: w.c_throw.rpc_id(1,"flare",w.ter.at(62,64,2.0),Vector3(0,1,2))
 	ok(await until(func()->bool: return w.story.state.safe),"Tresor bei beiden offen"); ok(await until(func()->bool: return w.enemies.values().any(func(x:Enemy)->bool: return x.kind=="wolf") and w.enemies.values().any(func(x:Enemy)->bool: return x.kind=="brute" and x.sleep)),"Wolf und schlafender Koloss bei beiden"); ok(await until(func()->bool: return w.thrown.values().any(func(x:Thrown)->bool: return x.lit)),"Leuchtfackel brennt bei beiden"); await wait(0.5)
+	# Orte, Karte, Bauzustand
+	if not host: w.c_orte.rpc_id(1,"see","mill"); w.c_orte.rpc_id(1,"candle",0); w.p_way.rpc(Vector3(10,0,10),true); w.c_build.rpc_id(1,"torch",Transform3D(Basis(),w.ter.at(30,40)))
+	ok(await until(func()->bool: return w.orte.state.seen.has("mill")),"Entdeckter Ort bei beiden"); ok(await until(func()->bool: return w.orte.state.candles!=w.orte._start()),"Kerzen schalten bei beiden"); ok(await until(func()->bool: return w.hud.marks.keys().any(func(k:String)->bool: return k.begins_with("way"))),"Wegpunkt bei beiden")
+	var tc:=func()->Structure:
+		for q in w.structs.values(): if q.type=="torch": return q
+		return null
+	ok(await until(func()->bool: return tc.call()!=null and tc.call().fuel>0),"Fackel brennt bei beiden")
+	if host: w.hurt_struct(tc.call().id,30)
+	ok(await until(func()->bool: return tc.call().hp<25),"Schaden bei beiden sichtbar"); await wait(0.4); if not host: w.c_repair.rpc_id(1,tc.call().id)
+	ok(await until(func()->bool: return tc.call().hp>35),"Ausbessern zählt für beide")
+	if host: w.spawn_enemy(w.ter.at(60,70),Vector3.ZERO,"ren")
+	ok(await until(func()->bool: return w.enemies.values().any(func(x:Enemy)->bool: return x.kind=="ren")),"Rentier bei beiden")
 	# Sturm
 	if host: w.wx.storm_t=1.0
 	ok(await until(func()->bool: return w.wx.storm>0.2,10),"Sturm bei beiden"); await wait(1.0); w.c_save_me.rpc_id(1,p.data()); await wait(0.6)

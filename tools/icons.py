@@ -13,7 +13,9 @@ def mat(n,c,r=.8,m=0,noise=.25,scale=9,bump=.25):
 def fin(o,m,bev=0):
     o.data.materials.clear(); o.data.materials.append(m)
     if bev: b=o.modifiers.new("b","BEVEL"); b.width=bev; b.segments=3
-    bpy.ops.object.shade_smooth_by_angle(); return o
+    if bpy.app.version>=(4,1,0): bpy.ops.object.shade_smooth_by_angle()
+    else: bpy.ops.object.shade_smooth(use_auto_smooth=True)
+    return o
 def cyl(p,r,h,rot,m,r2=None,bev=0):
     bpy.ops.mesh.primitive_cone_add(vertices=40,radius1=r,radius2=r if r2 is None else r2,depth=h,location=p,rotation=rot); return fin(bpy.context.object,m,bev)
 def box(p,s,rot,m,bev=.02):
@@ -136,13 +138,33 @@ def flare():
     r=mat("r",(.55,.04,.03),.5,0,.1,8,.05); w=mat("w",(.75,.7,.6),.8); d=mat("d",(.1,.1,.1),.6); a=mat("a",(1,.25,.1),.4)
     q=(0,.75,0); R=Euler(q).to_matrix(); at=lambda z: R@Vector((0,0,z))
     cyl(at(0),.12,1.2,q,r,bev=.02); cyl(at(-.05),.123,.4,q,w); cyl(at(-.66),.13,.14,q,d); cyl(at(.66),.1,.14,q,d); cyl(at(.86),.09,.32,q,a,.0); return (.1,-1.8,.25)
+def fish():
+    m=mat("m",(.30,.36,.38),.25,.3,.35,14,.15); b=mat("b",(.70,.70,.66),.3,.2,.1,14,.1); d=mat("d",(.10,.12,.12),.4,0,.2,20,.2); e=mat("e",(.02,.02,.02),.1)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=48,ring_count=24); o=fin(bpy.context.object,m); o.scale=(.75,.13,.27)
+    for v in o.data.vertices: v.co.z*=1-.35*max(0,v.co.x); v.co.z-=.12*v.co.x*v.co.x
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=48,ring_count=24); u=fin(bpy.context.object,b); u.scale=(.66,.115,.20); u.location=(0,-.022,-.075)
+    for s,r in((1,.65),(-1,-.65)): t=box((-.86,0,.03+.13*s),(.36,.03,.15),(0,r,0),d,.012)
+    box((-.05,0,.27),(.38,.025,.16),(0,.25,0),d,.012); box((.15,-.13,-.12),(.2,.02,.1),(.3,.5,.2),d,.01); cyl((.56,-.105,.03),.032,.03,(math.pi/2,0,0),e); return (.15,-1.8,.35)
+def flask(full):
+    def f():
+        g=mat("g",(.10,.19,.14),.32,.5,.2,6,.05); k=mat("k",(.45,.46,.48),.25,1,.1,8,.03); d=mat("d",(.06,.06,.06),.5)
+        cyl((0,0,.5),.23,1.0,(0,0,0),g,bev=.03); cyl((0,0,.03),.236,.09,(0,0,0),k,bev=.01); cyl((0,0,1.03),.20,.09,(0,0,0),k,bev=.01)
+        if full: cyl((0,0,1.20),.17,.26,(0,0,0),k,bev=.02)
+        else: cyl((0,0,1.10),.12,.06,(0,0,0),d); cyl((.42,-.12,.13),.17,.26,(0,0,0),k,bev=.02); cyl((.42,-.12,.262),.145,.01,(0,0,0),d)
+        bpy.ops.mesh.primitive_torus_add(location=(-.25,0,.55),rotation=(math.pi/2,0,0),major_radius=.2,minor_radius=.032); fin(bpy.context.object,d); return (.5,-1.7,.55)
+    return f
+def binoc():
+    g=mat("g",(.07,.085,.06),.6,.1,.25,30,.3); k=mat("k",(.03,.03,.03),.4); l=mat("l",(.12,.20,.30),.05,.6,.1,3,0)
+    for s in(-1,1):
+        cyl((s*.24,0,0),.155,.55,(math.pi/2,0,0),g,.125,.02); cyl((s*.24,-.32,0),.185,.24,(math.pi/2,0,0),g,bev=.02); cyl((s*.24,-.445,0),.155,.012,(math.pi/2,0,0),l); cyl((s*.24,.36,0),.12,.18,(math.pi/2,0,0),k,bev=.02)
+    box((0,.05,.02),(.4,.32,.10),(0,0,0),g,.03); cyl((0,.1,.09),.05,.22,(math.pi/2,0,0),k); return (.8,-1.5,.9)
 def rifle2():
     weapon("rifle"); k=mat("k",(.05,.05,.055),.35,.8,.1,20,.05); ob=[o for o in bpy.data.objects if o.type=='MESH']; pts=[o.matrix_world@v.co for o in ob for v in o.data.vertices]; y0,y1=min(p.y for p in pts),max(p.y for p in pts); L=y1-y0; zt=max(p.z for p in pts); c=(y0+y1)/2; cx=sum(p.x for p in pts)/len(pts)
     for s in(-1,1): cyl((cx,c+s*L*.09,zt+L*.028),L*.021,L*.06,(math.pi/2,0,0),k); box((cx,c+s*L*.05,zt+L*.005),(L*.018,L*.02,L*.04),(0,0,0),k,.001)
     cyl((cx,c,zt+L*.028),L*.013,L*.2,(math.pi/2,0,0),k); turn(math.radians(40)); return (1,0,.12)
 def axe2():
     w=mat("w",(.06,.055,.05),.6,0,.3,12,.2); e=mat("e",(.55,.60,.68),.18,1,.08,20,.03); glb("axe",lambda n: w if n in("Material_2","Material_4","GunWood") else e); turn(math.radians(-38)); return (1,0,.1)
-ALL=dict(meat=slab((.42,.05,.05),(.80,.66,.58)),meal=slab((.22,.09,.035),(.45,.27,.12)),steel=steel,molotov=molotov,flare=flare,rifle2=rifle2,axe2=axe2,
+ALL=dict(fish=fish,thermos=flask(True),thermos0=flask(False),binoc=binoc,meat=slab((.42,.05,.05),(.80,.66,.58)),meal=slab((.22,.09,.035),(.45,.27,.12)),steel=steel,molotov=molotov,flare=flare,rifle2=rifle2,axe2=axe2,
  wood=wood,scrap=scrap,cloth=cloth,ammo=ammo,food=food,bandage=bandage,rifle=rifle,axe=axe,
  head1=wear("Beanie",(.26,.09,.07)),head2=wear("Beanie",(.24,.16,.09),fur=(.42,.33,.23)),
  body0=wear("Parka",(.10,.12,.10)),body1=wear("Parka",(.16,.21,.15)),body2=wear("Parka",(.10,.14,.21),fur=(.3,.24,.17)),body3=wear("Parka",(.52,.17,.04),fur=(.55,.5,.42)),

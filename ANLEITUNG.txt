@@ -44,7 +44,9 @@ STEUERUNG
   F Lampe                E benutzen (oft halten)
   G essen                H verbinden            Tab Inventar
   J Tagebuch (Ziele, Funksprüche, Zettel, offene Schlösser)
-  B bauen: Mausrad wählt das Teil, Q dreht, Linksklick baut, X reißt ab
+  M Karte: entdeckte Orte, Mitspieler. Linksklick setzt einen Wegpunkt für alle
+  B bauen: Mausrad wählt das Teil, Q dreht, Linksklick baut, X reißt ab,
+  R bessert das angeschaute Teil für 1 Holz aus
   V Gleiches in nahe Truhen einlagern
   Mausrad drücken: Stelle für alle markieren
   Esc Menü (das Spiel läuft dabei weiter)
@@ -72,6 +74,15 @@ SO ÜBERLEBT IHR
     in Kisten in der Hütte, im Lager, auf dem Hof und am Steg.
   - Lagerfeuer, Wände, Dach, Ofen, Truhe und Werkbank baut ihr mit B. An der
     Werkbank näht ihr Kleidung und stellt Patronen her.
+  - Neue Orte erscheinen auf der Karte, sobald jemand nahe genug war. Vom
+    Wachturm im Westen der Hütte seht ihr das ganze Tal. Sägewerk,
+    Flugzeugwrack und Kapelle haben eigene Beute und Geheimnisse.
+  - Essen: Rentiere fliehen vor Schüssen und schnellen Schritten, also langsam
+    anschleichen. Am See könnt ihr an den Eislöchern angeln: E drücken, warten,
+    bis es zuckt, sofort wieder E. Fleisch und Fisch am Feuer braten.
+  - Eine Thermoskanne (Werkbank) füllt ihr am Feuer immer wieder mit heißem Tee.
+  - Palisaden brauchen kein Fundament. Zwei Dachschrägen gegeneinander ergeben
+    ein Spitzdach. Fackeln halten Wölfe fern, brauchen aber alle 10 Minuten Holz.
   - Nachts und bei Alarm kommen die Erfrorenen. Kopftreffer lohnen sich.
   - Wölfe umkreisen euch und meiden Feuer. Leuchtfackeln halten sie fern. Ihr
     Fleisch bratet ihr: in die Hand nehmen und am brennenden Feuer E drücken.

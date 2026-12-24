@@ -7,10 +7,11 @@ const ITEMS:={"wood":"Holz","scrap":"Schrott","cloth":"Stoff","ammo":"Patronen",
 const INFO:={"wood":["Holz",50,"Zum Bauen und als Brennstoff"],"scrap":["Schrott",50,"Für Ofen, Werkbank und Patronen"],"cloth":["Stoff",50,"Für Kleidung und Verbände"],"ammo":["Patronen",60,"Munition für das Gewehr"],"food":["Konserve",10,"In der Hand mit Linksklick essen, oder G"],"bandage":["Verband",10,"In der Hand mit Linksklick anlegen, oder H"],
 	"rifle":["Gewehr",1,"Laut. Lockt die Erfrorenen an"],"axe":["Axt",1,"Zum Bäumefällen und für den Nahkampf"],
 	"head1":["Wollmütze",1,"Kleidung"],"head2":["Fellmütze",1,"Kleidung"],"body1":["Gefütterte Jacke",1,"Kleidung"],"body2":["Winterparka",1,"Kleidung"],"body3":["Polar-Parka",1,"Kleidung"],"hands1":["Wollhandschuhe",1,"Kleidung"],"hands2":["Fellfäustlinge",1,"Kleidung"],"feet1":["Gefütterte Stiefel",1,"Kleidung"],"feet2":["Schneestiefel",1,"Kleidung"],
-	"meat":["Rohes Fleisch",10,"In die Hand nehmen und am brennenden Feuer braten"],"meal":["Gebratenes Fleisch",10,"Wärmt 5 Minuten lang von innen"],"steel":["Stahl",20,"Selten. Für bessere Waffen, Fallen und das Schneefahrzeug"],
+	"meat":["Rohes Fleisch",10,"In die Hand nehmen und am brennenden Feuer braten"],"meal":["Gebratenes Fleisch",10,"Wärmt 5 Minuten lang von innen"],"fish":["Fisch",10,"In die Hand nehmen und am brennenden Feuer braten"],"thermos":["Thermoskanne, heißer Tee",1,"Linksklick: +1,5 °C und 4 Minuten lang weniger frieren"],"thermos0":["Thermoskanne, leer",1,"Mit der Kanne in der Hand am Feuer Schnee schmelzen"],"binoc":["Fernglas",1,"Rechtsklick halten: weit sehen"],
+	"steel":["Stahl",20,"Selten. Für bessere Waffen, Fallen und das Schneefahrzeug"],
 	"molotov":["Brandflasche",5,"Linksklick wirft. Taut Eispanzer und verjagt Wölfe"],"flare":["Leuchtfackel",10,"Linksklick wirft. Licht, etwas Wärme, Wölfe bleiben fern"],"axe2":["Stahlaxt",1,"Fällt doppelt so schnell und trifft härter"],"rifle2":["Jagdgewehr",1,"Zielfernrohr, 8 Schuss, mehr Durchschlag"]}
 ## Weitere Herstellung: [Gegenstand, Menge, Kosten, nur an der Werkbank]
-const CRAFT_MORE:=[["flare",2,{"scrap":1,"cloth":1},false],["molotov",1,{"cloth":2,"scrap":2},false],["axe2",1,{"axe":1,"steel":2,"wood":4},true],["rifle2",1,{"rifle":1,"steel":4,"scrap":8},true]]
+const CRAFT_MORE:=[["flare",2,{"scrap":1,"cloth":1},false],["molotov",1,{"cloth":2,"scrap":2},false],["thermos0",1,{"scrap":4,"cloth":1},true],["axe2",1,{"axe":1,"steel":2,"wood":4},true],["rifle2",1,{"rifle":1,"steel":4,"scrap":8},true]]
 const SLOTS:={"head":"Mütze","body":"Jacke","hands":"Handschuhe","feet":"Stiefel"}
 const CLOTHES:={"head":["Keine","Wollmütze","Fellmütze"],"body":["Dünne Jacke","Gefütterte Jacke","Winterparka","Polar-Parka"],"hands":["Fingerlose","Wollhandschuhe","Fellfäustlinge"],"feet":["Lederstiefel","Gefütterte Stiefel","Schneestiefel"]}
 const INSUL:={"head":[0.0,1.2,2.2],"body":[1.5,3.2,4.8,7.0],"hands":[0.3,1.0,1.8],"feet":[0.5,1.4,2.3]}
@@ -29,7 +30,7 @@ func _ready()->void:
 	if args.has("q"): cfg.quality=int(args.q)
 	if cfg.name=="": cfg.name="Überlebender %d"%randi_range(10,99)
 	apply()
-	var keys:={"fwd":KEY_W,"back":KEY_S,"left":KEY_A,"right":KEY_D,"jump":KEY_SPACE,"sprint":KEY_SHIFT,"use":KEY_E,"reload":KEY_R,"light":KEY_F,"inv":KEY_TAB,"build":KEY_B,"heal":KEY_H,"eat":KEY_G,"demolish":KEY_X,"menu":KEY_ESCAPE,"rotate":KEY_Q,"stash":KEY_V,"journal":KEY_J}
+	var keys:={"fwd":KEY_W,"back":KEY_S,"left":KEY_A,"right":KEY_D,"jump":KEY_SPACE,"sprint":KEY_SHIFT,"use":KEY_E,"reload":KEY_R,"light":KEY_F,"inv":KEY_TAB,"build":KEY_B,"heal":KEY_H,"eat":KEY_G,"demolish":KEY_X,"menu":KEY_ESCAPE,"rotate":KEY_Q,"stash":KEY_V,"journal":KEY_J,"map":KEY_M}
 	for k in keys: InputMap.add_action(k); var e:=InputEventKey.new(); e.physical_keycode=keys[k]; InputMap.action_add_event(k,e)
 	for i in 10: InputMap.add_action("slot%d"%i); var e:=InputEventKey.new(); e.physical_keycode=KEY_0+(i+1)%10; InputMap.action_add_event("slot%d"%i,e)
 	for k in [["fire",MOUSE_BUTTON_LEFT],["aim",MOUSE_BUTTON_RIGHT],["mark",MOUSE_BUTTON_MIDDLE]]: InputMap.add_action(k[0]); var e:=InputEventMouseButton.new(); e.button_index=k[1]; InputMap.action_add_event(k[0],e)
