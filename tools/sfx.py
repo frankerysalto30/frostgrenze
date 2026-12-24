@@ -73,3 +73,6 @@ save("hurt",growl(.5,130,-.3),.6)
 # Funkrauschen, ganz leise anschwellend, und Dieselmotor im Leerlauf
 save("radio",bp(n(1.1),350,1400)*slow(1.1,14,.3,1)*np.hanning(int(SR*1.1))**.5*.6+np.sin(2*np.pi*620*T(1.1))*np.interp(T(1.1),[0,.05,.12,.16,1.1],[0,.3,.3,0,0]),.4)
 t=T(4.5); k=np.sin(2*np.pi*13*t); save("engine",loop(np.tanh((np.sin(2*np.pi*39*t)+.7*np.sin(2*np.pi*78*t+.4)+.4*np.sin(2*np.pi*26*t))*(1+.35*k)+f(n(4.5),'low',240)*(.6+.5*np.maximum(k,0))),.5),.6)
+# Lawine: tiefes Grollen. Schiffshorn: tief und weich, zwei Toene
+save("rumble",loop(np.tanh((f(n(6),'low',90,3)*6*slow(6,4,.5,1)+f(n(6),'low',420)*slow(6,9,.1,.5)))),.8)
+t=T(3.6); e=np.interp(t,[0,.35,2.6,3.6],[0,1,.9,0]); save("horn",verb(e*(np.sin(2*np.pi*87*t)+.6*np.sin(2*np.pi*110*t)+.35*np.sin(2*np.pi*174*t)+.15*np.sin(2*np.pi*261*t)),2.2,.35),.7)

@@ -73,6 +73,13 @@ func _track(k:int,off:float)->void:
 		elif s<2*L+PI*R: a=PI; p=Vector3(0,0.05+2*R,L/2-(s-L-PI*R))
 		else: a=PI+(s-2*L-PI*R)/R; p=Vector3(0,0.05+R-cos(a)*R,-L/2+sin(a)*R)
 		mm.set_instance_transform(i,Transform3D(Basis(Vector3.RIGHT,-a),p+Vector3(0,0,0.09)))
+## Auf dem Gelaende aufsetzen: Neigung aus vier Punkten unter den Ketten
+func stand(ter:Terrain,x:float,z:float,ry:float)->void:
+	var hs:=[]; for o in [Vector2(-1.1,-1.8),Vector2(1.1,-1.8),Vector2(-1.1,1.8),Vector2(1.1,1.8)]: var q:Vector2=Vector2(x,z)+o.rotated(-ry); hs.append(ter.height(q.x,q.y))
+	var f:float=(hs[0]+hs[1])/2; var b:float=(hs[2]+hs[3])/2; var l:float=(hs[0]+hs[2])/2; var r:float=(hs[1]+hs[3])/2
+	transform=Transform3D(Basis(Vector3.UP,ry)*Basis(Vector3.RIGHT,atan2(f-b,3.6))*Basis(Vector3.BACK,atan2(r-l,2.2)),Vector3(x,maxf((f+b)/2,(l+r)/2)+0.02,z))
+## Abstand eines Punktes zum Umriss
+func gap(p:Vector3)->float: var l:=transform.affine_inverse()*p; return Vector2(maxf(0,absf(l.x)-1.6),maxf(0,absf(l.z+0.2)-2.6)).length()
 func drive_tracks(l:float,r:float)->void: roll[0]+=l; roll[1]+=r; _track(0,roll[0]); _track(1,roll[1])
 func set_parts(inst:Dictionary,fuel:int,lit:bool)->void:
 	for n in ["battery","pump","track"]: show_[n].visible=inst.get(n,false)

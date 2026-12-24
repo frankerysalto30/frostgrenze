@@ -100,7 +100,12 @@ DAS ZIEL: DER LETZTE EISBRECHER
   In der Hütte steht ein Funkgerät. Dort beginnt die Geschichte. Ihr macht eine
   alte Pistenraupe wieder flott, um über den Pass zum Hafen zu kommen. Teile und
   Hinweise zählen immer für alle und gehen nie verloren. Was ihr gehört und
-  gelesen habt, steht im Tagebuch (J). Die Fahrt über den Pass folgt noch.
+  gelesen habt, steht im Tagebuch (J).
+  Läuft der Motor, meldet ihr euch am Funkgerät, packt die Ladefläche voll und
+  steigt alle ein. Einer lenkt (W, S, A, D), E steigt ein und aus. Umkehren geht
+  danach nicht mehr, dafür verliert ihr auch nichts: Wer unterwegs stirbt, wacht
+  neben der Raupe auf. Am Hafen haltet ihr den Kai, bis das Schiff ablegt.
+  Danach beginnt ein härterer Winter mit eurer alten Basis.
 
 
 DAS RÄTSEL: RELAISSTATION 7

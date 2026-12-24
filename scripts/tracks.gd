@@ -10,7 +10,7 @@ var clock:=0.0
 var mat:ShaderMaterial
 func _ready()->void:
 	mat=ShaderMaterial.new(); mat.shader=preload("res://shaders/track.gdshader"); var q:=PlaneMesh.new(); q.size=Vector2(0.24,0.42); q.material=mat; multimesh=MultiMesh.new(); multimesh.transform_format=MultiMesh.TRANSFORM_3D; multimesh.use_custom_data=true; multimesh.mesh=q; multimesh.instance_count=MAXN; multimesh.visible_instance_count=0
-	cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; custom_aabb=AABB(Vector3(-260,-60,-260),Vector3(520,160,520))
+	cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; custom_aabb=AABB(Vector3(-260,-60,-1200),Vector3(3560,260,1460))
 func _process(d:float)->void:
 	# Im Sturm wehen Spuren schneller zu
 	clock+=d*(1.0+7.0*World.wx.storm); mat.set_shader_parameter("clock",clock)

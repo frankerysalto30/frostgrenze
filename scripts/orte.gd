@@ -27,6 +27,8 @@ var see_t:=0.0
 var spin:=0.0
 static func fresh()->Dictionary: return {"seen":["cabin"],"saw":0,"candles":0,"crypt":false,"off":[]}
 func new_game()->void: state=fresh(); state.candles=_start(); refresh()
+## Naechster Winter: Karte bleibt, Kapelle und Saege fangen neu an
+func next_winter()->void: state.candles=_start(); state.crypt=false; state.saw=0; push("",null)
 func _start()->int: return [0b010110,0b100101,0b001001,0b110010][int(World.story.state.get("seed",1))%4]
 func set_state(d:Dictionary)->void:
 	state=fresh(); state.merge(d.duplicate(true),true)

@@ -120,7 +120,7 @@ func _physics_process(d:float)->void:
 				goal=pl.position; want=goal-position; var dy:=absf(want.y); want.y=0; sp=4.8 if runner else def.walk
 				if kind=="wolf" and _circle(want,d): want=dirv; sp=5.2 if want.length()>0.1 else 0.0
 				elif kind=="howler" and _keep_off(want,d): want=dirv; sp=3.0 if want.length()>0.1 else 0.0
-				elif want.length()<(1.45 if kind!="brute" else 2.2) and dy<1.8: state=3; tm=1.15; hit_done=false; World.e_anim.rpc(id,"z_attack")
+				elif _close(pl,want.length()) and (dy<1.8 or pl.seat>=0): state=3; tm=1.15; hit_done=false; World.e_anim.rpc(id,"z_attack")
 				elif stuck>0.7:
 					var o:=position+Vector3(0,1.1,0); var r:=ray(o,o+want.normalized()*1.3,16)
 					if r and r.collider.has_meta("st"): state=3; tm=1.15; hit_done=false; stuck=0; World.e_anim.rpc(id,"z_attack")
@@ -191,13 +191,21 @@ func _look_for()->void:
 		if p.downed: continue
 		var v:Vector3=p.position-position; var l:=v.length(); var rng:=(30.0 if kind!="wolf" else 36.0)*(1.0-0.55*World.wx.storm)*(0.75 if World.wx.dayl<0.3 and not p.torch else 1.0); if hunt: rng*=1.5
 		var front:=(-global_basis.z).dot(v.normalized())>0.1; if state==2 and p.pid==tgt: rng*=1.5
-		if l<rng and (front or l<7.0 or state==2) and l<bd and not ray(position+Vector3(0,1.6 if kind!="wolf" else 0.9,0),p.position+Vector3(0,1.4,0)): bd=l; b=p.pid
+		if l<rng and (front or l<7.0 or state==2) and l<bd and _sees(p): bd=l; b=p.pid
 	if b!=0:
 		if state<2: World.e_anim.rpc(id,"!scream"); ability=maxf(ability,1.5); state=2; for e in World.enemies.values(): if e!=self and e.kind!="ren": e.alert(World.players[b].position,18.0 if kind!="wolf" else 40.0,position)	# Ruf fuehrt zum Spieler, nicht zum Rufer
 		tgt=b; seen=7.0
 	elif seen<=0 and state==2:
 		state=1; hunt=true; tm=12; tgt=0
+func _sees(p:Player)->bool: var r:=ray(position+Vector3(0,1.6 if kind!="wolf" else 0.9,0),p.position+Vector3(0,1.4,0)); return r.is_empty() or p.seat>=0 and r.collider is Raupe
+## Ist das Ziel in der Raupe, geht der Angriff auf das Fahrzeug. Auf der Ladeflaeche trifft es manchmal den Mitfahrer
+func _close(pl:Player,l:float)->bool: return World.story.raupe.gap(position)<1.2 if pl.seat>=0 else l<(1.45 if kind!="brute" else 2.2)
 func _strike(pl:Player)->void:
+	if pl and pl.seat>=0:
+		_after(); if World.story.raupe.gap(position)>1.7: return
+		if pl.seat>1 and randf()<0.4: World.s_hurt.rpc_id(pl.pid,def.dmg*0.6,position)
+		else: World.story.trip.hurt(3.0+def.dmg*0.22); World.p_impact.rpc(position+Vector3(0,1.2,0)-global_basis.z,Vector3.UP,"hit")
+		return
 	if pl and pl.position.distance_to(position)<def.reach and absf(pl.position.y-position.y)<1.7 and not ray(position+Vector3(0,1.2 if kind!="wolf" else 0.8,0),pl.position+Vector3(0,1.2,0)): World.s_hurt.rpc_id(pl.pid,def.dmg if not runner else 13.0,position); _after(); return
 	_after()
 	var o:=position+Vector3(0,1.1,0); var r:=ray(o,o-global_basis.z*1.6,16); if r and r.collider.has_meta("st"): World.hurt_struct(r.collider.get_meta("st"),def.smash)

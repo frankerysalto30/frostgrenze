@@ -35,6 +35,8 @@ func _ready()->void:
 	for i in 10: InputMap.add_action("slot%d"%i); var e:=InputEventKey.new(); e.physical_keycode=KEY_0+(i+1)%10; InputMap.action_add_event("slot%d"%i,e)
 	for k in [["fire",MOUSE_BUTTON_LEFT],["aim",MOUSE_BUTTON_RIGHT],["mark",MOUSE_BUTTON_MIDDLE]]: InputMap.add_action(k[0]); var e:=InputEventMouseButton.new(); e.button_index=k[1]; InputMap.action_add_event(k[0],e)
 	multiplayer.connected_to_server.connect(func()->void: World.c_hello.rpc_id(1,cfg.name,ProjectSettings.get_setting("application/config/version")))
+	# Laedt ein langsamer Rechner ein paar Sekunden, soll die Verbindung nicht gleich abreissen
+	multiplayer.peer_connected.connect(func(id:int)->void: var e:=multiplayer.multiplayer_peer as ENetMultiplayerPeer; if e and e.get_peer(id): e.get_peer(id).set_timeout(32,15000,45000))
 	multiplayer.connection_failed.connect(func()->void: fail("Verbindung fehlgeschlagen. Läuft das Spiel beim Host, stimmt die Adresse und ist UDP-Port %d offen?"%PORT))
 	multiplayer.server_disconnected.connect(func()->void: fail("Der Host hat das Spiel beendet."))
 	multiplayer.peer_disconnected.connect(func(id:int)->void: if World.running and multiplayer.is_server(): World.drop_player(id))

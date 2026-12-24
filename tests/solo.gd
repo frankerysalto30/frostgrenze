@@ -64,6 +64,7 @@ func run()->void:
 	if part in ["all","inv"]: await inventory(w)
 	if part in ["all","story"]: await story(w)
 	if part in ["all","foes"]: await foes(w)
+	if part in ["all","trip"]: await trip(w)
 	if part in ["all","chest"]: await chests(w)
 	if part=="old":
 		# Spielstand aus 0.2 (Mengen statt Faecher, Truhen als Mengenliste)
@@ -125,6 +126,26 @@ func story(w:Node3D)->void:
 	ok(S.state.running and S.state.filled==3,"Raupe komplett, Motor läuft"); w.c_story("radio"); ok(S.state.heard==3,"Dritter Funkspruch")
 	w.save_game(); var keep:Dictionary=S.state.duplicate(true); Game.leave(); await wait(1.0); ok(Game.host(true),"Neu geladen"); await wait(1.0); ok(World.story.state.running and World.story.state.seed==keep.seed and World.story.raupe.show_.track.visible,"Geschichte bleibt gespeichert"); p=World.local
 	World.story.set_state({}); ok(World.story.state.heard==0 and World.story.state.seed>0,"Alter Spielstand ohne Geschichte beginnt am Funkgerät")
+func trip(w:Node3D)->void:
+	var S:Story=w.story; var T:Trip=S.trip; p=World.local; p.bag=Player.start_bag(); p.cloth={"head":2,"body":3,"hands":2,"feet":2}; w.wx.hour=20.0
+	S.state.merge({"heard":3,"running":true,"filled":3,"fuel":[true,true,true],"parts":{"battery":true,"pump":true,"track":true},"inst":{"battery":true,"pump":true,"track":true}},true); w.s_story(S.state,"",null); await wait(0.5)
+	var c:Structure=w.structs.get(S.state.cargo); ok(c!=null and c.label=="Ladefläche","Ladefläche an der Raupe"); w.c_put("s%d"%c.id,-1,"wood",20,-1); ok(p.have("wood")==6,"Reisevorrat zählt zu Hause nicht mit")
+	var nb:=0; for a in S.raupe.get_children(): if a is Act and a.label.call()!="": nb+=1
+	ok(nb==1 and S.raupe_act.label.call().contains("Fahrersitz"),"Einsteigen möglich"); w.c_story("seat"); await wait(0.3); ok(p.seat==0 and p.position.distance_to(S.raupe.position)<2.0,"Am Steuer"); w.c_story("unseat"); await wait(0.3); ok(p.seat<0 and S.raupe.gap(p.position)>0.3,"Ausgestiegen neben der Raupe"); w.c_story("seat"); await wait(0.2)
+	w.c_story("depart"); await wait(0.5); ok(T.away() and T.pas!=null and p.position.x>2900 and w.wx.hour<10,"Abfahrt am Morgen"); var hf:=0.0; for i in 40: var q:=Vector3(Passage.cx(-i*24.0)+3.0,0,-i*24.0); var r:=p.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(q.x,140,q.z),Vector3(q.x,-20,q.z),1)); if r and r.collider.name=="Ground": hf=maxf(hf,absf(r.position.y-w.ter.height(q.x,q.z)))
+	ok(hf<0.12,"Boden passt zur Höhenrechnung (%.2f)"%hf); ok(p.have("wood")==26,"Unterwegs zählt die Ladefläche mit"); T.auto=true; Engine.time_scale=2.0
+	ok(await until(func()->bool: return T.z<Passage.LOG_Z+9.0 and T.v<1.0,90),"Vor der Baumsperre gestoppt (z %.0f)"%T.z); T.auto=false; w.c_story("unseat"); await wait(0.5); for e in w.enemies.values(): if not e.dead: e.take(999,Vector3.ZERO,1)
+	ok(await _near(T.pas.logs[0].get_child(1)),"Baumstamm erreichbar"); for i in 3: w.c_story("log",i)
+	w.c_story("seat"); T.auto=true; await wait(0.5); ok(await until(func()->bool: return S.state.ice==1,120),"Motor friert auf der Passhöhe ein"); await wait(2.5); ok(T.v==0.0 and w.wx.storm_t>0.75,"Raupe steht im Sturm"); T.auto=false; w.c_story("scrape"); ok(S.state.heat==16,"Freikratzen wirkt"); w._add_struct("campfire",Transform3D(Basis(),S.raupe.position+Vector3(5,0,0)),{"fuel":300.0}); ok(await until(func()->bool: return S.state.ice==2,40),"Feuer taut den Motor auf")
+	w.save_game(); var fa:=FileAccess.open(Game.save_path(),FileAccess.READ); var sv:Dictionary=fa.get_var(); ok(sv.story.trip==1 and absf(sv.story.rp[1]-T.z)<1.0,"Spielstand kennt den Ort am Pass")
+	T.auto=true; ok(await until(func()->bool: return S.state.ava==1,90),"Lawine löst sich"); ok(await until(func()->bool: return S.state.ava==2,60) and S.state.dig==0,"Lawine abgehängt (z %.0f)"%T.z)
+	S.state.ava=1; T.ava_z=T.z+3.0; T.z=minf(T.z,-801.0); w.c_story("gate"); S.state.gate=false; w.s_story(S.state,"",null); ok(await until(func()->bool: return S.state.gate,90),"Tor gerammt"); ok(S.state.hp<100,"Rammen kostet Zustand (%d %%)"%S.state.hp)
+	ok(await until(func()->bool: return S.state.trip==2,60),"Hafen erreicht"); T.auto=false; w.c_story("unseat"); await wait(0.5); ok(w.structs.values().any(func(x:Structure)->bool: return x.label.begins_with("Für euch")),"Kiste in der Halle"); p.position=w.ter.at(Passage.OX,-1000,0.2); var h0:float=S.state.hold; await wait(3); ok(S.state.hold<h0-1.5 and S.state.wave==1,"Kessel heizt, erste Welle"); ok(not T.can_line(0),"Leinen erst mit Dampf")
+	var dn:Vector3=p.position; p.spawn_grace=0; p.damage(500); p.down_t=0.1; await wait(0.6); ok(p.position.x>2900 and not p.downed,"Erwachen neben der Raupe"); S.state.hold=0.4; ok(await until(func()->bool: return S.state.hold<=0,5),"Dampf ist da")
+	for a in T.pas.acts.get_children(): var l:String=a.label.call(); if l.begins_with("Leine"): ok(await _near(a),"Erreichbar: %s"%l)
+	w.c_story("line",0); w.c_story("line",1); ok(T.can_board(),"Gangway frei"); w.c_story("board"); await wait(0.5); ok(S.state.trip==3,"Alle an Bord, das Schiff legt ab"); ok(await until(func()->bool: return w.hud.mode=="end",25),"Schlussbild"); Engine.time_scale=1.0
+	p.put("steel",3); w.c_story("again"); await wait(1.0); ok(S.state.winter==1 and not T.away() and T.pas==null and p.position.x<100 and w.hud.mode=="","Nächster Winter beginnt in der Hütte"); ok(S.state.heard==0 and not w.pz.powered and not S.raupe.show_.track.visible,"Geschichte beginnt neu"); ok(p.count("steel")>=3 and w.structs.values().any(func(x:Structure)->bool: return x.label=="Dank der NORDSTERN") and w.structs.values().any(func(x:Structure)->bool: return x.label=="Ladefläche" and Bag.count(x.items,"wood")>0),"Sachen bleiben, Dank und Ladefläche liegen vor der Hütte")
+	ok(w.spawn_enemy(w.ter.at(9,60)).hp>110,"Gegner sind zäher"); await wait(1.0)
 func _near(a:Act)->bool:
 	var c:=a.global_position; var sp:=World.get_world_3d().direct_space_state; var cap:=CapsuleShape3D.new(); cap.radius=0.3; cap.height=1.6
 	for dist in [1.1,1.5,1.9]:

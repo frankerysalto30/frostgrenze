@@ -81,6 +81,20 @@ func _story(n:String,c:Camera3D,p:Player)->void:
 		"y_fire": var t:=w.ter.at(14,42); w.s_throw(901,"molotov",t,Vector3.ZERO); w.s_burst(901,t); w.s_throw(902,"flare",t,Vector3.ZERO); w.s_burst(902,w.ter.at(9.5,41,0.05)); _cam(c,p,w.ter.at(11.5,35,1.7),w.ter.at(12.2,42,0.6),19.5); await get_tree().create_timer(0.8).timeout
 		"y_trap": var o:=w.ter.at(8,38); w._add_struct("trap",Transform3D(Basis(),o)); w._add_struct("trap",Transform3D(Basis(),o+Vector3(1.3,0,0)),{"open":true}); w._add_struct("bed",Transform3D(Basis(Vector3.UP,0.5),w.ter.at(10.8,37,0.02))); _cam(c,p,o+Vector3(1.5,1.7,3.2),o+Vector3(1.4,0.1,0))
 		"y_journal": w.hud.visible=true; S.state.heard=2; S.state.notes=["jaeger","fischer","funker"]; S.state.locks=["safe"]; w.pz.powered=true; p.cam.current=true; S.journal.open()
+		"y_t1","y_t2","y_t3","y_t4","y_t5","y_t6","y_t7","y_t8","y_t9","y_ta":
+			S.state.merge({"heard":3,"running":true,"filled":3,"trip":1,"inst":{"battery":true,"pump":true,"track":true}},true); w.s_story(S.state,"",null); var T:Trip=S.trip; var P:Passage=T.pas; w.wx.storm_t=0.0; w.wx.storm=0.0; p.set_physics_process(false)
+			var road:=func(z:float,dx:float,y:float)->Vector3: return w.ter.at(Passage.cx(z)+dx,z,y)
+			match n:
+				"y_t1": T.put(Passage.cx(-30),-30,Passage.dir(-30)); _cam(c,p,road.call(-16.0,4.5,3.0),road.call(-46.0,0.0,1.0))
+				"y_t2": T.put(Passage.cx(-176),-176,Passage.dir(-176)); _cam(c,p,road.call(-168.0,-4.0,3.2),road.call(-192.0,1.0,0.5))
+				"y_t3": w.wx.storm=0.55; w.wx.storm_t=0.55; T.put(Passage.cx(-462),-462,Passage.dir(-462)); _cam(c,p,road.call(-470.0,-5.0,2.0),road.call(-459.0,2.0,1.6))
+				"y_t4": T.put(Passage.cx(-690),-690,Passage.dir(-690)); T.ava_z=-670.0; P.show_ava(-670.0); await get_tree().create_timer(3.0).timeout; T.ava_z=-668.0; _cam(c,p,road.call(-712.0,3.0,3.2),road.call(-685.0,0.0,3.0))
+				"y_t5": T.put(Passage.cx(-885),-885,Passage.dir(-885)); _cam(c,p,road.call(-876.0,3.0,4.0),road.call(-906.0,0.0,1.5))
+				"y_t6": S.state.trip=2; P.refresh(S.state); T.put(Passage.OX+5,-985,0.3); _cam(c,p,w.ter.at(Passage.OX-20,-958,9.0),Vector3(Passage.OX+4,5,-1035),16.4)
+				"y_t7": S.state.trip=2; P.refresh(S.state); _cam(c,p,Vector3(Passage.OX-58,12,-1000),Vector3(Passage.OX,8,-1043),11.0)
+				"y_t8": S.state.trip=2; P.refresh(S.state); _cam(c,p,Vector3(Passage.OX+7,4.2,-1019),Vector3(Passage.OX-4,5.5,-1036),13.0)
+				"y_t9","y_ta": T.put(Passage.cx(-60),-60,Passage.dir(-60)); S.state.seats={1:0 if n=="y_t9" else 2}; w.hud.visible=true; w.hud.close(); p.cam.current=true; w.wx.hour=11.0
+		"y_te": w.hud.visible=true; S.state.merge({"heard":3,"running":true,"trip":3},true); w.s_story(S.state,"end",{"day":7,"kills":63,"downs":2,"t":1130.0,"winter":0}); S.trip.ending=18.95; await get_tree().create_timer(4.0).timeout
 		"y_code": w.hud.visible=true; p.cam.current=true; S.journal.code("Tresor")
 		"y_hud": w.hud.close(); w.hud.visible=true; S.state.heard=1; p.cam.current=true; p.vmr.visible=true; w.wx.hour=11; p.position=w.ter.at(9,33,0.1); p.yaw=0.62; p.pitch=0; p.bag[2]={"id":"molotov","n":3}; p.sel=2; p.bag_changed(); S.journal.say(S._radio(0))
 
