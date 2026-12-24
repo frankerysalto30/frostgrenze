@@ -60,7 +60,7 @@ func ask(w:String,v:Variant,by:int)->void:
 			if state.crypt or not v is int or v<0 or v>5: return
 			state.candles=press(state.candles,v); if state.candles==63: state.crypt=true; push("crypt",null)
 			else: push("candle",v)
-		"bell": push("bell",null); for e in World.enemies.values(): e.alert(pos.chapel,130.0)
+		"bell": push("bell",null); World.story.heart.bell(); for e in World.enemies.values(): e.alert(pos.chapel,130.0)
 		"saw":
 			if state.saw==World.day: World.s_msg.rpc_id(by,"Der Tank ist leer. Morgen ist wieder etwas Diesel nachgelaufen.",4); return
 			state.saw=World.day; push("saw",null); World.s_give.rpc_id(by,{"wood":24}); for e in World.enemies.values(): e.alert(pos.mill,95.0)

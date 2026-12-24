@@ -222,7 +222,7 @@ func open_box(k:String)->void: c_open.rpc_id(1,k)
 		if not looted.has(i): boxes[k]=Bag.from_dict(clean(roll(loot_acts[i].get_meta("tab")) if loot_acts[i].get_meta("tab") in ["start","parka","crypt","mine"] else share(roll(loot_acts[i].get_meta("tab")))),Bag.BOX); s_looted.rpc(i,true)
 		elif not boxes.has(k): boxes[k]=Bag.empty(Bag.BOX)
 	elif k.begins_with("e") and not boxes.has(k):
-		boxes[k]=Bag.from_dict(clean({"ren":{"meat":randi_range(3,5),"cloth":randi_range(2,4)},"wolf":{"meat":randi_range(1,3),"cloth":randi_range(1,2)},"howler":{"cloth":randi_range(1,3),"scrap":randi_range(1,3),"ammo":randi_range(2,5)},"brute":{"steel":randi_range(3,4),"scrap":randi_range(4,8),"ammo":randi_range(6,12)}}.get(enemies[i].kind,{"cloth":randi_range(1,3),"ammo":randi_range(0,3),"scrap":randi_range(0,1),"food":1 if randf()<0.2 else 0})),Bag.BOX)
+		boxes[k]=Bag.from_dict(clean({"singer":{"steel":12,"ammo":40,"scrap":20,"bandage":4},"ren":{"meat":randi_range(3,5),"cloth":randi_range(2,4)},"wolf":{"meat":randi_range(1,3),"cloth":randi_range(1,2)},"howler":{"cloth":randi_range(1,3),"scrap":randi_range(1,3),"ammo":randi_range(2,5)},"brute":{"steel":randi_range(3,4),"scrap":randi_range(4,8),"ammo":randi_range(6,12)}}.get(enemies[i].kind,{"cloth":randi_range(1,3),"ammo":randi_range(0,3),"scrap":randi_range(0,1),"food":1 if randf()<0.2 else 0})),Bag.BOX)
 	s_box.rpc(k,box(k)); s_open.rpc_id(by,k)
 @rpc("authority","call_local","reliable") func s_open(k:String)->void: if running and not local.downed: hud.open_box(k)
 @rpc("authority","call_local","reliable") func s_box(k:String,a:Array)->void:
@@ -468,7 +468,8 @@ func _herd()->void:
 		var a:=randf()*TAU; var c:=Vector2(cos(a),sin(a))*randf_range(45,135); if ter.is_ice(c.x,c.y) or not forest.free_spot(c,2.0) or players.values().any(func(q:Player)->bool: return q.position.distance_to(ter.at(c.x,c.y))<65.0): continue
 		spawn_near(ter.at(c.x,c.y),3+randi()%2,false,1.0,9.0,["ren"]); return
 func _wave(t:String,n:int)->void:
-	n=maxi(1,roundi((n+story.state.get("winter",0))*lv().num))
+	n+=story.state.get("winter",0); if story.heart.quiet(): n=ceili(n*0.5)
+	n=maxi(1,roundi(n*lv().num))
 	var ps:=players.values(); if ps.is_empty(): return
 	# Alle kommen aus einer Richtung, die man vorher hoert
 	ps=ps.filter(func(q:Player)->bool: return not Orte.deep(q.position)); if ps.is_empty(): return	# unter Tage findet sie niemand
@@ -499,7 +500,7 @@ func warm(p:Vector3)->float:
 	for t in thrown.values(): h=maxf(h,t.heat(p))
 	return h
 func e_scream(e:Enemy)->void:
-	e_anim.rpc(e.id,"!howl")
+	e_anim.rpc(e.id,"!howl"); if e.kind=="singer": story.heart.call_up(e.position)
 	for q in players.values(): if not q.downed and q.position.distance_to(e.position)<Enemy.SCREAM_R and not e.ray(e.position+Vector3(0,1.6,0),q.position+Vector3(0,1.4,0)): s_chill.rpc_id(q.pid)
 	for o in enemies.values(): if o!=e and o.kind!="ren": o.alert(players[e.tgt].position if players.has(e.tgt) else e.position,60.0,e.position)
 @rpc("authority","call_local","reliable") func s_chill()->void: if local: local.chill()

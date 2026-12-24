@@ -167,4 +167,16 @@ func trip(w:Node)->void:
 	ok(await until(func()->bool: return S.state.npc[0]==1),"Versorgt, bei beiden sichtbar"); if host: R.who[0].position=w.ter.at(6,46,0.1)
 	else: p.position=w.ter.at(4,36,0.2)
 	if not host: ok(await until(func()->bool: return R.who[0].position.distance_to(p.position)<4.0,20),"Folgt dem Mitspieler"); p.position=w.ter.at(3,27,0.2)
-	ok(await until(func()->bool: return R.saved()==1,30),"Gerettet bei beiden"); await wait(0.3); print("RESULT ","[H]" if host else "[C]"," fails=",fails); await wait(0.5 if not host else 5.0); get_tree().quit(fails)
+	ok(await until(func()->bool: return R.saved()==1,30),"Gerettet bei beiden"); await wait(0.6)
+	# Dritter Winter: Bohrer, Saenger und Stille bei beiden gleich
+	var H:Heart=S.heart; if host: S.state.winter=2; S.state.heard=2; w.pz.powered=true; S.push("",null)
+	ok(await until(func()->bool: return H.on() and not S.rescue.on()),"Dritter Winter bei beiden"); p.position=H.at()+Vector3(-3 if host else 3,0.2,8)
+	if not host: p.put("steel",6); p.put("scrap",12); p.put("ammo",20); H._use()
+	ok(await until(func()->bool: return S.state.h==1),"Mitspieler startet den Bohrer"); if host: await wait(0.6); S.state.ht=0.1
+	ok(await until(func()->bool: return S.state.h==2 and w.enemies.values().any(func(e:Enemy)->bool: return e.kind=="singer"),8),"Der Sänger bei beiden")
+	var b:Enemy; for e in w.enemies.values(): if e.kind=="singer": b=e
+	await wait(0.5)
+	if not host: w.c_throw.rpc_id(1,"lure",b.position+Vector3(2,1.5,0),Vector3(0,-3,0))
+	ok(await until(func()->bool: return b.daze>0,6) and b.armor(1)==1.0,"Aus dem Takt, bei beiden ohne Panzer"); await wait(0.8)
+	if host: b.take(99999,Vector3.ZERO,1)
+	ok(await until(func()->bool: return S.state.h==3 and H.quiet(),6),"Der Ton schweigt bei beiden"); await wait(0.4); print("RESULT ","[H]" if host else "[C]"," fails=",fails); await wait(0.5 if not host else 5.0); get_tree().quit(fails)

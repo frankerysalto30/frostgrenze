@@ -95,6 +95,10 @@ func _story(n:String,c:Camera3D,p:Player)->void:
 				"y_t8": S.state.trip=2; P.refresh(S.state); _cam(c,p,Vector3(Passage.OX+7,4.2,-1019),Vector3(Passage.OX-4,5.5,-1036),13.0)
 				"y_t9","y_ta": T.put(Passage.cx(-60),-60,Passage.dir(-60)); S.state.seats={1:0 if n=="y_t9" else 2}; w.hud.visible=true; w.hud.close(); p.cam.current=true; w.wx.hour=11.0
 		"y_te": w.hud.visible=true; S.state.merge({"heard":3,"running":true,"trip":3},true); w.s_story(S.state,"end",{"day":7,"kills":63,"downs":2,"t":1130.0,"winter":0}); S.trip.ending=18.95; await get_tree().create_timer(4.0).timeout
+		"y_s1","y_s2":
+			var H:Heart=S.heart; S.state.winter=2; S.state.heard=2; S.state.h=1 if n=="y_s1" else 0; S.state.ht=60.0
+			if n=="y_s2": var e:=w.spawn_enemy(H.at()+Vector3(1.5,0,2.0),Vector3.ZERO,"singer"); e.set_physics_process(false); e.rotation.y=PI+0.3; var f:=w.spawn_enemy(H.at()+Vector3(-2.2,0,3.0)); f.set_physics_process(false); f.rotation.y=PI
+			_cam(c,p,H.at()+(Vector3(5.5,2.2,6.0) if n=="y_s1" else Vector3(1.0,1.7,10.5)),H.at()+Vector3(0,1.4,0),14.0 if n=="y_s1" else 16.2)
 		"y_b1","y_b2","y_b3","y_b4":
 			var k:String={"y_b1":"tower","y_b2":"mill","y_b3":"chapel","y_b4":"plane"}[n]; S.tapes.refresh(); var x:Transform3D=S.tapes.node[k].global_transform; _cam(c,p,x*(Vector3(0.45,0.55,0.85) if n!="y_b3" else Vector3(-0.3,0.75,-0.7)),x.origin+Vector3(0,0.05,0),12.0)
 		"y_b5":
