@@ -76,3 +76,5 @@ t=T(4.5); k=np.sin(2*np.pi*13*t); save("engine",loop(np.tanh((np.sin(2*np.pi*39*
 # Lawine: tiefes Grollen. Schiffshorn: tief und weich, zwei Toene
 save("rumble",loop(np.tanh((f(n(6),'low',90,3)*6*slow(6,4,.5,1)+f(n(6),'low',420)*slow(6,9,.1,.5)))),.8)
 t=T(3.6); e=np.interp(t,[0,.35,2.6,3.6],[0,1,.9,0]); save("horn",verb(e*(np.sin(2*np.pi*87*t)+.6*np.sin(2*np.pi*110*t)+.35*np.sin(2*np.pi*174*t)+.15*np.sin(2*np.pi*261*t)),2.2,.35),.7)
+# Lockboje: ein einziger tiefer Ton, der langsam schwebt. Ganze Schwingungen, damit die Schleife nahtlos ist
+t=T(6); save("lure",(np.sin(2*np.pi*98*t)+.5*np.sin(2*np.pi*98.5*t)+.35*np.sin(2*np.pi*147*t)+.12*np.sin(2*np.pi*196*t))*(.65+.35*np.sin(2*np.pi*t/3)),.5)

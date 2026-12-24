@@ -72,7 +72,7 @@ func _build_world()->void:
 	for s in [[Vector3(-6.5,0.35,-3.0),0.0,"boxi","mil"],[Vector3(-6.5,0.35,-4.6),0.0,"boxi","cloth"],[Vector3(-3.4,0.02,-6.2),0.0,"vault","parka"],[Vector3(5.2,0.44,4.2),PI,"boxi","scrap"]]: spots.append([st.position+s[0],s[1],s[2],s[3]])
 	_loot(spots)
 	story=Story.new(); building.add_child(story); story.setup(ter)
-	orte=Orte.new(); building.add_child(orte); orte.setup(ter); var more:=[]
+	orte=Orte.new(); building.add_child(orte); orte.setup(ter); story.tapes.place(); var more:=[]
 	for s in orte.spots: orte.loot_ids[loot_acts.size()+more.size()]=s[0]; more.append(s[1])
 	_loot(more)
 	hud=Hud.new(); add_child(hud); story.journal=Journal.new(hud); hud.add_child(story.journal)
@@ -509,7 +509,7 @@ func e_scream(e:Enemy)->void:
 
 # ---------- Wurfgegenstaende und Fallen ----------
 @rpc("any_peer","call_local","reliable") func c_throw(k:String,p:Vector3,v:Vector3)->void:
-	if is_host() and k in ["molotov","flare"] and p.is_finite() and v.is_finite(): s_throw.rpc(next_t,k,p,v.limit_length(22)); next_t+=1
+	if is_host() and k in Thrown.KINDS and p.is_finite() and v.is_finite(): s_throw.rpc(next_t,k,p,v.limit_length(22)); next_t+=1
 @rpc("authority","call_local","reliable") func s_throw(id:int,k:String,p:Vector3,v:Vector3)->void:
 	if running: next_t=maxi(next_t,id+1); var t:=Thrown.new(); t.id=id; t.kind=k; t.vel=v; t.position=p; add_child(t); thrown[id]=t
 @rpc("authority","call_local","reliable") func s_burst(id:int,p:Vector3)->void: if thrown.has(id): thrown[id].burst(p)

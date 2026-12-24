@@ -138,6 +138,9 @@ def flare():
     r=mat("r",(.55,.04,.03),.5,0,.1,8,.05); w=mat("w",(.75,.7,.6),.8); d=mat("d",(.1,.1,.1),.6); a=mat("a",(1,.25,.1),.4)
     q=(0,.75,0); R=Euler(q).to_matrix(); at=lambda z: R@Vector((0,0,z))
     cyl(at(0),.12,1.2,q,r,bev=.02); cyl(at(-.05),.123,.4,q,w); cyl(at(-.66),.13,.14,q,d); cyl(at(.66),.1,.14,q,d); cyl(at(.86),.09,.32,q,a,.0); return (.1,-1.8,.25)
+def lure():
+    r=mat("r",(.30,.17,.09),.6,.5,.4,7,.3); d=mat("d",(.08,.08,.085),.4,.6); k=mat("k",(.02,.02,.02),.7); l=mat("l",(1,.62,.2),.3)
+    cyl((0,0,.5),.34,.95,(0,0,0),r,bev=.02); cyl((0,0,1.0),.36,.13,(0,0,0),d,bev=.02); cyl((0,0,.04),.36,.10,(0,0,0),d,bev=.02); cyl((0,0,1.08),.26,.05,(0,0,0),k,.17); cyl((.27,0,1.5),.022,.9,(0,.08,0),d,.012); cyl((0,-.345,.66),.065,.05,(math.pi/2,0,0),l); return (.5,-1.6,.75)
 def fish():
     m=mat("m",(.30,.36,.38),.25,.3,.35,14,.15); b=mat("b",(.70,.70,.66),.3,.2,.1,14,.1); d=mat("d",(.10,.12,.12),.4,0,.2,20,.2); e=mat("e",(.02,.02,.02),.1)
     bpy.ops.mesh.primitive_uv_sphere_add(segments=48,ring_count=24); o=fin(bpy.context.object,m); o.scale=(.75,.13,.27)
@@ -164,7 +167,7 @@ def rifle2():
     cyl((cx,c,zt+L*.028),L*.013,L*.2,(math.pi/2,0,0),k); turn(math.radians(40)); return (1,0,.12)
 def axe2():
     w=mat("w",(.06,.055,.05),.6,0,.3,12,.2); e=mat("e",(.55,.60,.68),.18,1,.08,20,.03); glb("axe",lambda n: w if n in("Material_2","Material_4","GunWood") else e); turn(math.radians(-38)); return (1,0,.1)
-ALL=dict(fish=fish,thermos=flask(True),thermos0=flask(False),binoc=binoc,meat=slab((.42,.05,.05),(.80,.66,.58)),meal=slab((.22,.09,.035),(.45,.27,.12)),steel=steel,molotov=molotov,flare=flare,rifle2=rifle2,axe2=axe2,
+ALL=dict(lure=lure,fish=fish,thermos=flask(True),thermos0=flask(False),binoc=binoc,meat=slab((.42,.05,.05),(.80,.66,.58)),meal=slab((.22,.09,.035),(.45,.27,.12)),steel=steel,molotov=molotov,flare=flare,rifle2=rifle2,axe2=axe2,
  wood=wood,scrap=scrap,cloth=cloth,ammo=ammo,food=food,bandage=bandage,rifle=rifle,axe=axe,
  head1=wear("Beanie",(.26,.09,.07)),head2=wear("Beanie",(.24,.16,.09),fur=(.42,.33,.23)),
  body0=wear("Parka",(.10,.12,.10)),body1=wear("Parka",(.16,.21,.15)),body2=wear("Parka",(.10,.14,.21),fur=(.3,.24,.17)),body3=wear("Parka",(.52,.17,.04),fur=(.55,.5,.42)),

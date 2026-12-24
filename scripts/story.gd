@@ -31,6 +31,7 @@ var raupe:Raupe
 var journal:Journal
 var trip:Trip		## die Fahrt ueber den Pass
 var rescue:Rescue	## Ueberlebende ab dem zweiten Winter
+var tapes:Tapes		## Nebenspur "Der Ton"
 var acts:=Node3D.new()
 var props:={}		## sichtbare Dinge, die verschwinden, wenn man sie nimmt
 var bowls:=[]		## [Position, Feuer oder null]
@@ -43,7 +44,7 @@ var boss_id:=0
 var sync_t:=0.0
 var hum:AudioStreamPlayer3D
 
-static func fresh()->Dictionary: return {"seed":0,"heard":0,"parts":{},"inst":{},"fuel":[false,false,false],"filled":0,"braz":[0.0,0.0,0.0],"thaw":0.0,"silo":false,"safe":false,"map":false,"notes":[],"locks":[],"boss":0,"packs":[false,false,false],"spot":0,"running":false,"lured":false,"winter":0}.merged(Trip.FRESH.duplicate(true)).merged(Rescue.FRESH.duplicate(true))
+static func fresh()->Dictionary: return {"seed":0,"heard":0,"parts":{},"inst":{},"fuel":[false,false,false],"filled":0,"braz":[0.0,0.0,0.0],"thaw":0.0,"silo":false,"safe":false,"map":false,"notes":[],"locks":[],"boss":0,"packs":[false,false,false],"spot":0,"running":false,"lured":false,"winter":0,"tapes":[]}.merged(Trip.FRESH.duplicate(true)).merged(Rescue.FRESH.duplicate(true))
 func new_game()->void:
 	state=fresh(); state.seed=randi_range(1,999999); refresh()
 func set_state(d:Dictionary)->void:
@@ -93,6 +94,7 @@ func goals(all:=false)->Array:
 			for i in 3: if s.npc[i]==1: g.append(["%s zur Jagdhütte bringen"%Rescue.PEOPLE[i].name,false])
 			g.append(["Notrufe anpeilen (T) und die Leute retten: %d von 3"%rescue.saved(),rescue.done()])
 	if s.running and rescue.done(): g.append(["Funkgerät: NORDSTERN Bescheid geben",s.heard>2])
+	g.append_array(tapes.goals())
 	if s.trip>0:
 		g=[]; var km:=maxi(0,int(trip.z-Passage.PORT_Z)); var rh:=" (Raupe %d %%)"%int(s.hp)
 		g.append(["Über den Pass zum Hafen, noch %d m%s"%[km,rh],s.trip>1])
@@ -120,6 +122,7 @@ func open_locks()->Array:
 func entries()->Array:
 	var o:=[]
 	for i in range(state.heard-1,-1,-1): o.append(["Funkspruch %d"%(i+1),"\n".join(_radio(i))])
+	o.append_array(tapes.entries())
 	for n in state.notes: if NOTES.has(n): o.append([NOTES[n][0],NOTES[n][1]])
 	if state.notes.has("fischer"): o.append(["Kodetafel",_table("   ")])
 	return o
@@ -154,7 +157,7 @@ func marks()->Array:
 
 # ---------- Host: Bitten der Spieler ----------
 func ask(w:String,v:Variant,by:int)->void:
-	var s:=state; if trip.ask(w,v,by) or rescue.ask(w,v,by): return
+	var s:=state; if trip.ask(w,v,by) or rescue.ask(w,v,by) or tapes.ask(w,v): return
 	match w:
 		"radio":
 			if s.heard==0: s.heard=1
@@ -217,7 +220,7 @@ func tick(d:float)->void:
 # ---------- Alle: neuer Stand ----------
 func apply(d:Dictionary,ev:String,v:Variant)->void:
 	if not multiplayer.is_server(): state=d
-	refresh(); var hud:=World.hud; trip.event(ev,v); rescue.event(ev,v)
+	refresh(); var hud:=World.hud; trip.event(ev,v); rescue.event(ev,v); tapes.event(ev,v)
 	match ev:
 		"radio": journal.say(_radio(v)); if v==1: hud.toast("Neue Ziele. Tagebuch mit J öffnen.")
 		"note": hud.toast("Im Tagebuch (J): %s"%NOTES[v][0]); if v=="fischer": hud.toast("Die Kodetafel steht jetzt im Tagebuch (J).")
@@ -286,7 +289,7 @@ func setup(t:Terrain)->void:
 	# Pistenraupe
 	raupe=Raupe.new(); add_child(raupe); _place_raupe()
 	raupe_act=Act.make(Vector3(3.3,2.2,4.0),Vector3(0,1.1,-1.0),func()->String: return _raupe_label(),func()->void: _raupe_use(),1.6); raupe.add_child(raupe_act)
-	raupe.add_child(Act.make(Vector3(3.3,2.2,1.5),Vector3(0,1.1,-2.5),func()->String: return trip.hood_label(),func()->void: trip.hood_use(),2.6)); trip=Trip.new(); trip.S=self; add_child(trip); rescue=Rescue.new(); rescue.S=self; add_child(rescue)
+	raupe.add_child(Act.make(Vector3(3.3,2.2,1.5),Vector3(0,1.1,-2.5),func()->String: return trip.hood_label(),func()->void: trip.hood_use(),2.6)); trip=Trip.new(); trip.S=self; add_child(trip); rescue=Rescue.new(); rescue.S=self; add_child(rescue); tapes=Tapes.new(); tapes.S=self; add_child(tapes)
 	hum=AudioStreamPlayer3D.new(); hum.stream=Sfx.loop("engine"); hum.unit_size=5; hum.max_db=-6; hum.volume_db=-8; hum.max_distance=70; hum.bus="Effekte"; raupe.add_child(hum)
 	# Batterie im Lager der Relaisstation
 	var sp:=World.st.position; var bg:=Geo.new(); bg.box("black",Vector3.ZERO,Vector3(0.42,0.26,0.24)); for x in [-0.14,0.14]: bg.cyl("steel",Vector3(x,0.15,0),0.022,0.022,0.05)

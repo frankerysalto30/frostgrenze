@@ -95,6 +95,12 @@ func _story(n:String,c:Camera3D,p:Player)->void:
 				"y_t8": S.state.trip=2; P.refresh(S.state); _cam(c,p,Vector3(Passage.OX+7,4.2,-1019),Vector3(Passage.OX-4,5.5,-1036),13.0)
 				"y_t9","y_ta": T.put(Passage.cx(-60),-60,Passage.dir(-60)); S.state.seats={1:0 if n=="y_t9" else 2}; w.hud.visible=true; w.hud.close(); p.cam.current=true; w.wx.hour=11.0
 		"y_te": w.hud.visible=true; S.state.merge({"heard":3,"running":true,"trip":3},true); w.s_story(S.state,"end",{"day":7,"kills":63,"downs":2,"t":1130.0,"winter":0}); S.trip.ending=18.95; await get_tree().create_timer(4.0).timeout
+		"y_b1","y_b2","y_b3","y_b4":
+			var k:String={"y_b1":"tower","y_b2":"mill","y_b3":"chapel","y_b4":"plane"}[n]; S.tapes.refresh(); var x:Transform3D=S.tapes.node[k].global_transform; _cam(c,p,x*(Vector3(0.45,0.55,0.85) if n!="y_b3" else Vector3(-0.3,0.75,-0.7)),x.origin+Vector3(0,0.05,0),12.0)
+		"y_b5":
+			var t:=w.ter.at(12,42); w.s_throw(901,"lure",t,Vector3.ZERO); w.s_burst(901,w.ter.at(12,42,0.05)); var i:=0
+			for k in ["husk","howler","brute","husk","husk"]: var a:=TAU*i/5.0+0.6; var e:=w.spawn_enemy(w.ter.at(12+sin(a)*3.0,42+cos(a)*3.0),Vector3.ZERO,k); e.set_physics_process(false); e.rotation.y=a; i+=1
+			_cam(c,p,w.ter.at(9.5,36.5,1.7),w.ter.at(12.2,42,0.8),17.0)
 		"y_r1","y_r2":
 			S.trip._next_winter(); w.pz.powered=true; S.state.heard=2; w.s_story(S.state,"",null); var q:Vector3=S.state.npos[0]; w.hud.root.visible=true; w.hud.visible=true
 			if n=="y_r1": _cam(c,p,q+Vector3(3.6,2.2,4.2),q+Vector3(0,0.5,0))

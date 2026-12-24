@@ -66,6 +66,7 @@ func run()->void:
 	if part in ["all","foes"]: await foes(w)
 	if part in ["all","trip"]: await trip(w)
 	if part in ["all","rescue"]: await rescue(w)
+	if part in ["all","ton"]: await ton(w)
 	if part in ["all","chest"]: await chests(w)
 	if part=="old":
 		# Spielstand aus 0.2 (Mengen statt Faecher, Truhen als Mengenliste)
@@ -77,6 +78,7 @@ func run()->void:
 	if part in ["all","orte"]: await _orte()
 	if part=="bal": await _bal()
 	if part=="hafen": await _hafen()
+	if part=="pass": await _pass()
 	if part=="eco": _eco()
 	print("RESULT ",part," fails=",fails); get_tree().quit(fails)
 
@@ -168,6 +170,23 @@ func _near(a:Act)->bool:
 			var q:=PhysicsShapeQueryParameters3D.new(); q.shape=cap; q.transform.origin=g.position+Vector3(0,1.0,0); q.collision_mask=1; if sp.intersect_shape(q,1).size(): continue
 			e.y=g.position.y+1.68; if p.find_target(e,(c-e).normalized())==a: return true
 	return false
+## Tonbaender finden, Lockboje bauen und ausprobieren
+func ton(w:Node3D)->void:
+	var S:Story=w.story; var T:Tapes=S.tapes; p=World.local; T.refresh(); ok(T.goals().is_empty() and not T.all(),"Noch kein Tonband")
+	for k in T.node:
+		var q:Vector3=T.node[k].global_position; var r:=p.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(q+Vector3(0,0.3,0),q-Vector3(0,0.6,0),1)); print("INFO %s: Boden %.2f m darunter"%[k,q.y-r.position.y if r else -1.0])
+		var a:Act; for c in T.node[k].get_children(): if c is Act: a=c
+		if k=="tower": p.position=World.orte.pos.tower+Vector3(0.6,Orte.TOP+0.2,0.2); await wait(0.5)
+		ok(k=="tower" or await _near(a),"Erreichbar: "+Tapes.TAPES[k][0]); T._use(k)
+	ok(T.all() and S.entries().size()>=4 and S.goals(true).any(func(g:Array)->bool: return g[0].contains("4 von 4") and g[1]),"Alle vier im Tagebuch"); p.position=w.ter.at(9,40,0.2); await wait(0.5)
+	p.put("steel",2); p.put("scrap",9); p.put("cloth",9); w.hud.open_inv(true); await wait(0.3); ok(w.hud.inv.right.find_children("*","Label",true,false).any(func(l:Label)->bool: return l.text.contains("Lockboje")),"Rezept Lockboje freigeschaltet"); w.hud.close()
+	for e in w.enemies.keys(): w.s_egone(e)
+	p.spawn_grace=0; p.hp=100; var o:=p.position; var h:Enemy=w.spawn_enemy(w.ter.at(9,66),Vector3.ZERO,"husk"); var b:Enemy=w.spawn_enemy(w.ter.at(14,64),Vector3.ZERO,"brute"); var f:Enemy=w.spawn_enemy(w.ter.at(4,66),Vector3.ZERO,"wolf"); for e in [h,b,f]: e.alert(o,99)
+	await wait(3.0); p.put("lure",1,0); p.select(0); w.c_throw("lure",w.ter.at(34,62,1.0),Vector3(0,-3,0)); await wait(0.6); var l:Thrown=w.thrown.values()[-1]; ok(l.lit and l.kind=="lure","Lockboje läuft"); for i in 140: await wait(0.1); p.position=o; p.hp=100
+	ok(h.position.distance_to(l.position)<7 and b.position.distance_to(l.position)<7,"Erfrorener und Koloss hören zu (%.1f und %.1f m)"%[h.position.distance_to(l.position),b.position.distance_to(l.position)]); ok(f.position.distance_to(o)<16,"Der Wolf hört nicht hin (%.1f m)"%f.position.distance_to(o)); f.take(999,Vector3.ZERO,1)
+	h.take(10,Vector3.ZERO,1); await wait(3.0); ok(h.position.distance_to(l.position)>4.5 or h.state==2,"Ein Treffer reißt ihn heraus"); var li:=l.id; l.left=0.05; await wait(0.3); ok(not w.thrown.has(li),"Boje verstummt")
+	for e in w.enemies.keys(): w.s_egone(e)
+	w.save_game(); Game.leave(); await wait(1.0); Game.host(true); await wait(1.0); ok(World.story.tapes.all(),"Tonbänder gespeichert"); p=World.local
 func foes(w:Node3D)->void:
 	p=World.local; p.set_physics_process(true); p.set_build(-1); w.wx.hour=12.0; var o:Vector3=w.ter.at(9,40,0.2); p.position=o; p.hp=100; p.spawn_grace=0; await wait(1)
 	# Wolf: kreist, beisst, meidet Feuer
@@ -255,20 +274,40 @@ func _aim_bot(w:Node3D,dt:float,sight:float,skill:float,melee:bool)->void:
 	p.busy=0.0; var off:=Vector3.ZERO; if randf()>skill: off=Vector3(0.9,0.5,0)*(1 if randf()<0.5 else -1)
 	elif randf()<(0.2 if best.kind!="brute" else 0.65): off=Vector3(0,{"husk":0.5,"brute":1.15,"howler":0.55}.get(best.kind,0.0),0)
 	var q:=tp+off-o; p.yaw=atan2(-q.x,-q.z); p.pitch=atan2(q.y,Vector2(q.x,q.z).length()); p.aim=1.0; p.recoil=0; p.velocity.x=0; p.velocity.z=0; p._view(0.0); p.shoot(); p.busy=1.15
+## Messung: die drei Ueberfaelle am Pass, jeweils neben der stehenden Raupe (braucht --story)
+func _pass()->void:
+	var w:=World; var S:Story=w.story; var T:Trip=S.trip; var skill:=float(Game.args.get("skill","0.5")); seed(int(Game.args.get("day","1")))
+	S.state.merge({"heard":3,"running":true,"filled":3,"trip":1,"winter":int(Game.args.get("winter","0")),"parts":{"battery":true,"pump":true,"track":true},"inst":{"battery":true,"pump":true,"track":true}},true); w.s_story(S.state,"",null); Engine.time_scale=4.0
+	for e in [["Baumsperre",Passage.LOG_Z+10.0],["Passhöhe",Passage.ICE_Z-1.0],["Hafentor",Passage.GATE_Z+14.0]]:
+		S.state.ava=0 if e[1]>Passage.AVA_Z else 2; if e[0]=="Hafentor": S.state.ice=2
+		T.put(Passage.cx(e[1]),e[1],Passage.dir(e[1])); p.bag=Player.start_bag(); p.cloth={"head":2,"body":3,"hands":2,"feet":2}; p.put("ammo",60); p.put("bandage",3); p.hp=100; p.downed=false; p.torch=true; p.select(0); p.mag=5; p.spawn_grace=0; var o:Vector3=w.ter.at(Passage.cx(e[1])+3.2,e[1],0.2); p.position=o
+		var t:=0.0; var downs:=0; var lost:=0.0; var lh:=p.hp; var a0:=p.count("ammo"); var was:=false; var k0:int=S.state.kills; var h0:float=S.state.hp; var most:=0
+		while t<90 and (t<14 or w.alive()>0):
+			await get_tree().physics_frame; var dt:=get_physics_process_delta_time(); t+=dt; p.body=37; p.wet=0; if p.hp<lh: lost+=lh-p.hp
+			lh=p.hp; most=maxi(most,w.alive()); if p.downed and not was: downs+=1
+			was=p.downed; if p.downed: Input.action_release("back"); continue
+			_aim_bot(w,dt,float(Game.args.get("sight","20")),skill,false); lh=p.hp
+			if Vector2(p.position.x-o.x,p.position.z-o.z).length()>14.0: Input.action_release("back"); p.position=p.position.move_toward(o,dt*3.5)
+		Input.action_release("back"); print("INFO %s, Winter %d: %d s, höchstens %d Gegner, besiegt %d, übrig %d, am Boden %d, Schaden %d, Raupe -%d, Schuss %d"%[e[0],S.state.winter,t,most,S.state.kills-k0,w.alive(),downs,lost,h0-S.state.hp,a0-p.count("ammo")])
+		for x in w.enemies.keys(): w.s_egone(x)
 ## Messung: allein den Kai halten, bis der Kessel laeuft (--day=N ist der Startwert des Zufalls, --winter=1 der zweite Winter, braucht --story)
 func _hafen()->void:
 	var w:=World; var S:Story=w.story; var T:Trip=S.trip; var skill:=float(Game.args.get("skill","0.6")); seed(int(Game.args.get("day","1")))
-	S.state.merge({"heard":3,"running":true,"filled":3,"trip":1,"gate":true,"ava":2,"ice":2,"log":[true,true,true],"winter":int(Game.args.get("winter","0")),"parts":{"battery":true,"pump":true,"track":true},"inst":{"battery":true,"pump":true,"track":true}},true); S.state.ev={"log":true,"gate":true}
-	w.s_story(S.state,"",null); T.put(Passage.OX,Passage.PORT_Z-6.0,0.0); p.bag=Player.start_bag(); p.cloth={"head":2,"body":3,"hands":2,"feet":2}; p.put("ammo",80); p.put("bandage",4); p.position=w.ter.at(Passage.OX,-1000,0.2); p.select(0); p.mag=5; p.torch=true; p.spawn_grace=0
+	var host:=multiplayer.is_server(); if Game.args.has("zwei"): Engine.time_scale=1.0; await until(func()->bool: return w.players.size()==2,60.0)
+	if host: S.state.merge({"heard":3,"running":true,"filled":3,"trip":1,"gate":true,"ava":2,"ice":2,"log":[true,true,true],"winter":int(Game.args.get("winter","0")),"parts":{"battery":true,"pump":true,"track":true},"inst":{"battery":true,"pump":true,"track":true}},true); S.state.ev={"log":true,"gate":true}; w.s_story.rpc(S.state,"",null); T.put(Passage.OX,Passage.PORT_Z-6.0,0.0)
+	else: await until(func()->bool: return S.state.get("trip",0)==2,60.0)
+	p.bag=Player.start_bag(); p.cloth={"head":2,"body":3,"hands":2,"feet":2}; p.put("ammo",80); p.put("bandage",4); p.position=w.ter.at(Passage.OX+(0.0 if host else 5.0),-1000,0.2); p.select(0); p.mag=5; p.torch=true; p.spawn_grace=0; var help:=0.0
 	await wait(0.5); Engine.time_scale=4.0; var t:=0.0; var downs:=0; var lost:=0.0; var lh:=p.hp; var a0:=p.count("ammo"); var was:=false; var most:=0
 	while S.state.hold>0 and t<400:
 		await get_tree().physics_frame; var dt:=get_physics_process_delta_time(); t+=dt; p.body=37; p.wet=0; if p.hp<lh: lost+=lh-p.hp
 		lh=p.hp; most=maxi(most,w.alive()); if p.downed and not was: downs+=1; print("INFO    am Boden nach %d s, Welle %d, %d Gegner"%[t,S.state.wave,w.alive()])
+		var o:Player=null; for q in w.players.values(): if q!=p and q.downed and not p.downed: o=q
+		help=help+dt if o else 0.0; if help>8.0: help=0.0; w.c_revive.rpc_id(1,o.pid)
 		was=p.downed; if p.downed: Input.action_release("back"); continue
 		if p.position.z>-985.0 and p.seat<0 and downs>0 and lh==70: p.position=w.ter.at(Passage.OX,-1000,0.2)
 		_aim_bot(w,dt,float(Game.args.get("sight","20")),skill,false); lh=p.hp
 		if Vector2(p.position.x-Passage.OX,p.position.z+1000.0).length()>24.0: Input.action_release("back"); p.position=p.position.move_toward(w.ter.at(Passage.OX,-1000,0.1),dt*3.5)	# bleibt am Kai
-	Input.action_release("back"); print("INFO Hafen Winter %d: %d s, Wellen %d, am Boden %d, Schaden %d, Schuss %d, besiegt %d, hoechstens %d zugleich, uebrig %d"%[S.state.winter,t,S.state.wave,downs,lost,a0-p.count("ammo"),S.state.kills,most,w.alive()])
+	Input.action_release("back"); print("INFO Hafen, Winter %d, %d Spieler: %d s, Wellen %d, am Boden %d, Schaden %d, Schuss %d, besiegt %d, hoechstens %d zugleich, uebrig %d"%[S.state.winter,w.players.size(),t,S.state.wave,downs,lost,a0-p.count("ammo"),S.state.kills,most,w.alive()])
 	for e in w.enemies.values(): if not e.dead: print("INFO    uebrig: %s Zustand %d bei (%.0f, %.1f, %.0f), Spieler (%.0f, %.1f, %.0f), Abstand %.1f, stuck %.1f hunt %s Ziel %.0f"%[e.kind,e.state,e.position.x-3000,e.position.y,e.position.z,p.position.x-3000,p.position.y,p.position.z,e.position.distance_to(p.position),e.stuck,e.hunt,e.goal.distance_to(p.position)])
 ## Beute hochrechnen: 400 Durchlaeufe ueber alle Fundkisten
 func _eco()->void:
@@ -329,5 +368,5 @@ func _orte()->void:
 	# Rentier: flieht, laesst sich erlegen
 	p.position=w.ter.at(9,40,0.1); var e:=w.spawn_enemy(w.ter.at(9,55),Vector3.ZERO,"ren"); await wait(0.3); var d0:=e.position.distance_to(p.position); ok(w.alive()==0,"Rentier zählt nicht als Gegner"); w.p_shot.rpc(p.position,p.position+Vector3(0,9,0),Vector3.UP,false); await wait(3.0); ok(e.position.distance_to(p.position)>d0+8,"Rentier flieht vor dem Schuss (%.0f auf %.0f m)"%[d0,e.position.distance_to(p.position)]); e.take(200,Vector3.ZERO,1); await wait(0.2); w.c_open("e%d"%e.id); await wait(0.2); ok(e.dead and Bag.count(w.box("e%d"%e.id),"meat")>2,"Rentier gibt Fleisch"); w.hud.close()
 	# Karte und Spielstand
-	w.hud.karte.toggle(); ok(w.hud.mode=="map" and p.lock,"Karte geht auf"); w.p_way.rpc(Vector3(5,0,5),true); await wait(0.2); ok(w.hud.marks.has("way1"),"Wegpunkt gesetzt"); w.hud.karte.toggle(); ok(w.hud.mode=="","Karte geht zu"); w.save_game(); var fa:=FileAccess.open(Game.save_path(),FileAccess.READ); var sv:Dictionary=fa.get_var(); ok(sv.orte.crypt and sv.orte.seen.size()==10,"Orte im Spielstand")
+	w.hud.karte.toggle(); ok(w.hud.mode=="map" and p.lock,"Karte geht auf"); w.p_way.rpc(Vector3(5,0,5),true); await wait(0.2); ok(w.hud.marks.has("way1"),"Wegpunkt gesetzt"); w.hud.karte.toggle(); ok(w.hud.mode=="","Karte geht zu"); w.save_game(); var fa:=FileAccess.open(Game.save_path(),FileAccess.READ); var sv:Dictionary=fa.get_var(); ok(sv.orte.crypt and sv.orte.seen.size()==14,"Orte im Spielstand")
 	O.set_state({}); ok(O.state.seen==["cabin"] and O.state.off.is_empty(),"Alter Spielstand ohne Orte lädt"); w._add_struct("campfire",Transform3D(Basis(),O.pos.mill+Vector3(2,0,2))); O.set_state({}); ok(O.state.off==["mill"],"Wo jemand gebaut hat, bleibt der Ort weg")

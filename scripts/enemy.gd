@@ -31,6 +31,7 @@ var burn:=0.0		## Sekunden in Flammen (Host)
 var root_t:=0.0		## in einer Falle fest
 var sleep:=false	## im Eis eingeschlossen, bis er geweckt wird
 var ability:=6.0
+var deaf:=0.0		## nach einem Treffer hoert er eine Weile nicht auf die Lockboje
 var orbit:=1.0
 var dirv:=Vector3.ZERO
 var fire_t:=0.0
@@ -106,7 +107,7 @@ func _physics_process(d:float)->void:
 	if sleep: velocity=Vector3.ZERO; return
 	root_t-=d; fire_t-=d
 	if fire_t<=0: fire_t=0.3; fear=World.fire_near(position+Vector3(0,0.5,0),8.5) if kind=="wolf" else Vector3.ZERO
-	tm-=d; think-=d; var pl:Player=World.players.get(tgt)
+	deaf-=d; tm-=d; think-=d; var pl:Player=World.players.get(tgt)
 	if think<=0: think=0.2+randf()*0.1; _look_for(); pl=World.players.get(tgt)
 	var want:=Vector3.ZERO; var sp:=0.0
 	match state:
@@ -179,6 +180,17 @@ func _avoid(w:Vector3,_d:float)->Vector3:
 		if r and r.collider.has_meta("st") and state==2: free=maxf(free,0.45)
 		var s:=free*2.0+v.dot(w)+v.dot(steer)*0.35+(side*signf(a)*0.5 if a!=0 else 0.0); if s>bs: bs=s; best=v
 	steer=best; return best
+## Lockboje: Erfrorene gehen hin, bleiben im Kreis stehen und hoeren zu. Woelfe nicht, und wer getroffen oder fast beruehrt wird, auch nicht
+func _listens()->bool:
+	if deaf>0 or not state in [0,1,2] or kind in ["wolf","ren"]: return false
+	var to:=Vector3.INF
+	for x:Thrown in World.thrown.values(): if x.kind=="lure" and x.lit and x.position.distance_to(position)<Thrown.LURE_R and x.position.distance_to(position)<to.distance_to(position): to=x.position
+	if to==Vector3.INF: return false
+	for p:Player in World.players.values(): if not p.downed and p.position.distance_to(position)<2.5: return false
+	tgt=0; seen=0.0
+	if Vector2(to.x-position.x,to.z-position.z).length()<2.6+(id%3)*0.6: state=0; tm=1.0; home=position; hunt=false
+	else: state=1; goal=to; tm=3.0; hunt=true
+	return true
 func _look_for()->void:
 	if kind=="ren":
 		# Schleichen lohnt sich: wer langsam geht, kommt nah heran
@@ -186,6 +198,7 @@ func _look_for()->void:
 			var l:float=p.position.distance_to(position); var fast:float=Vector2(p.velocity.x,p.velocity.z).length() if p.mine else p.net_speed
 			if l<(30.0 if fast>4.5 else (19.0 if fast>1.0 else 11.0))*(1.0-0.4*World.wx.storm): scare(p.position); return
 		return
+	if _listens(): return
 	seen-=0.25; var bd:=1e9; var b:=0
 	for p in World.players.values():
 		if p.downed: continue
@@ -222,7 +235,7 @@ func take(dmg:float,dir:Vector3,by:int)->void:
 	if sleep: World.e_wake.rpc(id)
 	if kind=="ren": hp-=dmg; World.e_anim.rpc(id,"hit"); scare(World.players[by].position if World.players.has(by) else position+dir); if hp<=0: World.e_die.rpc(id)
 	if kind=="ren": return
-	hp-=dmg; tgt=by; seen=10; velocity+=dir*(2.0 if kind!="brute" else 0.3)
+	deaf=8.0; hp-=dmg; tgt=by; seen=10; velocity+=dir*(2.0 if kind!="brute" else 0.3)
 	if hp<=0: World.e_die.rpc(id); return
 	if kind=="brute":
 		if state<2: state=2

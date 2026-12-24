@@ -169,7 +169,7 @@ func take_off(s:String,to:int)->void:
 func show_weapon()->void:
 	if mine and light: var gl:=count("lamp")>0; light.spot_range=52.0 if gl else 34.0; light.spot_angle=36.0 if gl else 27.0; light.light_energy=8.0 if gl else 5.5	# Grubenlampe
 	for k in vm: vm[k].visible=(k==wpn and build_i<0)
-	var id:=in_hand() if in_hand() in ["molotov","flare"] and build_i<0 else ""
+	var id:=in_hand() if in_hand() in Thrown.KINDS and build_i<0 else ""
 	if id!=hand_id:
 		hand_id=id; if hand3: hand3.queue_free(); hand3=null
 		if id!="": hand3=Thrown.model(id); hand3.position=Vector3(0.24,-0.24,-0.46); hand3.rotation=Vector3(-0.25,0.3,-0.2); vmr.add_child(hand3)
@@ -504,7 +504,7 @@ func attack()->void:
 			"thermos0": World.hud.msg("Leer. Mit der Kanne in der Hand am Feuer neu füllen.",2)
 			"binoc": pass
 			"meal": eat_meat(true)
-			"molotov","flare": throw()
+			"molotov","flare","lure": throw()
 			"wood","scrap","cloth","steel": World.hud.msg("Bauen mit {build}",2)
 			_: if in_hand()!="": wear(sel)
 	elif stamina>5:
