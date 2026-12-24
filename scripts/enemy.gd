@@ -9,6 +9,7 @@ const KINDS:={
 	"howler":{"name":"Heuler","hp":80.0,"walk":3.6,"dmg":8.0,"reach":1.9,"smash":10.0},
 	"brute":{"name":"Koloss","hp":700.0,"walk":2.3,"dmg":38.0,"reach":3.0,"smash":130.0},
 	"singer":{"name":"Der Sänger","hp":750.0,"walk":2.1,"dmg":42.0,"reach":3.3,"smash":160.0},	## Endgegner im dritten Winter, siehe heart.gd
+	"lurk":{"name":"Lauerer","hp":75.0,"walk":4.3,"dmg":21.0,"reach":2.0,"smash":18.0},	## wartet im Schnee vergraben
 	"ren":{"name":"Rentier","hp":95.0,"walk":7.4,"dmg":0.0,"reach":0.0,"smash":0.0}}	## Wild: greift nie an, flieht vor Laerm und Bewegung
 const SCREAM_R:=22.0
 var kind:="husk"
@@ -64,6 +65,7 @@ func _ready()->void:
 	if big: _look_brute(h)
 	if kind=="singer": _look_singer(h)
 	elif kind=="howler": _look_howler(h)
+	elif kind=="lurk": _look_lurk(h)
 static func ice()->StandardMaterial3D:
 	if ice_m==null: ice_m=StandardMaterial3D.new(); ice_m.albedo_color=Color(0.42,0.58,0.68,0.88); ice_m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA; ice_m.roughness=0.12; ice_m.metallic_specular=0.9; ice_m.emission_enabled=true; ice_m.emission=Color(0.10,0.24,0.32); ice_m.emission_energy_multiplier=0.45
 	return ice_m
@@ -95,6 +97,11 @@ func _look_brute(h:Human)->void:
 func _look_singer(h:Human)->void:
 	h.scale=Vector3(1.75,1.85,1.75); var l:=[]; for k in 9: var a:=TAU*k/9; l.append([Vector3(cos(a)*0.10,0.20,sin(a)*0.10),Vector3(0.06,0.34+0.10*(k%3),0.05),Vector3(sin(a)*0.45,0,-cos(a)*0.45)])
 	_shards(h,"Head",l); glow.light_energy=1.6; glow.omni_range=9.0; glow.position=Vector3(0,2.9,-0.5)
+func _look_lurk(h:Human)->void:
+	h.scale=Vector3(0.94,0.93,0.94); for n in ["Beanie","Gloves","Scarf","Parka"]: h.part(n).visible=false
+	var l:=[]; for k in 6: l.append([Vector3(0.10-0.04*k,0.10+0.03*(k%3),-0.13),Vector3(0.09,0.20+0.05*(k%2),0.06),Vector3(-0.9,0.3*k,0.35-0.14*k)])
+	_shards(h,"spine_03",l); l=[]; for k in 3: l.append([Vector3(-0.05+0.05*k,0.17,-0.05),Vector3(0.05,0.13,0.05),Vector3(-0.7,0,0.4-0.4*k)])
+	_shards(h,"Head",l)
 func _look_howler(h:Human)->void:
 	h.scale=Vector3(0.86,1.10,0.86)
 	for n in ["Parka","Beanie","Gloves","Boots"]: h.part(n).visible=false
@@ -113,7 +120,9 @@ func _physics_process(d:float)->void:
 	if burn>0:
 		burn-=d; hp-=d*(22.0 if big else 14.0)
 		if hp<=0: World.e_die.rpc(id); return
-	if sleep: velocity=Vector3.ZERO; return
+	if sleep:
+		velocity=Vector3.ZERO; if kind=="lurk": _ambush(d)
+		return
 	if daze>0: velocity=Vector3(0,velocity.y-14*d,0); state=2 if tgt else 1; move_and_slide(); return
 	root_t-=d; fire_t-=d
 	if fire_t<=0: fire_t=0.3; fear=World.fire_near(position+Vector3(0,0.5,0),8.5) if kind=="wolf" else Vector3.ZERO
@@ -164,6 +173,14 @@ func _physics_process(d:float)->void:
 		stuck=maxf(0,stuck-d*2)
 	if stuck>1.2: side=-signf(side) if side!=0 else (1.0 if randf()<0.5 else -1.0); stuck=0.0; think=0; detour=randf_range(1.2,2.8)	# laenger zur selben Seite ausweichen, sonst zappelt er am Hindernis
 	if not Orte.deep(position) and position.y<World.ter.height(position.x,position.z)-1.0: position.y=World.ter.height(position.x,position.z)+0.1
+## Lauerer: bricht hervor, wenn jemand nah kommt. Wer langsam geht, kommt dichter heran
+func _ambush(d:float)->void:
+	think-=d; if think>0: return
+	think=0.15
+	for p:Player in World.players.values():
+		if p.downed or p.seat>=0: continue
+		var fast:float=Vector2(p.velocity.x,p.velocity.z).length() if p.mine else p.net_speed
+		if p.position.distance_to(position)<(7.0 if fast>4.5 else (4.6 if fast>1.0 else 2.6)): World.e_wake.rpc(id); tgt=p.pid; seen=8.0; state=2; return
 func scare(from:Vector3)->void:
 	if state!=7: for e in World.enemies.values(): if e!=self and e.kind=="ren" and e.state!=7 and not e.dead and e.position.distance_to(position)<25.0: e.state=7; e.goal=from; e.tm=randf_range(4,7)
 	state=7; goal=from; tm=randf_range(5,8)
@@ -247,7 +264,7 @@ func zone(p:Vector3)->int:
 func armor(z:int)->float: return 1.0 if not big or daze>0 or melt>0 or (z==2 and kind=="brute") else (0.35 if kind=="brute" else (0.55 if z==2 else 0.22))
 func take(dmg:float,dir:Vector3,by:int)->void:
 	if dead: return
-	if sleep: World.e_wake.rpc(id)
+	if sleep: World.e_wake.rpc(id); if kind=="lurk": dmg*=2.0	# wer ihn zuerst entdeckt, ist im Vorteil
 	if kind=="ren": hp-=dmg; World.e_anim.rpc(id,"hit"); scare(World.players[by].position if World.players.has(by) else position+dir); if hp<=0: World.e_die.rpc(id)
 	if kind=="ren": return
 	deaf=8.0; hp-=dmg; tgt=by; seen=10; velocity+=dir*(2.0 if not big else 0.3)
@@ -267,6 +284,15 @@ func show_burn(sec:float)->void:
 	if big: for p in plates: if is_instance_valid(p) and randf()<0.4: p.visible=false
 func freeze(on:bool)->void:
 	sleep=on
+	if kind=="lurk":
+		collision_layer=4; hum.position.y=-1.62 if on else 0.0; hum.rotation.x=-0.35 if on else 0.0
+		if on and cage==null:
+			cage=Node3D.new(); add_child(cage); var g:=Geo.new(id+3); g.blob("snowroof",Vector3(0,-0.06,0),Vector3(1.5,0.62,1.2),id*0.7); g.blob("snowroof",Vector3(0.5,-0.05,0.3),Vector3(0.9,0.36,0.8),id*1.3); var mi:=MeshInstance3D.new(); mi.mesh=g.mesh(); cage.add_child(mi)
+			for k in 3: var m:=MeshInstance3D.new(); var p:=PrismMesh.new(); p.size=Vector3(0.07,0.30+0.08*k,0.06); m.mesh=p; m.material_override=ice(); m.position=Vector3(-0.35+0.13*k,0.26,0.15-0.1*k); m.rotation=Vector3(0.3*k-0.3,k,0.25*k-0.2); cage.add_child(m)
+		elif not on and cage:
+			cage.queue_free(); cage=null; Sfx.at("snow1",position,4,30,0.6); Sfx.at("scream",position+Vector3(0,1.4,0),-3,45,1.15); hum.position.y=-1.5; create_tween().tween_property(hum,"position:y",0.0,0.35).set_ease(Tween.EASE_OUT)
+			for k in 3: World._puff(position+Vector3(0,0.3,0),Vector3(k-1.0,2,0).normalized())
+		return
 	if on:
 		if cage==null:
 			cage=Node3D.new(); add_child(cage); var r:=RandomNumberGenerator.new(); r.seed=5
@@ -284,7 +310,7 @@ func die(anim:=true)->void:
 func looted()->void: if corpse: corpse.queue_free(); corpse=null
 var one:=0.0
 var detour:=0.0
-const PITCH:={"husk":1.0,"wolf":1.5,"howler":1.25,"brute":0.55,"singer":0.42}
+const PITCH:={"husk":1.0,"wolf":1.5,"howler":1.25,"brute":0.55,"singer":0.42,"lurk":1.2}
 func anim(n:String)->void:
 	if n=="!inhale": one=2.2; hum.play("z_idle"); Sfx.at("growl1",position+Vector3(0,1.7,0),2,50,0.6); if glow: create_tween().tween_property(glow,"light_energy",5.0,1.2); create_tween().tween_property(glow,"light_energy",0.35,0.8).set_delay(1.5)
 	if n=="!inhale": return

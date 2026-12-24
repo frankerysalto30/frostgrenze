@@ -179,4 +179,12 @@ func trip(w:Node)->void:
 	if not host: w.c_throw.rpc_id(1,"lure",b.position+Vector3(2,1.5,0),Vector3(0,-3,0))
 	ok(await until(func()->bool: return b.daze>0,6) and b.armor(1)==1.0,"Aus dem Takt, bei beiden ohne Panzer"); await wait(0.8)
 	if host: b.take(99999,Vector3.ZERO,1)
-	ok(await until(func()->bool: return S.state.h==3 and H.quiet(),6),"Der Ton schweigt bei beiden"); await wait(0.4); print("RESULT ","[H]" if host else "[C]"," fails=",fails); await wait(0.5 if not host else 5.0); get_tree().quit(fails)
+	ok(await until(func()->bool: return S.state.h==3 and H.quiet(),6),"Der Ton schweigt bei beiden"); await wait(0.4)
+	# Abwurf und Lauerer
+	var D:Drop=S.drop; if host: D.start(Vector2(12,42)); await wait(0.4); S.state.drop.t=Drop.fall_time()-1.0; S.push("",null)
+	ok(await until(func()->bool: return D.down() and D.crate!=null and not D.chute.visible,8),"Abwurf landet bei beiden"); p.position=w.ter.at(9 if host else 13,42,0.2)
+	if not host: await wait(0.4); w.c_story.rpc_id(1,"dropopen",null)
+	ok(await until(func()->bool: return not D.on() and D.crate==null and w.structs.values().any(func(x:Structure)->bool: return x.type=="sack" and x.position.distance_to(w.ter.at(12,42))<3.0),8),"Mitspieler bricht die Kiste auf")
+	if host: await wait(0.6); var l:Enemy=w.spawn_enemy(w.ter.at(40,60),Vector3.ZERO,"lurk"); w.e_sleep.rpc(l.id)
+	ok(await until(func()->bool: return w.enemies.values().any(func(e:Enemy)->bool: return e.kind=="lurk" and e.sleep and e.cage!=null)),"Lauerer bei beiden vergraben"); await wait(0.6); if not host: p.position=w.ter.at(40,57.8,0.2)
+	ok(await until(func()->bool: return w.enemies.values().any(func(e:Enemy)->bool: return e.kind=="lurk" and not e.sleep)),"Lauerer springt den Mitspieler an"); await wait(0.4); print("RESULT ","[H]" if host else "[C]"," fails=",fails); await wait(0.5 if not host else 5.0); get_tree().quit(fails)
