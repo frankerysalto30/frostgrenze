@@ -20,6 +20,13 @@ func run()->void:
 			if n in ["night","menu"]:
 				for i in 2: var h:=Human.new(); w.add_child(h); h.position=w.ter.at(1.2-i*2.4,24.0-i*0.6); h.rotation.y=PI+0.4-i*0.6; h.player_look({"head":1+i,"body":2-i*1,"hands":1,"feet":1},Color(0.10,0.13,0.10)); h.play("idle")
 				w._add_struct("campfire",Transform3D(Basis(),w.ter.at(0.2,25.2)),{"fuel":300.0})
+		elif n.begins_with("vm_"):
+			# vm_<Handlung>_<Zeit in 1/100 s>, davor optional 2 fuer die bessere Waffe: vm_bolt_45, vm_axe_30, vm2_idle_0
+			var q:PackedStringArray=n.split("_"); w.wx.hour=11.0; w.wx.storm=0; w.wx.storm_t=0; p.vmr.visible=true; p.position=w.ter.at(9,33,0.1); p.yaw=0.62; p.pitch=-0.02; p.cam.current=true; p.set_physics_process(false); p.set_process(false); var ax:bool=q[1]=="axe"; p.bag=Player.start_bag(); p.wpn=2 if ax else 1
+			var better:bool=q.size()>3; p.bag[0]={"id":("axe2" if ax else "rifle2") if better else ("axe" if ax else "rifle"),"n":1}; p.sel=0; p.show_weapon(); p.velocity=Vector3.ZERO; p.aim=1.0 if q[1]=="aim" else 0.0; Input.action_press("aim") if q[1]=="aim" else Input.action_release("aim"); p.kick_p=Vector3.ZERO; p.pose_p=Vector3.ZERO; p.pose_r=Vector3.ZERO
+			var tt:=int(q[2])/100.0; p.act_kind={"bolt":"bolt","load":"reload","axe":"swing"}.get(q[1],""); var full:float={"bolt":Arms.BOLT_T,"load":Arms.LOAD_T,"axe":0.72}.get(q[1],0.0); p.arms.ejected=true; p.swing_hit=true
+			if q[1]=="axe" and int(q[2])==0: p.act_kind=""
+			for i in 40: p.busy=maxf(full-tt,0.001) if p.act_kind!="" else 0.0; var ak:=p.act_kind; p._view(0.02 if i<39 else 0.0001); p.act_kind=ak
 		elif n.begins_with("fp"):
 			w.wx.hour=11.0; w.wx.storm=0; p.vmr.visible=true; p.position=w.ter.at(9,33,0.1); p.yaw=0.62; p.pitch=-0.02; p.cam.current=true; p.wpn=2 if n=="fp2" else 1; p.show_weapon(); p.set_physics_process(true)
 			if n=="fp3": Input.action_press("aim")

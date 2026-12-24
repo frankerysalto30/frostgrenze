@@ -31,6 +31,7 @@ var yaw:=0.0
 var pitch:=0.0
 var wpn:=1        # 1 Gewehr, 2 Axt, 0 nichts davon in der Hand
 var vm:={}
+var arms:Arms
 var vmr:Node3D
 var aim:=0.0
 var busy:=0.0
@@ -96,12 +97,10 @@ func _ready()->void:
 		_setup_other()
 func _setup_own()->void:
 	cam=Camera3D.new(); cam.fov=Game.cfg.fov; cam.near=0.04; cam.far=1500; cam.position.y=1.68; add_child(cam); cam.current=true; cam.add_child(light); light.position=Vector3(0.22,-0.18,0.1); light.rotation_degrees=Vector3(-1.5,1,0)
-	vmr=Node3D.new(); cam.add_child(vmr)
-	for k in [[1,"fp_rifle"],[2,"fp_axe"]]:
-		var n:Node3D=(load("res://assets/models/%s.glb"%k[1]) as PackedScene).instantiate(); n.rotation.y=PI; var h:=Node3D.new(); h.add_child(n); vmr.add_child(h); vm[k[0]]=h; dress(n)
+	vmr=Node3D.new(); cam.add_child(vmr); arms=Arms.new(); vmr.add_child(arms); vm={1:arms.rifle,2:arms.axe}
 	muzzle=OmniLight3D.new(); muzzle.light_color=Color(1,0.75,0.4); muzzle.omni_range=12; muzzle.light_energy=0; muzzle.position=Vector3(0.12,-0.1,-1.2); cam.add_child(muzzle)
 	ghost=MeshInstance3D.new(); ghost.visible=false; ghost.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; World.add_child(ghost); show_weapon(); _breath(cam,Vector3(0,-0.13,-0.32),0.16)
-func dress(n:Node)->void:
+static func dress(n:Node)->void:
 	for m in n.find_children("*","MeshInstance3D",true,false):
 		m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for i in m.mesh.get_surface_count():
@@ -111,8 +110,13 @@ static func weapon_mat(n:String)->Material:
 	if wm.has(n): return wm[n]
 	var r:Material
 	match n:
-		"M_Gloves": r=Human.cloth(Color(0.075,0.055,0.04),0.7); r.set_shader_parameter("frost",0.0); r.set_shader_parameter("weave",0.4)
-		"M_Parka": r=Human.cloth(Color(0.10,0.13,0.10)); r.set_shader_parameter("frost",0.0)
+		"bolt_action_rifle_7_62": r=Mats.ph("rifle")
+		"bolt_action_rifle_7_62_accesories": r=Mats.ph("rifle_acc")
+		"bolt_action_rifle_7_62_accesories_glass": var g:=StandardMaterial3D.new(); g.albedo_color=Color(0.03,0.04,0.06); g.metallic=0.6; g.roughness=0.08; r=g
+		"axe_03": r=Mats.ph("axe")
+		"hatchet": r=Mats.ph("hatchet")
+		"M_Gloves": r=Human.cloth(Color(0.19,0.135,0.09),0.62); r.set_shader_parameter("frost",0.0); r.set_shader_parameter("weave",0.4)
+		"M_Parka": r=Human.cloth(Color(0.17,0.20,0.145)); r.set_shader_parameter("frost",0.0)
 		"Material_2","Material_4","GunWood": r=Mats.surf("w_wood","Wood060",{"scale":5.0,"normal_strength":0.3,"tint":Color(0.50,0.29,0.17),"saturation":0.9,"local_space":true,"rough_add":0.12,"spec":0.2,"swap_xy":true})
 		"Edge": r=Mats.surf("w_edge","Metal063",{"scale":3.0,"tint":Color(0.85,0.87,0.9),"metallic":0.9,"local_space":true,"rough_add":0.1})
 		_: r=Mats.surf("w_metal","Metal063",{"scale":2.5,"tint":Color(0.24,0.24,0.25),"metallic":0.55,"spec":0.35,"local_space":true,"rough_add":0.25})
@@ -168,7 +172,7 @@ func take_off(s:String,to:int)->void:
 	bag[to]={"id":"%s%d"%[s,cloth[s]],"n":1}; cloth[s]=0; bag_changed(); Sfx.ui("pickup",-8)
 func show_weapon()->void:
 	if mine and light: var gl:=count("lamp")>0; light.spot_range=52.0 if gl else 34.0; var dp:=Orte.deep(position); light.spot_angle=(46.0 if gl else 40.0) if dp else (36.0 if gl else 27.0); light.spot_angle_attenuation=0.45 if dp else 0.8; light.light_energy=(9.0 if gl else 7.0) if dp else (8.0 if gl else 5.5)	# Grubenlampe
-	for k in vm: vm[k].visible=(k==wpn and build_i<0)
+	if arms: arms.show_for(wpn if build_i<0 else -1,in_hand())
 	var id:=in_hand() if in_hand() in Thrown.KINDS and build_i<0 else ""
 	if id!=hand_id:
 		hand_id=id; if hand3: hand3.queue_free(); hand3=null
@@ -461,6 +465,14 @@ func release()->void:
 			holding.held.call(false)
 	holding=null
 
+const AIM1:=Vector3(-0.125,0.0905,0.05)		## Auge genau hinter Kimme und Korn
+const AIM2:=Vector3(-0.1115,0.0735,0.07)	## Auge hinter dem Zielfernrohr
+var run_k:=0.0
+var swing_n:=0
+var pose_p:=Vector3.ZERO
+var pose_r:=Vector3.ZERO
+var kick_p:=Vector3.ZERO
+var kick_r:=Vector3.ZERO
 func _view(d:float)->void:
 	var cold:=clampf((35.0-body)/2.5,0,1); recoil=lerpf(recoil,0,minf(1,d*9)); var t:=Time.get_ticks_msec()/1000.0; var fs:=Vector2(velocity.x,velocity.z).length(); var mvk:=clampf(fs/WALK,0,1.4) if is_on_floor() else 0.0
 	rotation.y=yaw; var shake:=Vector2(sin(t*31.0),cos(t*27.0))*0.0022*cold if Game.cfg.shake else Vector2.ZERO; var bk:=1.0 if Game.cfg.bob else 0.0
@@ -474,22 +486,32 @@ func _view(d:float)->void:
 	if busy<=0: act_kind=""
 	if can and busy<=0 and Input.is_action_pressed("fire") and not Game.args.has("bot") and not seat in [0,1]: attack()
 	# Haltung der Waffe
-	var sway:=Vector3(sin(bob*0.5)*0.010,-absf(cos(bob*0.5))*0.009,0)*mvk*(1-aim*0.85)+Vector3(sin(t*1.1)*0.0016,sin(t*1.7)*0.0022,0)*(1-aim*0.6)+Vector3(shake.x,shake.y,0)*1.5
-	var p:=sway; var rot:=Vector3.ZERO
+	var free:=1.0-smoothstep(0,1,aim); var look:=Vector2(angle_difference(arms.last_look.x,yaw),pitch-arms.last_look.y); arms.last_look=Vector2(yaw,pitch); arms.lag=arms.lag.lerp((look/maxf(d,0.001)*0.012).clampf(-0.09,0.09),minf(1,d*9))
+	var sway:=Vector3(sin(bob*0.5)*0.011,-absf(cos(bob*0.5))*0.010,absf(sin(bob*0.5))*0.004)*mvk*(0.12+0.88*free)*maxf(bk,0.35)+Vector3(sin(t*1.1)*0.0016,sin(t*1.7)*0.0024,0)*(0.35+0.65*free)+Vector3(shake.x,shake.y,0)*1.5
+	var side:=clampf(velocity.dot(global_basis.x)/WALK,-1,1); var p:=sway+Vector3(arms.lag.x*0.10,-arms.lag.y*0.08,0)*free; var rot:=Vector3(-arms.lag.y*0.55,arms.lag.x*0.6,arms.lag.x*0.5-side*0.045+cos(bob*0.5)*0.012*mvk*bk)*(0.15+0.85*free)
+	if not is_on_floor(): p.y+=clampf(-velocity.y*0.006,-0.03,0.03)*free
 	if wpn==1:
-		p+=Vector3(-0.1200,0.0985,0.06)*smoothstep(0,1,aim)+Vector3(0,-recoil*0.05,recoil*0.55); rot.x=recoil*0.8
-		if act_kind=="bolt": var k:=sin(clampf((0.95-busy)/0.95,0,1)*PI); rot.z-=k*0.22; rot.x-=k*0.05; p+=Vector3(-0.01,-0.03,0.05)*k
-		if act_kind=="reload": var k:=smoothstep(0,0.25,2.3-busy)*smoothstep(0,0.3,busy); rot+=Vector3(0.35,0.35,-0.55)*k; p+=Vector3(-0.05,-0.06+sin(t*7)*0.008,0.05)*k
-		if fs>WALK+0.6 and aim<0.1: rot+=Vector3(-0.16,0.42,0.12); p+=Vector3(-0.03,-0.06,0.02)
+		p+=(AIM2 if in_hand()=="rifle2" else AIM1)*smoothstep(0,1,aim)
+		var since:=(Arms.BOLT_T if act_kind=="bolt" else Arms.LOAD_T)-busy if act_kind in ["bolt","reload"] else 0.0; if act_kind=="": arms.ejected=false
+		arms.act(act_kind,since)
+		if act_kind=="bolt": var k:=Arms.bump(since,0.14,0.34,0.72,0.92); rot+=Vector3(-0.05,0.03,-0.16)*k*(0.35+0.65*free); p+=Vector3(-0.012,-0.012,0.02)*k*free
+		if act_kind=="reload":
+			var k:=Arms.bump(since,0.0,0.30,1.95,2.28); rot+=Vector3(0.20,0.24,-0.34)*k*(1.0-0.55*Arms.ramp(since,1.15,1.45)); p+=Vector3(-0.045,0.012,0.0)*k; var knock:=Arms.bump(since,1.02,1.07,1.07,1.2); p.y+=0.012*knock; rot.x+=0.05*knock
+		if fs>WALK+0.6 and aim<0.1 and act_kind=="": run_k=move_toward(run_k,1.0,d*4.5)
+		else: run_k=move_toward(run_k,0.0,d*6.0)
+		var rk:=smoothstep(0,1,run_k); rot+=Vector3(-0.22,0.62,0.20)*rk; p+=Vector3(-0.055,-0.075,0.05)*rk; p.x+=sin(bob*0.5)*0.016*rk; p.y+=cos(bob)*0.008*rk
 	elif wpn==2:
 		if act_kind=="swing":
-			var q:=1.0-busy/0.72; var wind_up:=smoothstep(0.0,0.30,q)*(1.0-smoothstep(0.30,0.46,q)); var hit:=smoothstep(0.30,0.46,q)*(1.0-smoothstep(0.55,1.0,q))
-			rot+=Vector3(0.62,-0.20,-0.30)*wind_up+Vector3(-1.05,0.35,0.40)*hit; p+=Vector3(0.05,0.12,0.10)*wind_up+Vector3(-0.17,-0.05,-0.14)*hit
+			var q:=1.0-busy/0.72; var wind_up:=smoothstep(0.0,0.32,q)*(1.0-smoothstep(0.32,0.44,q)); var hit:=smoothstep(0.32,0.44,q)*(1.0-smoothstep(0.58,1.0,q)); var over:=smoothstep(0.42,0.60,q)*(1.0-smoothstep(0.62,1.0,q)); var l:=-1.0 if swing_n%3==2 else 1.0
+			rot+=Vector3(0.95,-0.25*l,-0.55*l)*wind_up+Vector3(-1.15,0.30*l,0.62*l)*hit+Vector3(-0.35,0.10*l,0.10)*over; p+=Vector3(0.05*l,0.16,0.10)*wind_up+Vector3(-0.15-0.04*l,0.05,-0.20)*hit+Vector3(-0.05*l,-0.12,0.03)*over
 			if q>0.40 and not swing_hit: swing_hit=true; _axe_hit()
+		elif fs>WALK+0.6: rot+=Vector3(-0.10,0.12,-0.14); p+=Vector3(0.01,-0.05,0.02)
 	if act_kind=="draw": p.y-=0.35*busy/0.35
 	rot.x-=wall_near*0.75; p+=Vector3(0,-0.05,0.16)*wall_near
 	muzzle.light_energy=lerpf(muzzle.light_energy,0,minf(1,d*22)); if wpn==0: return
-	var h:Node3D=vm[wpn]; h.position=h.position.lerp(p,minf(1,d*18)); h.rotation=h.rotation.lerp(rot,minf(1,d*18))
+	# Rueckstoss als Feder obendrauf
+	var dd:=minf(d,0.05); arms.vel+=(-kick_p*260.0-arms.vel*22.0)*dd; kick_p+=arms.vel*dd; arms.rvel+=(-kick_r*230.0-arms.rvel*20.0)*dd; kick_r+=arms.rvel*dd
+	var h:Node3D=vm[wpn]; pose_p=pose_p.lerp(p,minf(1,d*18)); pose_r=pose_r.lerp(rot,minf(1,d*18)); h.rotation=pose_r+kick_r*(0.3+0.7*free); var pv:=Vector3(0.25,-0.32,-0.44) if wpn==2 else Vector3.ZERO; h.position=pose_p+kick_p*(0.5+0.5*free)+pv-h.basis*pv
 func attack()->void:
 	if wpn==1:
 		if mag>0: shoot()
@@ -509,9 +531,9 @@ func attack()->void:
 			"wood","scrap","cloth","steel": World.hud.msg("Bauen mit {build}",2)
 			_: if in_hand()!="": wear(sel)
 	elif stamina>5:
-		busy=0.72; act_kind="swing"; swing_hit=false; stamina-=7; Sfx.ui("swing",-6); World.p_anim.rpc("swing")
+		busy=0.72; act_kind="swing"; swing_n+=1; swing_hit=false; stamina-=7; Sfx.ui("swing",-6); World.p_anim.rpc("swing")
 func shoot()->void:
-	mag-=1; busy=0.95; act_kind="bolt"; recoil=0.085; muzzle.light_energy=9
+	mag-=1; busy=0.95; act_kind="bolt"; arms.ejected=false; arms.shot(); recoil=0.06; muzzle.light_energy=9
 	get_tree().create_timer(0.28).timeout.connect(func()->void: if World.running: Sfx.ui("bolt",-9))
 	var sp:=lerpf(0.034,0.0012,aim)+clampf(velocity.length()/RUN,0,1)*0.02; var f:=(-cam.global_basis.z+cam.global_basis.x*randf_range(-sp,sp)+cam.global_basis.y*randf_range(-sp,sp)).normalized(); var o:=cam.global_position
 	var r:=ray(o,f,260,1|4); var e:Vector3=r.position if r else o+f*260; World.p_shot.rpc(o+cam.global_basis*Vector3(0.12,-0.08,-1.1),e,r.normal if r else Vector3.UP,not r.is_empty() and not r.collider is Enemy)
@@ -531,7 +553,7 @@ func _axe_hit()->void:
 		World.p_impact.rpc(r.position,r.normal,"chop%d"%(randi()%3) if r.collider.has_meta("tree") or r.collider.has_meta("st") else "hit")
 func reload()->void:
 	if wpn!=1 or mag>=mag_size() or count("ammo")<=0 or busy>0: return
-	busy=2.3; act_kind="reload"; Sfx.ui("reload",-5)
+	busy=Arms.LOAD_T; act_kind="reload"; arms.ejected=true; Sfx.ui("reload",-5)
 func _reloaded()->void: var n:=Bag.take(bag,"ammo",maxi(0,mag_size()-mag)); mag+=n; bag_changed()
 
 # ---------- Bauen ----------

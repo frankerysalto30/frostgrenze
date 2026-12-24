@@ -19,6 +19,12 @@ static func surf(key:String,tex:String,o:={})->ShaderMaterial:
 	for k in o: m.set_shader_parameter(k,o[k])
 	_c[key]=m; return m
 
+## Stoffe der gescannten Modelle (Poly Haven, CC0): Farbe, Normalen, dazu Verschattung/Rauheit/Metall in einem Bild
+static func ph(n:String)->StandardMaterial3D:
+	if _c.has("ph_"+n): return _c["ph_"+n]
+	var m:=StandardMaterial3D.new(); m.albedo_texture=load("res://assets/ph/%s_d.jpg"%n); m.normal_enabled=true; m.normal_texture=load("res://assets/ph/%s_n.jpg"%n); var a:Texture2D=load("res://assets/ph/%s_a.jpg"%n)
+	m.ao_enabled=true; m.ao_texture=a; m.ao_texture_channel=BaseMaterial3D.TEXTURE_CHANNEL_RED; m.roughness_texture=a; m.roughness_texture_channel=BaseMaterial3D.TEXTURE_CHANNEL_GREEN; m.metallic=1.0; m.metallic_texture=a; m.metallic_texture_channel=BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+	_c["ph_"+n]=m; return m
 static func get_m(n:String)->Material:
 	if _c.has(n): return _c[n]
 	match n:
