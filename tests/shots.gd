@@ -108,6 +108,13 @@ func _story(n:String,c:Camera3D,p:Player)->void:
 			_cam(c,p,H.at()+(Vector3(5.5,2.2,6.0) if n=="y_s1" else Vector3(1.0,1.7,10.5)),H.at()+Vector3(0,1.4,0),14.0 if n=="y_s1" else 16.2)
 		"y_b1","y_b2","y_b3","y_b4":
 			var k:String={"y_b1":"tower","y_b2":"mill","y_b3":"chapel","y_b4":"plane"}[n]; S.tapes.refresh(); var x:Transform3D=S.tapes.node[k].global_transform; _cam(c,p,x*(Vector3(0.45,0.55,0.85) if n!="y_b3" else Vector3(-0.3,0.75,-0.7)),x.origin+Vector3(0,0.05,0),12.0)
+		"y_d1","y_d2","y_d3":
+			var D:Drop=S.drop; S.state.heard=1; D.start(Vector2(12,42)); S.state.drop.a=0.8; S.state.drop.t={"y_d1":Drop.OUT_T-0.7,"y_d2":Drop.OUT_T+9.5,"y_d3":Drop.fall_time()+9.0}[n]; D.landed=true; var g:=w.ter.at(12,42); if n=="y_d3": D.crate.queue_free(); D.crate=null; D.refresh()
+			_cam(c,p,{"y_d1":w.ter.at(12,2,1.7),"y_d2":w.ter.at(10,20,1.7),"y_d3":w.ter.at(9,35.5,1.7)}[n],{"y_d1":g+Vector3(0,58,0),"y_d2":g+Vector3(0,42,0),"y_d3":g+Vector3(0,1.4,0)}[n],11.5)
+		"y_l1","y_l2":
+			var e:=w.spawn_enemy(w.ter.at(12,42),Vector3.ZERO,"lurk"); e.set_physics_process(false); e.rotation.y=0.4; if n=="y_l2": var h:=w.spawn_enemy(w.ter.at(13.4,42.4),Vector3.ZERO,"lurk"); h.set_physics_process(false); h.rotation.y=PI+0.9; var u:=w.spawn_enemy(w.ter.at(10.4,42.4)); u.set_physics_process(false); u.rotation.y=0.2
+			if n=="y_l1": w.e_sleep.rpc(e.id)
+			_cam(c,p,w.ter.at(11.6,39.4,1.3),w.ter.at(12,42,1.0),12.0)
 		"y_b5":
 			var t:=w.ter.at(12,42); w.s_throw(901,"lure",t,Vector3.ZERO); w.s_burst(901,w.ter.at(12,42,0.05)); var i:=0
 			for k in ["husk","howler","brute","husk","husk"]: var a:=TAU*i/5.0+0.6; var e:=w.spawn_enemy(w.ter.at(12+sin(a)*3.0,42+cos(a)*3.0),Vector3.ZERO,k); e.set_physics_process(false); e.rotation.y=a; i+=1

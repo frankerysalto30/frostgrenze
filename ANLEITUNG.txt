@@ -137,6 +137,17 @@ DIE TONBÄNDER
   Geworfen lockt sie Erfrorene, Heuler und Kolosse 50 Sekunden lang an. Sie
   bleiben dort stehen, bis ihr sie trefft. Wölfe hören nicht darauf.
 
+VERSORGUNGSABWÜRFE
+  Sobald ihr das Funkgerät gehört habt, wirft ab dem zweiten Tag alle zwei Tage
+  ein Flugzeug eine Kiste ab. Roter Rauch und eine Markierung zeigen, wo sie
+  liegt. Die Erfrorenen sehen den Rauch auch. Holt ihr sie nicht bis zum nächsten
+  Morgen, ist sie weg. Zu zweit ist mehr darin.
+
+LAUERER
+  Ab dem dritten Tag liegen im Wald manche Erfrorene unter dem Schnee. Achtet auf
+  kleine Hügel mit Eisspitzen. Wer rennt, weckt sie von weitem, wer langsam geht,
+  kommt näher heran. Der erste Treffer auf einen vergrabenen zählt doppelt.
+
 DER ZWEITE WINTER: STIMMEN IM SCHNEE
   Drei Menschen funken im Tal um Hilfe. Sobald Relaisstation 7 wieder läuft und
   ihr den Funkspruch gehört habt, zeigt das Peilgerät (T) beim Drehen, aus

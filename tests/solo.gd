@@ -69,6 +69,7 @@ func run()->void:
 	if part in ["all","ton"]: await ton(w)
 	if part in ["all","see"]: await see(w)
 	if part in ["all","chest"]: await chests(w)
+	if part in ["all","drop"]: await _drop()
 	if part=="old":
 		# Spielstand aus 0.2 (Mengen statt Faecher, Truhen als Mengenliste)
 		ok(p.count("rifle")==1 and p.count("axe")==1 and p.in_hand()=="rifle","Waffen nach Umstellung da"); ok(p.count("wood")>0 and p.count("ammo")>0,"Vorräte übernommen: %s"%Bag.totals(p.bag)); ok(p.cloth.body==3,"Parka noch an"); ok(w.structs.values().any(func(x:Structure)->bool: return x.type=="chest" and Bag.count(x.items,"scrap")==4),"Truheninhalt übernommen"); ok(w.looted.has(0) and w.box_empty("l0"),"Geöffnetes Schließfach bleibt leer")
@@ -462,3 +463,26 @@ func _orte()->void:
 	# Karte und Spielstand
 	w.hud.karte.toggle(); ok(w.hud.mode=="map" and p.lock,"Karte geht auf"); w.p_way.rpc(Vector3(5,0,5),true); await wait(0.2); ok(w.hud.marks.has("way1"),"Wegpunkt gesetzt"); w.hud.karte.toggle(); ok(w.hud.mode=="","Karte geht zu"); w.save_game(); var fa:=FileAccess.open(Game.save_path(),FileAccess.READ); var sv:Dictionary=fa.get_var(); ok(sv.orte.crypt and sv.orte.seen.size()==14,"Orte im Spielstand")
 	O.set_state({}); ok(O.state.seen==["cabin"] and O.state.off.is_empty(),"Alter Spielstand ohne Orte lädt"); w._add_struct("campfire",Transform3D(Basis(),O.pos.mill+Vector3(2,0,2))); O.set_state({}); ok(O.state.off==["mill"],"Wo jemand gebaut hat, bleibt der Ort weg")
+
+## Versorgungsabwurf und Lauerer
+func _drop()->void:
+	var w:Node3D=World; var S:Story=w.story; var D:Drop=S.drop; var p:Player=w.players[1]
+	S.state.heard=1; S.state.erase("drop"); S.state.erase("dday"); S.set_state(S.state); ok(S.state.has("drop") and not D.on(),"Alter Stand ohne Abwurf lädt")
+	var far:=0; for i in 25: var c:=D.find(); if c!=Vector2.INF and w.forest.free_spot(c): far+=1
+	ok(far==25,"Freier Platz wird gefunden (%d von 25)"%far)
+	D.start(D.find()); await wait(0.3); ok(D.on() and D.plane!=null and not D.crate.visible,"Flugzeug kommt, Kiste noch an Bord"); ok(D.goals().size()==1 and D.marks().is_empty(),"Ziel im Notizbuch")
+	w.c_story("dropopen"); await wait(0.2); ok(D.on(),"In der Luft nicht zu öffnen")
+	S.state.drop.t=Drop.OUT_T+3.0; await wait(0.4); ok(D.crate.visible and D.chute.visible and D.crate.position.y>D.ground().y+30 and D.marks().size()==1,"Kiste hängt am Schirm")
+	w.save_game(); S.state.drop.t=Drop.fall_time()-0.2; await wait(0.8); ok(D.down() and not D.chute.visible and absf(D.crate.position.y-D.ground().y)<0.1,"Kiste gelandet"); ok(D.smoke.emitting,"Roter Rauch")
+	p.position=D.ground()+Vector3(0,0.3,1.9); await wait(0.4); ok(_near(D.act),"Kiste erreichbar")
+	var n:int=w.structs.size(); w.c_story("dropopen"); await wait(0.4); ok(not D.on() and D.crate==null and w.structs.size()==n+1,"Aufgebrochen, Vorräte liegen da")
+	var sk:Structure=w.structs.values()[-1]; ok(Bag.count(sk.items,"ammo")>=16 and Bag.count(sk.items,"steel")>=2,"Inhalt: %s"%Bag.totals(sk.items))
+	w.c_story("dropopen"); await wait(0.2); ok(w.structs.size()==n+1,"Nur einmal zu holen")
+	D.start(D.find()); S.state.drop.t=Drop.fall_time()+5; w.day+=1; w.wx.hour=7.0; await wait(0.5); ok(not D.on(),"Am nächsten Morgen ist sie weg")
+	# Lauerer
+	for e in w.enemies.keys(): w.enemies[e].queue_free(); w.enemies.erase(e)
+	p.hp=100; var g:Vector3=w.ter.at(20,42); p.position=g+Vector3(0,0.2,14); await wait(0.3)
+	var e:Enemy=w.spawn_enemy(g,Vector3.ZERO,"lurk"); w.e_sleep.rpc(e.id); await wait(1.0); ok(e.sleep and e.cage!=null and e.hum.position.y<-1.0,"Lauerer liegt unter dem Schnee"); ok(w.alive()==0,"Zählt vergraben nicht mit")
+	p.position=g+Vector3(0,0.2,3.6); p.velocity=Vector3.ZERO; await wait(0.8); ok(e.sleep,"Wer still steht, bleibt auf 3,6 m unbemerkt")
+	p.position=g+Vector3(0,0.2,2.2); await wait(0.8); ok(not e.sleep and e.cage==null and e.tgt==p.pid,"Springt aus der Nähe hervor")
+	p.position=g+Vector3(0,0.2,12); var f:Enemy=w.spawn_enemy(g+Vector3(6,0,0),Vector3.ZERO,"lurk"); w.e_sleep.rpc(f.id); await wait(0.2); var h0:float=f.hp; f.take(20.0,Vector3.FORWARD,p.pid); await wait(0.3); ok(not f.sleep and absf(h0-f.hp-40.0)<1.0,"Entdeckt und getroffen: doppelter Schaden (%.0f)"%(h0-f.hp))
