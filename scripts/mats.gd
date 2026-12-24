@@ -35,6 +35,8 @@ static func get_m(n:String)->Material:
 		"concrete_floor": return surf(n,"Concrete012",{"scale":0.4,"tint":Color(0.40,0.39,0.37)})
 		"brick": return surf(n,"Bricks066",{"scale":0.45,"tint":Color(0.85,0.80,0.78),"snow":0.55})
 		"rock": return surf(n,"Rock030",{"scale":0.35,"tint":Color(0.85,0.86,0.90),"saturation":0.5,"snow":0.80,"normal_strength":1.3})
+		"rock_in": return surf(n,"Rock030",{"scale":0.35,"tint":Color(0.80,0.78,0.78),"saturation":0.5,"normal_strength":1.6})
+		"beam_in": return surf(n,"WoodSiding008",{"scale":0.7,"tint":Color(0.95,0.80,0.66),"saturation":0.5,"swap_xy":true})
 		"rust": return surf(n,"Metal047B",{"scale":0.6,"tint":Color(0.62,0.55,0.50),"saturation":0.7,"metallic":0.45,"snow":0.58})
 		"rust_in": return surf(n,"Metal047B",{"scale":0.6,"tint":Color(0.5,0.45,0.42),"saturation":0.7,"metallic":0.4})
 		"steel": return surf(n,"Metal063",{"scale":0.6,"tint":Color(0.42,0.43,0.44),"metallic":0.7,"rough_add":0.25,"snow":0.55})
@@ -51,6 +53,8 @@ static func get_m(n:String)->Material:
 	var m:=StandardMaterial3D.new(); _c[n]=m
 	match n:
 		"icicle": m.albedo_color=Color(0.72,0.85,0.95,0.62); m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA; m.roughness=0.08; m.metallic_specular=0.9; m.rim_enabled=true; m.rim=0.4
+		"mine_ice": m.albedo_color=Color(0.25,0.48,0.62,0.85); m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA; m.roughness=0.06; m.metallic_specular=0.9; m.emission_enabled=true; m.emission=Color(0.05,0.22,0.36); m.emission_energy_multiplier=0.5
+		"ore": m.albedo_color=Color(0.62,0.66,0.72); m.metallic=0.85; m.roughness=0.28; m.emission_enabled=true; m.emission=Color(0.10,0.13,0.17); m.emission_energy_multiplier=0.35
 		"black": m.albedo_color=Color(0.02,0.02,0.022); m.roughness=0.7
 		"glass": m.albedo_color=Color(0.55,0.65,0.7,0.22); m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA; m.roughness=0.12; m.metallic_specular=0.8
 		"bottle": m.albedo_color=Color(0.035,0.075,0.03); m.roughness=0.1; m.metallic_specular=0.8

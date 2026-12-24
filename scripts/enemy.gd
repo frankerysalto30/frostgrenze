@@ -151,7 +151,7 @@ func _physics_process(d:float)->void:
 	else:
 		stuck=maxf(0,stuck-d*2)
 	if stuck>1.2: side=-signf(side) if side!=0 else (1.0 if randf()<0.5 else -1.0); stuck=0.0; think=0; detour=randf_range(1.2,2.8)	# laenger zur selben Seite ausweichen, sonst zappelt er am Hindernis
-	if position.y<World.ter.height(position.x,position.z)-1.0: position.y=World.ter.height(position.x,position.z)+0.1
+	if not Orte.deep(position) and position.y<World.ter.height(position.x,position.z)-1.0: position.y=World.ter.height(position.x,position.z)+0.1
 func scare(from:Vector3)->void:
 	if state!=7: for e in World.enemies.values(): if e!=self and e.kind=="ren" and e.state!=7 and not e.dead and e.position.distance_to(position)<25.0: e.state=7; e.goal=from; e.tm=randf_range(4,7)
 	state=7; goal=from; tm=randf_range(5,8)

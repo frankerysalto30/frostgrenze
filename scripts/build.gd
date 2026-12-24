@@ -23,9 +23,15 @@ const DEFS:={
 	"gate":{"name":"Palisadentor","cost":{"wood":6,"scrap":2},"hp":350,"info":"Tor für den Palisadenzaun. Mit E öffnen."},
 	"torch":{"name":"Fackel","cost":{"wood":1,"cloth":1},"hp":50,"info":"Hält Wölfe auf Abstand. Ein Holz brennt 10 Minuten."},
 	"table":{"name":"Tisch","cost":{"wood":5},"hp":150,"info":"Wer hier warm isst, bleibt 8 statt 5 Minuten satt."},
+	"baro":{"name":"Wetterstation","cost":{"scrap":4,"wood":2},"hp":80,"info":"Sagt, wann der nächste Sturm kommt und wie kalt die Nacht wird."},
+	"sign":{"name":"Schild","cost":{"wood":2},"hp":80,"info":"Mit E beschriften. Steht auch auf der Karte."},
 	"sack":{"name":"Beutel","cost":{},"hp":100,"info":""},
 }
-const ORDER:=["campfire","foundation","wall","window","door","roof","stove","chest","bench","spikes","lantern","bed","trap","stairs","slope","palisade","gate","torch","table"]
+const ORDER:=["campfire","foundation","wall","window","door","roof","stove","chest","bench","spikes","lantern","bed","trap","stairs","slope","palisade","gate","torch","table","baro","sign"]
+## Gruppen im Baumenue
+const GROUPS:=[["Haus",["foundation","wall","window","door","roof","slope","stairs"]],["Wärme und Licht",["campfire","stove","torch","lantern"]],["Einrichtung",["chest","bench","bed","table","baro","sign"]],["Schutz",["palisade","gate","spikes","trap"]]]
+## Holz, das zum vollstaendigen Ausbessern noetig ist: 1 Holz fuer 40 %
+static func repair_cost(s:Structure)->int: return ceili((1.0-s.hp/float(DEFS[s.type].hp))/0.4-0.001)
 static var cache:={}
 
 static func geo(t:String)->Geo:
@@ -131,6 +137,13 @@ static func geo(t:String)->Geo:
 			g.box("beam",Vector3(0,0.68,0),Vector3(1.4,0.08,0.05),Vector3.ZERO,false); for z in [-0.72,0.72]: g.box("newwood_h",Vector3(0,0.44,z),Vector3(1.4,0.05,0.26)); for x in [-0.55,0.55]: g.box("beam",Vector3(x,0.21,z),Vector3(0.07,0.42,0.22),Vector3.ZERO,false)
 			g.cyl("darksteel",Vector3(0.45,0.80,0.05),0.05,0.045,0.09); g.cyl("darksteel",Vector3(-0.35,0.785,0.1),0.13,0.09,0.03); g.cyl("darksteel",Vector3(0.05,0.80,-0.12),0.05,0.06,0.02); g.cyl("lamp_warm",Vector3(0.05,0.87,-0.12),0.022,0.026,0.13)
 			g.solid(Vector3(0,0.4,0),Vector3(1.6,0.8,0.84))
+		"baro":
+			g.box("beam",Vector3(0,0.75,0),Vector3(0.09,1.5,0.09),Vector3.ZERO,false); g.box("planks",Vector3(0,1.42,0.03),Vector3(0.42,0.5,0.06),Vector3.ZERO,false); g.box("snowroof",Vector3(0,1.72,0.02),Vector3(0.52,0.06,0.22),Vector3(0.12,0,0),false)
+			g.cyl("yellow",Vector3(0,1.47,0.07),0.13,0.13,0.03,Vector3(PI/2,0,0),false,24); g.cyl("paper",Vector3(0,1.47,0.088),0.108,0.108,0.006,Vector3(PI/2,0,0),false,24); g.box("redpaint",Vector3(0.028,1.49,0.094),Vector3(0.012,0.11,0.004),Vector3(0,0,-0.6),false); g.cyl("glass",Vector3(-0.16,1.34,0.075),0.014,0.014,0.26)
+			g.cyl("darksteel",Vector3(0,1.98,0),0.012,0.012,0.46); for k in 3: var a:=TAU*k/3; g.cyl("darksteel",Vector3(cos(a)*0.08,2.18,sin(a)*0.08),0.006,0.006,0.16,Vector3(0,-a,PI/2)); g.blob("rust",Vector3(cos(a)*0.17,2.18,sin(a)*0.17),Vector3(0.07,0.07,0.07))
+			g.solid(Vector3(0,0.85,0),Vector3(0.2,1.7,0.2)); g.blob("snowroof",Vector3(0,-0.02,0),Vector3(0.5,0.2,0.5))
+		"sign":
+			g.box("beam",Vector3(0,0.75,0),Vector3(0.1,1.6,0.08),Vector3.ZERO,false); g.planks("newwood_h",Transform3D(Basis(),Vector3(0,1.2,0.05)),1.0,0.44,false,0.22,0.03); g.box("snowroof",Vector3(0,1.665,0.04),Vector3(1.0,0.05,0.09),Vector3.ZERO,false); g.solid(Vector3(0,0.85,0.02),Vector3(1.0,1.6,0.12)); g.blob("snowroof",Vector3(0,-0.02,0),Vector3(0.45,0.2,0.45))
 		"lantern":
 			g.cyl("beam",Vector3(0,0.75,0),0.035,0.05,1.5); g.box("beam",Vector3(0.12,1.46,0),Vector3(0.34,0.05,0.05),Vector3.ZERO,false); g.cyl("darksteel",Vector3(0.24,1.36,0),0.03,0.06,0.05); g.cyl("darksteel",Vector3(0.24,1.14,0),0.065,0.07,0.04); g.cyl("lamp_warm",Vector3(0.24,1.23,0),0.035,0.04,0.12); g.solid(Vector3(0,0.75,0),Vector3(0.12,1.5,0.12))
 	return g

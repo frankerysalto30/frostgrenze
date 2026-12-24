@@ -100,7 +100,7 @@ func inventory(w:Node)->void:
 	w.open_box("l1"); await wait(0.4); ok(u.box=="l1" and not w.box_empty("l1"),"Kiste geöffnet"); ok(full.encloses(u.panel.get_global_rect()),"Kistenfenster passt"); var t0:=Bag.totals(p.bag); var t1:=Bag.totals(w.box("l1")); var i0:int=0; await drag(mid("bag",20),mid("box",0)); ok(w.box("l1")[0].get("id","")=="ammo" and p.bag[20].get("id","") in ["food","cloth"],"Tausch mit Kiste"); await drag(mid("box",0),mid("bag",33)); ok(p.bag[33].get("id","")=="ammo","Zurück ins gewünschte Fach"); u.take_all(); await wait(0.4)
 	var t2:=Bag.totals(p.bag); var good:=true; for k in t1: good=good and t2.get(k,0)==t0.get(k,0)+t1[k]
 	ok(good and t2.ammo==t0.ammo,"Nichts verloren oder verdoppelt"); ok(u.open and w.box_empty("l1"),"Kiste leer, Fenster bleibt offen"); u._sort(); ok(Bag.totals(p.bag)==t2,"Sortieren erhält alles"); w.hud.close()
-	p.put("scrap",3); p.put("cloth",9); w.hud.open_inv(true); await wait(0.3); var bs:=u.right.find_children("*","Button",true,false); var am:int=p.count("ammo"); bs[0].pressed.emit(); await wait(0.2); ok(p.cloth.head==1,"Mütze an der Werkbank genäht"); bs=u.right.find_children("*","Button",true,false); bs[4].pressed.emit(); ok(p.count("ammo")==am+6,"Patronen hergestellt"); w.hud.close()
+	p.put("scrap",3); p.put("cloth",9); w.hud.open_inv(true); await wait(0.3); var bs:=u.right.find_children("*","Button",true,false); var am:int=p.count("ammo"); bs[0].button_down.emit(); await wait(0.2); ok(p.cloth.head==1,"Mütze an der Werkbank genäht"); bs=u.right.find_children("*","Button",true,false); bs[4].button_down.emit(); ok(p.count("ammo")==am+6,"Patronen hergestellt"); w.hud.close()
 	for i in 45: p.put("scrap",50)
 	await wait(0.4); ok(w.structs.values().any(func(x:Structure)->bool: return x.type=="sack" and Bag.count(x.items,"scrap")>0),"Voller Rucksack: Rest fällt zu Boden"); var all:int=p.count("scrap"); for x in w.structs.values(): if x.type=="sack": all+=Bag.count(x.items,"scrap")
 	ok(all>=2250,"Dabei geht nichts verloren (%d)"%all)
@@ -280,7 +280,7 @@ func _eco()->void:
 		w.players.erase(1)
 		for r in 400:
 			for a in w.loot_acts:
-				var tab:String=a.get_meta("tab"); var d:=w.roll(tab) if tab in ["start","parka","crypt"] else w.share(w.roll(tab))
+				var tab:String=a.get_meta("tab"); var d:=w.roll(tab) if tab in ["start","parka","crypt","mine"] else w.share(w.roll(tab))
 				for k in d: tot[k]=tot.get(k,0)+d[k]
 		var o:=[]; for k in tot: o.append("%s %.0f"%[k,tot[k]/400.0/n])
 		for i in n: w.players.erase(1000+i)
@@ -288,13 +288,13 @@ func _eco()->void:
 
 func _orte()->void:
 	var w:=World; var O:=w.orte; Engine.time_scale=3.0
-	ok(O.pos.size()==10 and O.loot_ids.size()==9,"Orte und Fundkisten angelegt (%d Kisten)"%w.loot_acts.size())
-	for k in Orte.WANT:
+	ok(O.pos.size()==14 and O.loot_ids.size()==17,"Orte und Fundkisten angelegt (%d Kisten)"%w.loot_acts.size())
+	for k in Orte.WANT.keys()+Orte.WANT2.keys():
 		var q:Vector3=O.pos[k]; var worst:=0.0; for a in 8: var u:=Vector3(q.x+cos(a*PI/4)*4,0,q.z+sin(a*PI/4)*4); worst=maxf(worst,absf(w.ter.height(u.x,u.z)-w.ter.height(q.x,q.z)))
 		print("INFO %s bei (%.0f, %.0f), Gelände schwankt %.1f m"%[k,q.x,q.z,worst])
 	# Turm
 	var T:Vector3=O.pos.tower; p.position=w.ter.at(T.x,T.z+3.5,0.1); await wait(0.6); p.climb(T+Vector3(0,Orte.TOP+0.12,0.75)); await wait(3.5); ok(p.position.y>T.y+Orte.TOP-0.2 and p.is_on_floor(),"Leiter führt auf den Turm (%.1f m)"%(p.position.y-T.y))
-	ok(O.state.seen.has("tower"),"Turm entdeckt"); ok(not O.state.seen.has("chapel"),"Kapelle noch unbekannt"); w.c_orte("look"); await wait(0.2); ok(O.state.seen.size()==10,"Vom Turm aus alle Orte auf der Karte"); await walk(T+Vector3(0.9,0,-0.6),4.0); await walk(T+Vector3(0,0,0.9),4.0); p.climb(w.ter.at(T.x,T.z+3.5,0.1)); await wait(3.5); ok(p.position.y<T.y+1.5 and p.hp>99,"Und heil wieder hinunter")
+	ok(O.state.seen.has("tower"),"Turm entdeckt"); ok(not O.state.seen.has("chapel"),"Kapelle noch unbekannt"); w.c_orte("look"); await wait(0.2); ok(O.state.seen.size()==14,"Vom Turm aus alle Orte auf der Karte"); await walk(T+Vector3(0.9,0,-0.6),4.0); await walk(T+Vector3(0,0,0.9),4.0); p.climb(w.ter.at(T.x,T.z+3.5,0.1)); await wait(3.5); ok(p.position.y<T.y+1.5 and p.hp>99,"Und heil wieder hinunter")
 	# Kapelle
 	var x:=Transform3D(Basis(Vector3.UP,2.4),O.pos.chapel); p.position=w.ter.at((x*Vector3(0,0,7)).x,(x*Vector3(0,0,7)).z,0.2); await wait(0.5); ok(await walk(x*Vector3(0,0,3),12.0),"In die Kapelle hinein (%s)"%(x.affine_inverse()*p.position)); ok(await walk(x*Vector3(0,0,-1.0)),"Bis vor die Kerzen")
 	var li:=-1; for i in O.loot_ids: if w.loot_acts[i].get_meta("tab")=="crypt": li=i

@@ -3,9 +3,11 @@ extends Node
 var cache:={}
 ## Alle Effekte laufen ueber einen eigenen Kanal: leiser, Hoehen gedaempft, Spitzen begrenzt
 func _ready()->void:
+	process_mode=Node.PROCESS_MODE_ALWAYS
 	var i:=AudioServer.bus_count; AudioServer.add_bus(i); AudioServer.set_bus_name(i,"Effekte"); AudioServer.set_bus_send(i,"Master"); AudioServer.set_bus_volume_db(i,-5.0)
 	var lp:=AudioEffectLowPassFilter.new(); lp.cutoff_hz=5000; lp.resonance=0.3; AudioServer.add_bus_effect(i,lp)
 	var li:=AudioEffectHardLimiter.new(); li.ceiling_db=-6.0; AudioServer.add_bus_effect(i,li)
+	AudioServer.add_bus(i+1); AudioServer.set_bus_name(i+1,"Wetter"); AudioServer.set_bus_send(i+1,"Master"); Game.apply()
 func s(n:String)->AudioStream:
 	if not cache.has(n): cache[n]=load("res://assets/sfx/%s.wav"%n)
 	return cache[n]

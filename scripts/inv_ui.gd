@@ -21,6 +21,7 @@ class Slot extends Control:
 		var hot:=src=="bag" and i<Bag.HOT; var on:=hot and i==p.sel; var hov:bool=ui.open and ui.hover==self
 		draw_rect(Rect2(Vector2.ZERO,size),Color(0.16,0.19,0.20,0.92) if hov else (Color(0.10,0.12,0.13,0.88) if on else Color(0.045,0.052,0.058,0.66 if hot else 0.9)))
 		draw_rect(Rect2(Vector2(0.5,0.5),size-Vector2.ONE),Color(0.95,0.80,0.52,0.95) if on else Color(LINE,0.45 if hov else 0.26),false,2.0 if on else 1.0)
+		if src=="bag" and p.fixed.has(i): draw_colored_polygon(PackedVector2Array([Vector2(size.x-13,1),Vector2(size.x-1,1),Vector2(size.x-1,13)]),Color(Ui.ACC,0.85))
 		var it:=item(); var f:=ThemeDB.fallback_font
 		if hot: draw_string(f,Vector2(5,14),str((i+1)%10),HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color(1,1,1,0.45))
 		if it.is_empty(): return
@@ -56,8 +57,8 @@ func _ready()->void:
 	var e:=_col(h,"Kleidung"); e.custom_minimum_size.x=190
 	for k in Game.SLOTS:
 		var r:=HBoxContainer.new(); r.add_theme_constant_override("separation",10); var s:=Slot.new(self,"eq",0,k); slots.append(s); r.add_child(s); var l:=hud.lab(14,Color(0.7,0.73,0.73)); l.name="L"; l.size_flags_vertical=Control.SIZE_SHRINK_CENTER; r.add_child(l); s.set_meta("l",l); e.add_child(r)
-	stats=hud.lab(14); e.add_child(stats)
-	var b:=_col(h,"Rucksack"); b.add_child(_grid("bag",Bag.HOT,Bag.SIZE,6)); var hb:=HBoxContainer.new(); hb.add_theme_constant_override("separation",8); b.add_child(hb); hb.add_child(hud.btn("Sortieren",_sort)); hb.add_child(hud.btn("In nahe Truhen einlagern (V)",func()->void: World.local.stash()))
+	stats=hud.lab(14); e.add_child(stats); set_process_input(true)
+	var b:=_col(h,"Rucksack"); b.add_child(_grid("bag",Bag.HOT,Bag.SIZE,6)); var hb:=HBoxContainer.new(); hb.add_theme_constant_override("separation",8); b.add_child(hb); hb.add_child(hud.btn("Sortieren",_sort)); hb.add_child(hud.btn("Auffüllen ({fill})",func()->void: World.local.fill())); hb.add_child(hud.btn("Einlagern ({stash})",func()->void: World.local.stash()))
 	right=_col(h,""); right.custom_minimum_size.x=S*5+20
 	info=hud.lab(14,Color(0.7,0.73,0.73)); all.add_child(info)
 	cur=Control.new(); cur.mouse_filter=Control.MOUSE_FILTER_IGNORE; cur.z_index=10; add_child(cur); cur.draw.connect(_draw_cur)
@@ -68,7 +69,9 @@ func _grid(src:String,a:int,b:int,cols:int)->GridContainer:
 	var g:=GridContainer.new(); g.columns=cols; g.add_theme_constant_override("h_separation",5); g.add_theme_constant_override("v_separation",5)
 	for i in range(a,b): var s:=Slot.new(self,src,i); g.add_child(s); slots.append(s)
 	return g
-func show_open(k:String,b:bool)->void: open=true; box=k; bench=b; held={}; panel.visible=true; name_t=0; _fill_right(); refresh()
+func show_open(k:String,b:bool)->void:
+	# Eine Werkbank in Reichweite zaehlt auch, wenn man nur das Inventar oeffnet
+	open=true; box=k; bench=b or World.structs.values().any(func(s:Structure)->bool: return s.type=="bench" and s.position.distance_to(World.local.position)<5.0); held={}; panel.visible=true; name_t=0; _fill_right(); refresh()
 func shut()->void:
 	if open and get_viewport().gui_get_focus_owner(): get_viewport().gui_get_focus_owner().release_focus()
 	open=false; panel.visible=false; held={}; hover=null; pressed=null; box=""; cur.queue_redraw(); refresh()
@@ -97,7 +100,7 @@ func _fill_right()->void:
 			var send:=func()->void: if World.structs.has(id) and e.text.strip_edges()!=World.structs[id].label: World.c_label.rpc_id(1,id,e.text)
 			e.text_submitted.connect(func(_t:String)->void: send.call(); e.release_focus()); e.focus_exited.connect(send)
 		return
-	l.text="Werkbank" if bench else "Herstellen"
+	l.text="Werkbank" if bench else "Herstellen"; recipes.clear()
 	var rs:=[]
 	for s in Game.SLOTS: var lv:int=p.cloth[s]; if lv<Game.CRAFT_CLOTH[s].size(): rs.append(["%s%d"%[s,lv+1],1,Game.CRAFT_CLOTH[s][lv],true,func()->void: p.cloth[s]+=1; p.bag_changed()])
 	rs.append(["ammo",6,{"scrap":3},true,func()->void: p.put("ammo",6)]); rs.append(["bandage",1,{"cloth":2},false,func()->void: p.put("bandage",1)])
@@ -105,8 +108,20 @@ func _fill_right()->void:
 	for r in rs:
 		var h:=HBoxContainer.new(); h.add_theme_constant_override("separation",10); var t:=TextureRect.new(); t.texture=Bag.icon(r[0]); t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; t.custom_minimum_size=Vector2(42,42); h.add_child(t)
 		var x:=hud.lab(14); x.text="%s%s\n%s"%["" if r[1]==1 else "%d "%r[1],Bag.title(r[0]),Build.cost_have(r[2],p)]; x.custom_minimum_size.x=205; h.add_child(x); var en:bool=p.has(r[2]) and (bench or not r[3])
-		var b:=hud.btn("Herstellen",func()->void: if p.has(r[2]): p.pay(r[2]); r[4].call(); Sfx.ui("build",-12),en); b.size_flags_vertical=Control.SIZE_SHRINK_CENTER; h.add_child(b); right.add_child(h)
+		var idx:=recipes.size(); recipes.append(r); var b:=hud.btn("Herstellen",func()->void: pass,en); b.button_down.connect(func()->void: rep_i=idx; rep_id=r[0]; rep_t=0.45; craft(idx,5 if Input.is_key_pressed(KEY_SHIFT) else 1)); b.size_flags_vertical=Control.SIZE_SHRINK_CENTER; h.add_child(b); right.add_child(h)
 	if not bench: var n:=hud.lab(13,Color(0.7,0.73,0.73)); n.text="Kleidung und Patronen nur an der Werkbank."; right.add_child(n)
+var recipes:=[]		## was rechts gerade zur Wahl steht: [Gegenstand, Menge, Kosten, Werkbank noetig, Ausgabe]
+var rep_i:=-1
+var rep_id:=""
+var rep_t:=0.0
+## n-mal herstellen, soweit das Material reicht
+func craft(i:int,n:int)->int:
+	if i<0 or i>=recipes.size(): return 0
+	var p:=World.local; var r:Array=recipes[i]; var done:=0; if r[3] and not bench: return 0
+	if Bag.wear(r[0]): n=1
+	while done<n and p.has(r[2]): p.pay(r[2]); r[4].call(); done+=1
+	if done>0: Sfx.ui("build",-12)
+	return done
 func _box_title()->String:
 	var i:=int(box.substr(1))
 	match box.left(1):
@@ -114,13 +129,13 @@ func _box_title()->String:
 		"e": return "Erfrorener"
 	return {"locker":"Schließfach","sack":"Rucksack im Schnee","vault":"Lagerkiste"}.get(World.loot_acts[i].get_meta("kind"),"Kiste")
 func _sort()->void:
-	var p:=World.local; var b:=Bag.sorted(p.bag.slice(Bag.HOT)); for i in b.size(): p.bag[Bag.HOT+i]=b[i]
+	var p:=World.local; var free:=range(Bag.HOT,Bag.SIZE).filter(func(i:int)->bool: return not p.fixed.has(i)); var b:=Bag.sorted(free.map(func(i:int)->Dictionary: return p.bag[i])); for k in free.size(): p.bag[free[k]]=b[k]
 	p.bag_changed()
 func take_all()->void:
 	var a:=World.box(box); for i in a.size(): if a[i]: World.c_take.rpc_id(1,box,i,a[i].id,a[i].n,-1)
 func store_same()->void:
 	var p:=World.local; var d:=Bag.totals(World.box(box))
-	for i in range(Bag.HOT,Bag.SIZE): if p.bag[i] and d.has(p.bag[i].id): _to_box(i,p.bag[i].n,-1)
+	for i in range(Bag.HOT,Bag.SIZE): if p.bag[i] and not p.fixed.has(i) and d.has(p.bag[i].id): _to_box(i,p.bag[i].n,-1)
 	p.bag_changed()
 func _to_box(f:int,n:int,to:int)->void:
 	var p:=World.local; var id:String=p.bag[f].id; var g:=Bag.take_at(p.bag,f,n); World.c_put.rpc_id(1,box,to,id,g,f if p.bag[f].is_empty() else -1)
@@ -128,12 +143,27 @@ func show_name(t:String)->void: name_l.text=t; name_t=1.8
 func _process(d:float)->void:
 	name_t-=d; name_l.modulate.a=clampf(name_t*2,0,1) if not open else 0.0
 	if not open: return
+	if rep_i>=0:
+		if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): rep_i=-1
+		else:
+			rep_t-=d
+			if rep_t<=0:
+				rep_t=0.14; if rep_i>=recipes.size() or recipes[rep_i][0]!=rep_id or craft(rep_i,1)<1: rep_i=-1
 	var h:=slot_at(get_global_mouse_position())
 	if h!=hover: hover=h; for s in slots: s.queue_redraw()
 	var it:Dictionary=hover.item() if hover else {}
-	if it.is_empty(): info.text="Ziehen oder anklicken: verschieben     Rechtsklick: halbe Menge     Umschalt+Klick: schnell verschieben     Außerhalb ablegen: fallen lassen"
-	else: info.text="%s     %s"%[Bag.title(it.id),Game.INFO[it.id][2]] if Game.INFO.has(it.id) else Game.CLOTHES[hover.key][0]
+	if it.is_empty(): info.text="Ziehen oder anklicken: verschieben     Rechtsklick: halbe Menge     Umschalt+Klick: schnell verschieben     Mittlere Maustaste: Fach sperren"
+	else: info.text=Game.txt(describe(it.id,hover.src=="eq"))
 	cur.queue_redraw()
+## Zeile unter dem Rucksack: was es ist, was es bringt, wie viel davon in nahen Truhen liegt
+func describe(id:String,on:=false)->String:
+	if not Game.INFO.has(id): return Game.CLOTHES[hover.key][0]
+	var p:=World.local; var t:="%s     %s"%[Bag.title(id),Game.INFO[id][2]]; var w:=Bag.wear(id)
+	if w:
+		var a:float=Game.INSUL[w[0]][w[1]]; var b:float=Game.INSUL[w[0]][p.cloth[w[0]]]; t="%s     Wärmeschutz %s"%[Bag.title(id),("%.1f"%a).replace(".",",")]
+		if not on: t+=", getragen %s (%s%s)     Rechtsklick zieht an"%[("%.1f"%b).replace(".",","),"+" if a>=b else "",("%.1f"%(a-b)).replace(".",",")]
+	var n:=World.near_count(p.position,id); if n>0: t+="     In nahen Truhen: %d"%n
+	return t
 func _draw_cur()->void:
 	if held.is_empty(): return
 	var m:=cur.get_local_mouse_position(); cur.draw_texture_rect(Bag.icon(held.id),Rect2(m-Vector2(26,26),Vector2(52,52)),false)
@@ -143,6 +173,12 @@ func slot_at(m:Vector2)->Slot:
 	return null
 func _input(e:InputEvent)->void:
 	if not open: return
+	if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_MIDDLE:
+		var q:=slot_at(e.position); if e.pressed and q and q.src=="bag":
+			var fx:=World.local.fixed; if fx.has(q.i): fx.erase(q.i)
+			else: fx[q.i]=true
+			q.queue_redraw(); Sfx.ui("empty",-16)
+		get_viewport().set_input_as_handled(); return
 	if e is InputEventMouseButton and e.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
 		var s:=slot_at(e.position)
 		if e.pressed and get_viewport().gui_get_focus_owner() is LineEdit: get_viewport().gui_get_focus_owner().release_focus()
@@ -152,6 +188,7 @@ func _input(e:InputEvent)->void:
 		refresh(); cur.queue_redraw(); get_viewport().set_input_as_handled()
 	elif e is InputEventKey and e.pressed and not e.echo and not get_viewport().gui_get_focus_owner() is LineEdit:
 		if e.is_action("stash"): World.local.stash(); get_viewport().set_input_as_handled()
+		if e.is_action("fill"): World.local.fill(); get_viewport().set_input_as_handled()
 		if e.is_action("reload") and box!="": take_all(); get_viewport().set_input_as_handled()
 		for i in Bag.HOT:
 			if e.is_action("slot%d"%i):

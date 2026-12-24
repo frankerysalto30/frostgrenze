@@ -102,6 +102,8 @@ func _story(n:String,c:Camera3D,p:Player)->void:
 		"y_code": w.hud.visible=true; p.cam.current=true; S.journal.code("Tresor")
 		"y_hud": w.hud.close(); w.hud.visible=true; S.state.heard=1; p.cam.current=true; p.vmr.visible=true; w.wx.hour=11; p.position=w.ter.at(9,33,0.1); p.yaw=0.62; p.pitch=0; p.bag[2]={"id":"molotov","n":3}; p.sel=2; p.bag_changed(); S.journal.say(S._radio(0))
 
+## Licht der Spielerlampe an die Kamera haengen
+func _torch(p:Player)->void: p.cam.global_transform=get_viewport().get_camera_3d().global_transform; p.torch=true; p.light.visible=true; p.light.top_level=true; p.light.global_transform=get_viewport().get_camera_3d().global_transform*Transform3D(Basis(),Vector3(0.2,-0.2,0))
 func _ort(n:String,c:Camera3D,p:Player)->void:
 	var w:=World; var O:=w.orte; var q:=O.pos
 	match n:
@@ -121,6 +123,24 @@ func _ort(n:String,c:Camera3D,p:Player)->void:
 		"o_far2": _cam(c,p,w.ter.at(-70,45,1.7),w.ter.at(-160,30,22),14.6)
 		"o_far3": _cam(c,p,w.ter.at(9,36,1.7),w.ter.at(40,100,26),12.5)
 		"o_dawn": _cam(c,p,q.tower+Vector3(0.0,Orte.TOP+1.9,1.0),q.tower+Vector3(-50,-3,40),8.3)
+		"o_mine": _cam(c,p,q.mine+Vector3(8,2.8,-12),q.mine+Vector3(0,4.0,0))
+		"o_mine2": _cam(c,p,q.mine+Vector3(0.6,1.75,-5.2),q.mine+Vector3(0,0.8,1.0))
+		"o_m1": _cam(c,p,O.mine.at(Vector3(0.6,1.7,0.9)),O.mine.at(Vector3(0,1.3,-12))); _torch(p)
+		"o_m2": _cam(c,p,O.mine.at(Vector3(-9.2,1.7,-8.6)),O.mine.at(Vector3(-13,0.8,-10.4)))
+		"o_m3": _cam(c,p,O.mine.at(Vector3(9.9,1.7,-18.4)),O.mine.at(Vector3(14.5,0.8,-18.2))); _torch(p)
+		"o_m4": _cam(c,p,O.mine.at(Vector3(0.3,1.7,-21.0)),O.mine.at(Vector3(0,1.1,-27))); _torch(p)
+		"o_m5": O.state.mine.step=3; O.refresh(); O.mine.foe(Vector3(0,0,-42),"brute"); _cam(c,p,O.mine.at(Vector3(0.6,1.8,-29.5)),O.mine.at(Vector3(0,1.6,-42))); _torch(p)
+		"o_bus": _cam(c,p,q.bus+Vector3(-7.5,2.4,6.5),q.bus+Vector3(0,1.2,0))
+		"o_bus2": _cam(c,p,q.bus+Basis(Vector3.UP,0.75)*Vector3(-0.1,2.2,3.9),q.bus+Basis(Vector3.UP,0.75)*Vector3(0,1.2,-3))
+		"o_stand": _cam(c,p,q.stand+Vector3(5,1.9,7),q.stand+Vector3(0,3.0,0))
+		"o_ring": _cam(c,p,q.ring+Vector3(7.5,2.6,7.0),q.ring+Vector3(0,1.0,0),14.5)
+		"o_ring2": w.day=4; _cam(c,p,q.ring+Vector3(7.5,2.6,7.0),q.ring+Vector3(0,1.6,0),23.0)
+		"o_sign": _cam(c,p,w.ter.at(3.4,35.4,1.7),w.ter.at(2.6,31.5,1.7))
+		"o_new": w._add_struct("baro",Transform3D(Basis(),w.ter.at(8,38))); w._add_struct("sign",Transform3D(Basis(),w.ter.at(9.4,38)),{"label":"Zum See"}); _cam(c,p,w.ter.at(8.9,40.6,1.6),w.ter.at(8.8,38,1.1))
+		"o_parts": w.hud.visible=true; p.cam.current=true; p.position=w.ter.at(9,40,0.1); p.put("wood",9); w.hud.parts.toggle()
+		"o_menu": w.hud.visible=true; p.cam.current=true; w.hud.open_menu()
+		"o_inv": w.hud.visible=true; p.cam.current=true; p.put("wood",49); p.put("scrap",23); p.put("cloth",12); p.fixed={12:true,13:true}; w.hud.open_inv(true)
+		"o_peek": w.hud.visible=true; w.hud.close(); p.cam.current=true; p.vmr.visible=true; w.wx.hour=11; p.position=w.ter.at(9,40,0.1); w._add_struct("chest",Transform3D(Basis(),w.ter.at(9,38.4)),{"items":{"wood":120,"scrap":31,"food":4,"cloth":22},"label":"Baumaterial"}); p.yaw=0.0; p.pitch=-0.75; p.set_physics_process(true); w.hud.tip(Tips.T.chest); w.hud.chat_line("Mika","Ich bin am Bergwerk, bring Holz mit"); await get_tree().create_timer(1.0).timeout
 		"o_ice": _cam(c,p,O.holes[0]+Vector3(2.4,1.7,2.2),O.holes[0]+Vector3(0.2,0.2,0))
 		"o_map": O.state.seen=Orte.NAMES.keys(); w.hud.visible=true; w.wx.hour=11; p.position=w.ter.at(30,-20,0.1); p.yaw=0.8; w.p_way(w.ter.at(-60,-30),true); w.hud.karte.toggle()
 		"o_build":

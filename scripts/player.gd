@@ -60,6 +60,13 @@ var ghost_ok:=false
 var ghost_xf:=Transform3D()
 var ghost_rot:=0.0
 var ghost_msg:=""
+var build_last:=1		## damit B dort weitermacht, wo man aufgehoert hat
+var last_sel:=1		## vorher gewaehltes Schnellfach
+var fixed:={}		## gesperrte Faecher: Sortieren und Einlagern lassen sie in Ruhe
+var autorun:=false
+var run_on:=false		## Rennen als Umschalter
+var aim_on:=false
+var rep_t:=0.0
 var spawn_grace:=2.0
 var full_t:=0.0		## warme Mahlzeit im Bauch, haelt Kaelte ab
 var bed:=Vector3.ZERO	## Aufwachort, ZERO: Huette
@@ -142,7 +149,7 @@ func bag_changed()->void:
 func select(i:int)->void:
 	if act_kind=="reload" or busy>0.5: return
 	set_build(-1); if i==sel: return
-	sel=i; bag_changed(); Sfx.ui("pickup",-16); World.hud.show_name(Bag.title(in_hand()) if in_hand()!="" else "")
+	last_sel=sel; sel=i; bag_changed(); Sfx.ui("pickup",-16); World.hud.show_name(Bag.title(in_hand()) if in_hand()!="" else "")
 ## Legt in den Rucksack; was nicht passt, faellt als Beutel zu Boden
 func put(id:String,n:int,want:=-1)->void:
 	var r:=Bag.add(bag,id,n,want,Bag.HOT); if want<0 and World.hud: World.hud.feed(id,n-r)
@@ -160,6 +167,7 @@ func take_off(s:String,to:int)->void:
 	if cloth[s]<1 or not bag[to].is_empty(): return
 	bag[to]={"id":"%s%d"%[s,cloth[s]],"n":1}; cloth[s]=0; bag_changed(); Sfx.ui("pickup",-8)
 func show_weapon()->void:
+	if mine and light: var gl:=count("lamp")>0; light.spot_range=52.0 if gl else 34.0; light.spot_angle=36.0 if gl else 27.0; light.light_energy=8.0 if gl else 5.5	# Grubenlampe
 	for k in vm: vm[k].visible=(k==wpn and build_i<0)
 	var id:=in_hand() if in_hand() in ["molotov","flare"] and build_i<0 else ""
 	if id!=hand_id:
@@ -171,13 +179,14 @@ func insul()->float:
 	for k in cloth:
 		s+=Game.INSUL[k][cloth[k]]
 	return s
-func data()->Dictionary: return {"bag":bag,"sel":sel,"cloth":cloth,"hp":hp,"body":body,"wet":wet,"mag":mag,"pos":position,"full":full_t,"bed":bed}
+func data()->Dictionary: return {"bag":bag,"sel":sel,"cloth":cloth,"hp":hp,"body":body,"wet":wet,"mag":mag,"pos":position,"full":full_t,"bed":bed,"fix":fixed.keys()}
 func load_data(d:Dictionary)->void:
 	if d.has("bag"): bag=Bag.clean(d.bag,Bag.SIZE); sel=clampi(d.get("sel",0),0,Bag.HOT-1)
 	elif d.has("inv"):
 		# Spielstand aus 0.2: Mengen in Faecher einsortieren, Waffen dazulegen
 		bag=start_bag(); for i in range(2,Bag.SIZE): bag[i]={}
 		for k in ["bandage","food","wood","ammo","scrap","cloth"]: Bag.add(bag,k,int(d.inv.get(k,0)),-1,2 if k in ["bandage","food"] else Bag.HOT)
+	fixed={}; for i in d.get("fix",[]): fixed[i]=true
 	wpn=WPN.get(in_hand(),0); full_t=d.get("full",0.0); bed=d.get("bed",Vector3.ZERO); show_weapon()
 	cloth.merge(d.get("cloth",{}),true); hp=maxf(30,d.get("hp",100)); body=maxf(35.5,d.get("body",36.9)); wet=d.get("wet",0.0); mag=d.get("mag",5); if d.has("pos"): position=d.pos+Vector3(0,0.3,0)
 
@@ -195,19 +204,29 @@ func _unhandled_input(e:InputEvent)->void:
 		if e.button_index==MOUSE_BUTTON_WHEEL_UP: set_build(posmod(build_i+1,Build.ORDER.size()))
 		elif e.button_index==MOUSE_BUTTON_WHEEL_DOWN:
 			set_build(posmod(build_i-1,Build.ORDER.size()))
-		elif e.button_index==MOUSE_BUTTON_LEFT:
-			place()
-		elif e.button_index==MOUSE_BUTTON_RIGHT:
-			set_build(-1)
+	if e is InputEventMouseButton and build_i>=0 and not e.is_action("undo"):
+		if e.is_action_pressed("fire"): place()
+		elif e.is_action_pressed("aim"): set_build(-1)
+		elif e.is_action_pressed("mark"): copy_part()
 		return
 	if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]: select(posmod(sel+(-1 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1),Bag.HOT))
 	for i in Bag.HOT: if e.is_action_pressed("slot%d"%i): select(i)
-	if e.is_action_pressed("reload"): if build_i>=0: repair()
+	if e.is_action_pressed("reload") and build_i>=0:
+		if Input.is_key_pressed(KEY_SHIFT): repair_all()
+		else: repair()
 	if e.is_action_pressed("reload") and build_i<0: reload()
 	if e.is_action_pressed("stash"): stash()
+	if e.is_action_pressed("fill"): fill()
+	if e.is_action_pressed("undo"): World.c_undo.rpc_id(1)
+	if e.is_action_pressed("autorun"): autorun=not autorun; World.hud.toast("Du läufst von selbst weiter. {back} hält an." if autorun else "Angehalten")
+	if e.is_action_pressed("sprint") and Game.cfg.run_toggle: run_on=not run_on
+	if e.is_action_pressed("aim") and Game.cfg.aim_toggle: aim_on=not aim_on
+	if e.is_action_pressed("last") and build_i<0: select(last_sel)
 	if e.is_action_pressed("mark"): mark()
-	if e.is_action_pressed("light"): torch=not torch; light.visible=torch; Sfx.ui("empty",-12)
-	if e.is_action_pressed("build") and seat<0: set_build(-1 if build_i>=0 else 0)
+	if e.is_action_pressed("light"): torch=not torch; light.visible=torch; show_weapon(); Sfx.ui("empty",-12)
+	if e.is_action_pressed("build") and seat<0:
+		if build_i>=0: set_build(-1)
+		else: World.hud.parts.toggle(); get_viewport().set_input_as_handled()
 	if e.is_action_pressed("rotate"): ghost_rot+=PI/4
 	if e.is_action_pressed("heal"): heal()
 	if e.is_action_pressed("eat"): eat()
@@ -220,8 +239,12 @@ func _physics_process(d:float)->void:
 	if climb_t>0: _climb(d); return
 	spawn_grace-=d; var mv:=Vector2.ZERO; var cold:=clampf((35.2-body)/3.0,0,1)
 	if not lock and not downed: mv=Input.get_vector("left","right","fwd","back")
+	if autorun:
+		if mv.y>0.1 or downed or seat>=0: autorun=false
+		elif not (lock and World.hud.mode!="map"): mv.y=-1.0; mv=mv.limit_length(1.0)
+	if run_on and mv.y>-0.1: run_on=false
 	if sleeping and mv.length()>0.3: wake_up()
-	var run:=Input.is_action_pressed("sprint") and mv.y<-0.1 and stamina>1.0 and aim<0.3 and not lock and not downed
+	var run:=(Input.is_action_pressed("sprint") if not Game.cfg.run_toggle else run_on) and mv.y<-0.1 and stamina>1.0 and aim<0.3 and not lock and not downed
 	var sp:=(RUN if run else WALK)*(1.0-0.38*cold)*lerpf(1.0,0.55,aim); var dir:=Vector3(mv.x,0,mv.y).rotated(Vector3.UP,yaw)
 	stamina=clampf(stamina+(-11.0 if run and mv.length()>0.1 else 9.0*(1.0-0.5*cold))*d,0,100)
 	if run: wet=minf(100,wet+d*0.10)
@@ -232,7 +255,7 @@ func _physics_process(d:float)->void:
 		velocity.y-=13.5*d
 	var vy:=velocity.y; _step_up(d); move_and_slide()
 	if is_on_floor() and vy<-11.0 and spawn_grace<0: hurt((-vy-10.0)*9.0,Vector3.ZERO)
-	if position.y<World.ter.height(position.x,position.z)-1.5: position.y=World.ter.height(position.x,position.z)+0.2; velocity.y=0
+	if not Orte.deep(position) and position.y<World.ter.height(position.x,position.z)-1.5: position.y=World.ter.height(position.x,position.z)+0.2; velocity.y=0
 	var fs:=Vector2(velocity.x,velocity.z).length()
 	if is_on_floor() and fs>0.6:
 		step_d+=fs*d; bob+=fs*d*2.1
@@ -267,13 +290,14 @@ func footstep(v:float)->void:
 func _vitals(d:float)->void:
 	env_t-=d
 	if env_t<=0: env_t=0.25; _sense()
-	var wx:Weather=World.wx; var ex:=1.0-shelter; var eff:=wx.temp-wx.wind()*15.0*ex+shelter*7.0; feels=eff+heat
+	var wx:Weather=World.wx; var ex:=1.0-shelter; var eff:=wx.temp-wx.wind()*15.0*ex+shelter*7.0; if Orte.deep(position): eff=1.0	# unter Tage gleichmaessig kuehl
+	feels=eff+heat
 	full_t=maxf(0,full_t-d); var comfort:=9.0-insul()*2.45+wet*0.13-(5.0 if full_t>0 else 0.0); var dl:=feels-comfort
 	if not downed:
-		if dl<0: body-=minf(0.028,-dl*0.00046)*d
+		if dl<0: body-=minf(0.028,-dl*0.00046)*World.lv().cold*d
 		else:
 			body=move_toward(body,37.0,minf(0.06,dl*0.0036)*d)
-	body=clampf(body,24.0,37.2); cool=lerpf(cool,minf(0.0,dl*0.00046) if body<37.0 or dl<0 else 0.0,minf(1,d*1.5)); vit_t-=d; if vit_t<=0: vit_t=0.5; World.p_vitals.rpc(hp,body)
+	body=clampf(body,24.0,37.2); cool=lerpf(cool,minf(0.0,dl*0.00046*World.lv().cold) if body<37.0 or dl<0 else 0.0,minf(1,d*1.5)); vit_t-=d; if vit_t<=0: vit_t=0.5; World.p_vitals.rpc(hp,body)
 	if not roofed: wet=minf(100,wet+d*(0.22*wx.storm+0.015))
 	wet=maxf(0,wet-d*(heat*0.035+(0.12 if roofed else 0.0)))
 	if body<32.5 and not downed: damage((32.5-body)*0.55*d+0.25*d)
@@ -294,6 +318,7 @@ func _sense()->void:
 	for s in World.structs.values(): if s.fuel>0: heat=maxf(heat,s.heat(position+Vector3(0,0.5,0)))
 	heat=maxf(heat,World.warm(position+Vector3(0,0.5,0)))
 	if World.pz.powered and World.st.to_local(position).abs().x<8 and absf(World.st.to_local(position).z+1)<6: heat=maxf(heat,30.0)
+	if Orte.deep(position): roofed=true; shelter=1.0
 	if seat>=0:
 		var run:bool=World.story.state.hp>0 and World.story.state.ice!=1
 		if seat<2: roofed=true; shelter=0.95; heat=maxf(heat,42.0 if run else 6.0)
@@ -309,7 +334,7 @@ func damage(a:float)->void:
 func revive()->void: if downed: downed=false; hp=35; body=maxf(body,34.5); spawn_grace=2.0; World.hud.msg("Du bist wieder auf den Beinen.",3)
 func respawn()->void:
 	downed=false; hp=70; body=36.5; wet=0; spawn_grace=4.0; velocity=Vector3.ZERO
-	var lost:={}; for k in ["wood","scrap","cloth","ammo"]: var g:=Bag.take(bag,k,count(k)/2); if g>0: lost[k]=g
+	var lost:={}; for k in ["wood","scrap","cloth","ammo"]: var g:=Bag.take(bag,k,floori(count(k)*World.lv().loss)); if g>0: lost[k]=g
 	bag_changed(); if lost: World.c_lost.rpc_id(1,lost,position)
 	var far:=World.story.trip.away(); position=World.spawn_pos(); var home:=has_bed() and not far; if home: position=bed+Vector3(0,0.3,0)
 	World.hud.msg("Du wachst %s auf.%s"%["in deinem Bett" if home else ("neben der Raupe" if far else "in der Hütte")," Ein Teil deiner Vorräte liegt noch dort, wo du gefallen bist. Der Kompass zeigt die Stelle." if lost else ""],8)
@@ -358,10 +383,22 @@ func pay(c:Dictionary)->void:
 func stash()->void:
 	var o:={}
 	for i in range(Bag.HOT,Bag.SIZE):
-		var id:String=bag[i].get("id",""); if id in ["","ammo"] or World.near_count(position,id)<1: continue
+		var id:String=bag[i].get("id",""); if fixed.has(i) or id in ["","ammo"] or World.near_count(position,id)<1: continue
 		o[id]=o.get(id,0)+Bag.take_at(bag,i,bag[i].n)
 	if o.is_empty(): World.hud.msg("Keine Truhe in der Nähe, in der davon schon etwas liegt." if World.near_chests(position).size() else "Hier ist keine Truhe in der Nähe.",3); return
 	bag_changed(); World.c_stash.rpc_id(1,o,position); Sfx.ui("pickup",-8)
+## Patronen, Verbaende, Essen und angefangene Stapel in Schnellleiste und gesperrten Faechern aus nahen Truhen ergaenzen
+const FILL:={"ammo":40,"bandage":3,"food":3}
+func fill()->void:
+	if World.near_chests(position).is_empty(): World.hud.msg("Hier ist keine Truhe in der Nähe.",3); return
+	var d:={}; for id in FILL: if count(id)<FILL[id]: d[id]=FILL[id]-count(id)
+	for i in Bag.SIZE:
+		var id:String=bag[i].get("id",""); if id=="" or not (i<Bag.HOT or fixed.has(i)): continue
+		var n:int=Bag.top(id)-bag[i].n; if n>0: d[id]=maxi(d.get(id,0),n)
+	var room:=bag.duplicate(true); var ask:={}
+	for id in d: var n:=mini(d[id],World.near_count(position,id)); n-=Bag.add(room,id,n,-1,Bag.HOT); if n>0: ask[id]=n
+	if ask.is_empty(): World.hud.toast("Alles aufgefüllt, oder in den nahen Truhen ist nichts davon."); return
+	World.c_fill.rpc_id(1,ask,position)
 ## Markierung fuer alle an die Stelle setzen, auf die man schaut
 func mark()->void:
 	var r:=ray(cam.global_position,-cam.global_basis.z,260,1|4|8); if r.is_empty(): return
@@ -378,6 +415,7 @@ func add_fuel(s:Structure)->void:
 func _interact(d:float)->void:
 	if lock or downed: target=null; release(); World.hud.prompt("",0); return
 	var o:=cam.global_position; var f:=-cam.global_basis.z; target=null; revive_t=maxf(0,revive_t-d*2)
+	World.hud.peek([])
 	if seat>=0:
 		var t:=find_target(o,f) if seat>1 else null; var box_:bool=t!=null and t.get_parent()==World.structs.get(World.story.state.cargo)
 		World.hud.prompt("[E] Ladefläche öffnen" if box_ else World.story.trip.hint(self),0)
@@ -393,11 +431,14 @@ func _interact(d:float)->void:
 	if holding and (holding!=target or not Input.is_action_pressed("use")): release()
 	var txt:String=target.label.call() if target else ""
 	if txt=="": hold_t=0; World.hud.prompt("",0); return
+	if target.get_parent() is Structure and target.get_parent().items.size(): World.hud.peek(target.get_parent().items)
 	if target.held.is_valid():
 		if Input.is_action_just_pressed("use"): holding=target; target.held.call(true)
 		World.hud.prompt("[E] "+txt,1.0 if holding else 0.0); return
 	if target.hold<=0:
-		World.hud.prompt("[E] "+txt,0); if Input.is_action_just_pressed("use"): target.use.call()
+		World.hud.prompt("[E] "+txt,0); if Input.is_action_just_pressed("use"): target.use.call(); rep_t=0.45
+		elif target.rep and Input.is_action_pressed("use"):
+			rep_t-=d; if rep_t<=0: rep_t=0.16; target.use.call()
 	else:
 		if Input.is_action_pressed("use"):
 			hold_t+=d
@@ -421,12 +462,13 @@ func release()->void:
 
 func _view(d:float)->void:
 	var cold:=clampf((35.0-body)/2.5,0,1); recoil=lerpf(recoil,0,minf(1,d*9)); var t:=Time.get_ticks_msec()/1000.0; var fs:=Vector2(velocity.x,velocity.z).length(); var mvk:=clampf(fs/WALK,0,1.4) if is_on_floor() else 0.0
-	rotation.y=yaw; var shake:=Vector2(sin(t*31.0),cos(t*27.0))*0.0022*cold
-	cam.rotation=Vector3(pitch+recoil*0.9+shake.x,shake.y,sin(bob*0.5)*0.004*mvk); cam.position=Vector3(sin(bob*0.5)*0.022*mvk*(1-aim),1.68+absf(sin(bob*0.5))*0.035*mvk*(1-aim*0.8),0)
+	rotation.y=yaw; var shake:=Vector2(sin(t*31.0),cos(t*27.0))*0.0022*cold if Game.cfg.shake else Vector2.ZERO; var bk:=1.0 if Game.cfg.bob else 0.0
+	cam.rotation=Vector3(pitch+recoil*0.9+shake.x,shake.y,sin(bob*0.5)*0.004*mvk*bk); cam.position=Vector3(sin(bob*0.5)*0.022*mvk*bk*(1-aim),1.68+absf(sin(bob*0.5))*0.035*mvk*bk*(1-aim*0.8),0)
 	if downed: cam.position.y=0.45; cam.rotation.z=0.5
 	var can:=not lock and not downed and build_i<0 and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED or Game.args.has("bot")
-	var glas:=in_hand()=="binoc"; var want:=1.0 if can and (wpn==1 or glas) and Input.is_action_pressed("aim") and act_kind!="reload" else 0.0; aim=move_toward(aim,want,d*5.0); cam.fov=lerpf(Game.cfg.fov,Game.cfg.fov*(0.16 if glas else (0.66 if in_hand()!="rifle2" else 0.30)),smoothstep(0,1,aim))
+	var glas:=in_hand()=="binoc"; var want:=1.0 if can and (wpn==1 or glas) and (Input.is_action_pressed("aim") if not Game.cfg.aim_toggle else aim_on) and act_kind!="reload" else 0.0; aim=move_toward(aim,want,d*5.0); cam.fov=lerpf(Game.cfg.fov,Game.cfg.fov*(0.16 if glas else (0.66 if in_hand()!="rifle2" else 0.30)),smoothstep(0,1,aim))
 	var w:=ray(cam.global_position,-cam.global_basis.z,1.15,1); wall_near=lerpf(wall_near,1.0-cam.global_position.distance_to(w.position)/1.15 if w else 0.0,minf(1,d*9))
+	if aim_on and not (wpn==1 or glas): aim_on=false
 	busy=maxf(0,busy-d); if busy<=0 and act_kind!="": if act_kind=="reload": _reloaded()
 	if busy<=0: act_kind=""
 	if can and busy<=0 and Input.is_action_pressed("fire") and not Game.args.has("bot") and not seat in [0,1]: attack()
@@ -463,7 +505,7 @@ func attack()->void:
 			"binoc": pass
 			"meal": eat_meat(true)
 			"molotov","flare": throw()
-			"wood","scrap","cloth","steel": World.hud.msg("Bauen mit B",2)
+			"wood","scrap","cloth","steel": World.hud.msg("Bauen mit {build}",2)
 			_: if in_hand()!="": wear(sel)
 	elif stamina>5:
 		busy=0.72; act_kind="swing"; swing_hit=false; stamina-=7; Sfx.ui("swing",-6); World.p_anim.rpc("swing")
@@ -493,7 +535,8 @@ func _reloaded()->void: var n:=Bag.take(bag,"ammo",maxi(0,mag_size()-mag)); mag+
 
 # ---------- Bauen ----------
 func set_build(i:int)->void:
-	build_i=i; if vm.size(): show_weapon()
+	build_i=i; if i>=0: build_last=i
+	if vm.size(): show_weapon()
 	if ghost: ghost.visible=i>=0
 	if World.hud: World.hud.build_changed(i)
 func _building(_d:float)->void:
@@ -512,6 +555,15 @@ func repair()->void:
 	if s.hp>=Build.DEFS[s.type].hp: World.hud.msg("%s ist unbeschädigt."%Build.DEFS[s.type].name,2); return
 	if not has({"wood":1}): World.hud.msg("Kein Holz",2); return
 	pay({"wood":1}); World.c_repair.rpc_id(1,s.id)
+func repair_all()->void:
+	var a:=World.damaged(position); if a.is_empty(): World.hud.msg("Im Umkreis ist nichts beschädigt.",2); return
+	var n:=0; for s in a: n+=Build.repair_cost(s)
+	var w:=mini(n,have("wood")); if w<1: World.hud.msg("Kein Holz",2); return
+	pay({"wood":w}); World.c_repair_all.rpc_id(1,position,w); World.hud.toast("%d Bauteile ausgebessert, %d Holz%s"%[a.size(),w,"" if w==n else ". Für den Rest fehlt Holz"])
+## Angeschautes Bauteil uebernehmen, mitsamt Drehung
+func copy_part()->void:
+	var s:=looked(); if s==null or not Build.ORDER.has(s.type): World.hud.msg("Zum Übernehmen ein gebautes Teil anschauen",2); return
+	ghost_rot=s.rotation.y-yaw; set_build(Build.ORDER.find(s.type)); Sfx.ui("pickup",-14)
 func place()->void:
 	if not ghost_ok: World.hud.msg(ghost_msg,2); Sfx.ui("empty",-6); return
 	var ty:String=Build.ORDER[build_i]; pay(Build.DEFS[ty].cost); World.c_build.rpc_id(1,ty,ghost_xf)

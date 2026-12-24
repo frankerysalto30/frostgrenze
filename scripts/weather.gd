@@ -18,6 +18,7 @@ var wind_a:AudioStreamPlayer
 var storm_a:AudioStreamPlayer
 var indoor:=0.0
 var dayl:=1.0
+var deep:=false		## Kamera unter Tage: kein Himmel, kein Wind, kein Schnee
 func _ready()->void:
 	env=Environment.new(); var we:=WorldEnvironment.new(); we.environment=env; add_child(we)
 	sky=ShaderMaterial.new(); sky.shader=preload("res://shaders/sky.gdshader"); sky.set_shader_parameter("t_noise",Mats.noise()); var s:=Sky.new(); s.sky_material=sky; s.radiance_size=Sky.RADIANCE_SIZE_128; s.process_mode=Sky.PROCESS_MODE_INCREMENTAL
@@ -38,7 +39,7 @@ func _ready()->void:
 	var fade:=Curve.new(); fade.add_point(Vector2(0,0)); fade.add_point(Vector2(0.4,1)); fade.add_point(Vector2(1,0)); var ft:=CurveTexture.new(); ft.curve=fade; dm.alpha_curve=ft
 	var dq:=QuadMesh.new(); dq.size=Vector2(5.5,2.2); var dmt:=gm.duplicate() as StandardMaterial3D; dmt.vertex_color_use_as_albedo=true; dmt.albedo_color=Color(1.0,1.05,1.12,0.13); dmt.proximity_fade_enabled=true; dmt.proximity_fade_distance=0.9; dmt.distance_fade_min_distance=1.0; dmt.distance_fade_max_distance=5.0; dq.material=dmt; drift.draw_pass_1=dq; add_child(drift)
 	hf=GPUParticlesCollisionHeightField3D.new(); hf.size=Vector3(36,30,36); hf.resolution=GPUParticlesCollisionHeightField3D.RESOLUTION_512; hf.update_mode=GPUParticlesCollisionHeightField3D.UPDATE_MODE_WHEN_MOVED; add_child(hf)
-	wind_a=AudioStreamPlayer.new(); wind_a.stream=Sfx.loop("wind"); wind_a.autoplay=true; wind_a.volume_db=-20; add_child(wind_a); storm_a=AudioStreamPlayer.new(); storm_a.stream=Sfx.loop("storm"); storm_a.autoplay=true; storm_a.volume_db=-60; add_child(storm_a); apply_quality(); _look(1.0)
+	wind_a=AudioStreamPlayer.new(); wind_a.stream=Sfx.loop("wind"); wind_a.autoplay=true; wind_a.volume_db=-20; wind_a.bus="Wetter"; add_child(wind_a); storm_a=AudioStreamPlayer.new(); storm_a.stream=Sfx.loop("storm"); storm_a.autoplay=true; storm_a.volume_db=-60; storm_a.bus="Wetter"; add_child(storm_a); apply_quality(); _look(1.0)
 func apply_quality()->void:
 	var q:int=Game.cfg.quality; env.ssao_enabled=q>=1; env.ssao_intensity=2.2; env.ssao_radius=1.2; env.ssil_enabled=q>=2; env.volumetric_fog_enabled=q>=1; env.volumetric_fog_length=48; env.volumetric_fog_gi_inject=0.0; env.volumetric_fog_ambient_inject=0.35; env.volumetric_fog_sky_affect=0.0; env.ssr_enabled=q>=2
 	snow.amount=[1800,4500,8000][q]; gust.amount=[2500,5000,9000][q]; drift.amount=[25,50,80][q]; sun.directional_shadow_max_distance=[45,70,130][q]; sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if q>=2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; sun.directional_shadow_split_1=0.10 if q>=2 else 0.22; RenderingServer.directional_shadow_atlas_set_size([2048,4096,4096][q],true)
@@ -63,7 +64,11 @@ func _look(d:float)->void:
 	RenderingServer.global_shader_parameter_set("g_wind",wind())
 	snow.amount_ratio=lerpf(0.10,1.0,storm); snow.speed_scale=lerpf(0.8,1.5,storm); var w:=Vector3(0.9,0,0.45)*(0.35+storm*8.5); pmat.gravity=Vector3.ZERO; pmat.direction=(w+Vector3.DOWN*1.4).normalized(); var v:=(w+Vector3.DOWN*1.4).length(); pmat.initial_velocity_min=v*0.8; pmat.initial_velocity_max=v*1.2; pmat.spread=lerpf(16,7,storm); pmat.emission_box_extents=Vector3(16,9,16)
 	gust.visible=storm>0.12; gust.amount_ratio=clampf(storm*1.1-0.1,0.02,1.0); gmat.direction=pmat.direction; gmat.initial_velocity_min=v*1.1; gmat.initial_velocity_max=v*1.6; drift.visible=storm>0.2 and indoor<0.5; drift.amount_ratio=clampf(storm,0.05,1.0)
+	var c:=get_viewport().get_camera_3d(); deep=c!=null and c.global_position.y<-40.0; sun.visible=not deep; snow.visible=not deep
+	if deep: gust.visible=false; drift.visible=false; env.ambient_light_color=Color(0.5,0.55,0.65); env.ambient_light_energy=0.20; env.fog_light_color=Color(0.01,0.012,0.016); env.fog_density=0.012; env.fog_height_density=0.0; env.fog_sky_affect=1.0; env.volumetric_fog_density=0.012
+	env.reflected_light_source=Environment.REFLECTION_SOURCE_DISABLED if deep else Environment.REFLECTION_SOURCE_SKY
 	wind_a.volume_db=lerpf(-17.0,-8.0,storm)-indoor*9.0; storm_a.volume_db=linear_to_db(maxf(0.001,storm))-4.0-indoor*14.0
+	if deep: wind_a.volume_db=-34.0; storm_a.volume_db=-60.0
 func _process(d:float)->void:
 	_look(d); var c:=get_viewport().get_camera_3d()
 	if c:

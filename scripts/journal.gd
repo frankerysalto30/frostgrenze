@@ -39,7 +39,7 @@ func _start(mode:String,title:String)->void:
 	hud._lock(mode); for c in box.get_children(): box.remove_child(c); c.queue_free()
 	var t:=hud.lab(30); t.add_theme_font_override("font",Ui.head); t.text=title; box.add_child(t); panel.visible=true; _center.call_deferred()
 func _center()->void: panel.reset_size(); panel.position=(get_viewport().get_visible_rect().size-panel.size)/2
-func _text(t:String,sz:=17,w:=620,c:=Hud.DIM)->Label: var l:=hud.lab(sz,c); l.text=t; l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size.x=w; return l
+func _text(t:String,sz:=17,w:=620,c:=Hud.DIM)->Label: var l:=hud.lab(sz,c); l.text=Game.txt(t); l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size.x=w; return l
 func open()->void:
 	_start("journal","Tagebuch"); var s:=World.story; var h:=HBoxContainer.new(); h.add_theme_constant_override("separation",36); box.add_child(h)
 	var a:=VBoxContainer.new(); a.add_theme_constant_override("separation",8); h.add_child(a); a.add_child(_text("Ziele",20,430))
