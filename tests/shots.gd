@@ -20,12 +20,23 @@ func run()->void:
 			if n in ["night","menu"]:
 				for i in 2: var h:=Human.new(); w.add_child(h); h.position=w.ter.at(1.2-i*2.4,24.0-i*0.6); h.rotation.y=PI+0.4-i*0.6; h.player_look({"head":1+i,"body":2-i*1,"hands":1,"feet":1},Color(0.10,0.13,0.10)); h.play("idle")
 				w._add_struct("campfire",Transform3D(Basis(),w.ter.at(0.2,25.2)),{"fuel":300.0})
+		elif n.begins_with("hu"):
+			# Mitspieler aus der Naehe: hu1 stehend mit Gewehr, hu2 gehend, hu3 Axt, hu4 von hinten, hu5 Gegner
+			w.wx.hour=11.0; w.wx.storm=0; w.wx.storm_t=0; p.vmr.visible=false; p.set_physics_process(false); p.set_process(false); w.hud.visible=false
+			for x in get_children(): if x.has_meta("tmp"): x.queue_free()
+			for k in 2:
+				if n=="hu5" or n=="hu6": var e:=w.spawn_enemy(w.ter.at(8.3+k*1.4,36),Vector3.ZERO,["husk","howler"][k] if n=="hu5" else ["lurker","brute"][k]); e.freeze(true); e.rotation.y=PI+0.2-0.4*k; continue
+				var q:=Player.new(); q.pid=50+k; q.pname=""; q.set_meta("tmp",true); add_child(q); q.wpn={"hu1":1,"hu2":1,"hu3":2,"hu4":1}[n]; q.better=k==1; q.cloth={"head":k+1,"body":1+k*2,"hands":1,"feet":1}; q.hum.player_look(q.cloth,q.color)
+				q.position=w.ter.at(8.3+k*1.4,36); q.net_pos=q.position; q.net_yaw=(PI+0.35-0.7*k) if n!="hu4" else 0.4; q.yaw=q.net_yaw; q.net_speed=1.5 if n=="hu2" else 0.0; for i in 30: q._other(0.05)
+			c.look_at_from_position(w.ter.at(9.0,38.9,1.55),w.ter.at(9.0,36,1.05)); c.current=true
 		elif n.begins_with("vm_"):
 			# vm_<Handlung>_<Zeit in 1/100 s>, davor optional 2 fuer die bessere Waffe: vm_bolt_45, vm_axe_30, vm2_idle_0
 			var q:PackedStringArray=n.split("_"); w.wx.hour=11.0; w.wx.storm=0; w.wx.storm_t=0; p.vmr.visible=true; p.position=w.ter.at(9,33,0.1); p.yaw=0.62; p.pitch=-0.02; p.cam.current=true; p.set_physics_process(false); p.set_process(false); var ax:bool=q[1]=="axe"; p.bag=Player.start_bag(); p.wpn=2 if ax else 1
 			var better:bool=q.size()>3; p.bag[0]={"id":("axe2" if ax else "rifle2") if better else ("axe" if ax else "rifle"),"n":1}; p.sel=0; p.show_weapon(); p.velocity=Vector3.ZERO; p.aim=1.0 if q[1]=="aim" else 0.0; Input.action_press("aim") if q[1]=="aim" else Input.action_release("aim"); p.kick_p=Vector3.ZERO; p.pose_p=Vector3.ZERO; p.pose_r=Vector3.ZERO
 			var tt:=int(q[2])/100.0; p.act_kind={"bolt":"bolt","load":"reload","axe":"swing"}.get(q[1],""); var full:float={"bolt":Arms.BOLT_T,"load":Arms.LOAD_T,"axe":0.72}.get(q[1],0.0); p.arms.ejected=true; p.swing_hit=true
 			if q[1]=="axe" and int(q[2])==0: p.act_kind=""
+			if q[1]=="item": p.bag[0]={"id":q[2],"n":1}; p.bag_changed(); p.show_weapon()
+			w.hud.visible=q[1]=="scope"; if q[1]=="scope": p.aim=1.0; Input.action_press("aim"); w.hud.close()
 			for i in 40: p.busy=maxf(full-tt,0.001) if p.act_kind!="" else 0.0; var ak:=p.act_kind; p._view(0.02 if i<39 else 0.0001); p.act_kind=ak
 		elif n.begins_with("fp"):
 			w.wx.hour=11.0; w.wx.storm=0; p.vmr.visible=true; p.position=w.ter.at(9,33,0.1); p.yaw=0.62; p.pitch=-0.02; p.cam.current=true; p.wpn=2 if n=="fp2" else 1; p.show_weapon(); p.set_physics_process(true)

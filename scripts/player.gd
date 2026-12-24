@@ -86,6 +86,7 @@ var net_speed:=0.0
 var tag:Label3D
 var gun3:Node3D
 var axe3:Node3D
+var better:=false		## haelt die bessere Waffe (Zielfernrohr, Stahlaxt)
 var anim_t:=0.0
 
 func _ready()->void:
@@ -116,7 +117,7 @@ static func weapon_mat(n:String)->Material:
 		"axe_03": r=Mats.ph("axe")
 		"hatchet": r=Mats.ph("hatchet")
 		"M_Gloves": r=Human.cloth(Color(0.19,0.135,0.09),0.62); r.set_shader_parameter("frost",0.0); r.set_shader_parameter("weave",0.4)
-		"M_Parka": r=Human.cloth(Color(0.17,0.20,0.145)); r.set_shader_parameter("frost",0.0)
+		"M_Parka","M_Coat": r=Human.cloth(Color(0.17,0.20,0.145)); r.set_shader_parameter("frost",0.0)
 		"Material_2","Material_4","GunWood": r=Mats.surf("w_wood","Wood060",{"scale":5.0,"normal_strength":0.3,"tint":Color(0.50,0.29,0.17),"saturation":0.9,"local_space":true,"rough_add":0.12,"spec":0.2,"swap_xy":true})
 		"Edge": r=Mats.surf("w_edge","Metal063",{"scale":3.0,"tint":Color(0.85,0.87,0.9),"metallic":0.9,"local_space":true,"rough_add":0.1})
 		_: r=Mats.surf("w_metal","Metal063",{"scale":2.5,"tint":Color(0.24,0.24,0.25),"metallic":0.55,"spec":0.35,"local_space":true,"rough_add":0.25})
@@ -173,10 +174,10 @@ func take_off(s:String,to:int)->void:
 func show_weapon()->void:
 	if mine and light: var gl:=count("lamp")>0; light.spot_range=52.0 if gl else 34.0; var dp:=Orte.deep(position); light.spot_angle=(46.0 if gl else 40.0) if dp else (36.0 if gl else 27.0); light.spot_angle_attenuation=0.45 if dp else 0.8; light.light_energy=(9.0 if gl else 7.0) if dp else (8.0 if gl else 5.5)	# Grubenlampe
 	if arms: arms.show_for(wpn if build_i<0 else -1,in_hand())
-	var id:=in_hand() if in_hand() in Thrown.KINDS and build_i<0 else ""
+	var id:=in_hand() if (in_hand() in Thrown.KINDS or in_hand() in Arms.HELD) and build_i<0 else ""
 	if id!=hand_id:
 		hand_id=id; if hand3: hand3.queue_free(); hand3=null
-		if id!="": hand3=Thrown.model(id); hand3.position=Vector3(0.24,-0.24,-0.46); hand3.rotation=Vector3(-0.25,0.3,-0.2); vmr.add_child(hand3)
+		if id!="": hand3=Thrown.model(id) if id in Thrown.KINDS else Arms.item(id); hand3.position=Vector3(0.232,-0.215,-0.50); hand3.rotation=Vector3(-0.45,0.0,0.20); arms.hand.add_child(hand3)
 func mag_size()->int: return 8 if in_hand()=="rifle2" else GUN_MAG
 func insul()->float:
 	var s:=0.0
@@ -198,7 +199,7 @@ func _process(d:float)->void:
 	if not mine: _other(d); return
 	_vitals(d); _view(d); _interact(d); _building(d)
 	send_t-=d
-	if send_t<=0: send_t=0.05; World.p_state.rpc(position,yaw,pitch,Vector2(velocity.x,velocity.z).length() if is_on_floor() else -1.0,wpn if build_i<0 else 0,torch,downed,cloth)
+	if send_t<=0: send_t=0.05; World.p_state.rpc(position,yaw,pitch,Vector2(velocity.x,velocity.z).length() if is_on_floor() else -1.0,(wpn+(10 if in_hand() in ["rifle2","axe2"] else 0)) if build_i<0 else 0,torch,downed,cloth)
 func _unhandled_input(e:InputEvent)->void:
 	if not mine or lock: return
 	if e is InputEventMouseMotion and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
@@ -502,23 +503,27 @@ func _view(d:float)->void:
 		var rk:=smoothstep(0,1,run_k); rot+=Vector3(-0.22,0.62,0.20)*rk; p+=Vector3(-0.055,-0.075,0.05)*rk; p.x+=sin(bob*0.5)*0.016*rk; p.y+=cos(bob)*0.008*rk
 	elif wpn==2:
 		if act_kind=="swing":
-			var q:=1.0-busy/0.72; var wind_up:=smoothstep(0.0,0.32,q)*(1.0-smoothstep(0.32,0.44,q)); var hit:=smoothstep(0.32,0.44,q)*(1.0-smoothstep(0.58,1.0,q)); var over:=smoothstep(0.42,0.60,q)*(1.0-smoothstep(0.62,1.0,q)); var l:=-1.0 if swing_n%3==2 else 1.0
-			rot+=Vector3(0.95,-0.25*l,-0.55*l)*wind_up+Vector3(-1.15,0.30*l,0.62*l)*hit+Vector3(-0.35,0.10*l,0.10)*over; p+=Vector3(0.05*l,0.16,0.10)*wind_up+Vector3(-0.15-0.04*l,0.05,-0.20)*hit+Vector3(-0.05*l,-0.12,0.03)*over
+			var q:=1.0-busy/0.72; arms.swing(q); var l=[0.0,0.16,-0.14][swing_n%3]; var k:=Arms.bump(q,0.0,0.3,0.6,1.0); rot+=Vector3(0,0,l)*k; p+=Vector3(l*0.35,absf(l)*0.12,0)*k
 			if q>0.40 and not swing_hit: swing_hit=true; _axe_hit()
-		elif fs>WALK+0.6: rot+=Vector3(-0.10,0.12,-0.14); p+=Vector3(0.01,-0.05,0.02)
+		else: arms.swing(0.0)
+		if act_kind!="swing" and fs>WALK+0.6: rot+=Vector3(-0.10,0.12,-0.14); p+=Vector3(0.01,-0.05,0.02)
 	if act_kind=="draw": p.y-=0.35*busy/0.35
 	rot.x-=wall_near*0.75; p+=Vector3(0,-0.05,0.16)*wall_near
-	muzzle.light_energy=lerpf(muzzle.light_energy,0,minf(1,d*22)); if wpn==0: return
+	muzzle.light_energy=lerpf(muzzle.light_energy,0,minf(1,d*22))
+	if wpn==0:
+		if act_kind=="use": var k:=sin(clampf(1.0-busy/0.5,0,1)*PI); p+=Vector3(-0.13,0.10,0.10)*k; rot+=Vector3(0.5,0.2,0.2)*k
+		if act_kind=="toss": var k:=clampf(1.0-busy/0.5,0,1); p+=Vector3(0.0,0.05,-0.28)*sin(k*PI); rot.x-=0.8*sin(k*PI)
+		pose_p=pose_p.lerp(p,minf(1,d*14)); pose_r=pose_r.lerp(rot,minf(1,d*14)); arms.hand.position=pose_p; arms.hand.rotation=pose_r; return
 	# Rueckstoss als Feder obendrauf
 	var dd:=minf(d,0.05); arms.vel+=(-kick_p*260.0-arms.vel*22.0)*dd; kick_p+=arms.vel*dd; arms.rvel+=(-kick_r*230.0-arms.rvel*20.0)*dd; kick_r+=arms.rvel*dd
-	var h:Node3D=vm[wpn]; pose_p=pose_p.lerp(p,minf(1,d*18)); pose_r=pose_r.lerp(rot,minf(1,d*18)); h.rotation=pose_r+kick_r*(0.3+0.7*free); var pv:=Vector3(0.25,-0.32,-0.44) if wpn==2 else Vector3.ZERO; h.position=pose_p+kick_p*(0.5+0.5*free)+pv-h.basis*pv
+	var h:Node3D=vm[wpn]; pose_p=pose_p.lerp(p,minf(1,d*18)); pose_r=pose_r.lerp(rot,minf(1,d*18)); h.rotation=pose_r+kick_r*(0.3+0.7*free); h.position=pose_p+kick_p*(0.5+0.5*free)
 func attack()->void:
 	if wpn==1:
 		if mag>0: shoot()
 		elif count("ammo")>0: reload()
 		else: busy=0.4; Sfx.ui("empty"); World.hud.msg("Keine Patronen mehr",2)
 	elif wpn==0:
-		busy=0.5
+		busy=0.5; act_kind="toss" if in_hand() in Thrown.KINDS else "use"
 		match in_hand():
 			"food": eat()
 			"bandage": heal()
@@ -600,12 +605,13 @@ func demolish()->void:
 func net(p:Vector3,y:float,pi:float,sp:float,w:int,l:bool,dn:bool,c:Dictionary)->void:
 	net_pos=p; net_yaw=y; pitch=pi; net_speed=sp; torch=l; downed=dn
 	if position.distance_to(p)>6: position=p
-	if wpn!=w: wpn=w
+	if wpn!=w%10: wpn=w%10
+	better=w>=10
 	if c!=cloth: cloth=c.duplicate(); hum.player_look(cloth,color)
 func anim(n:String)->void: if hum: hum.play(n,1.3,true); anim_t=0.45
 func _other(d:float)->void:
 	var ov:=position; position=position.lerp(net_pos,minf(1,d*14)) if seat<0 else World.story.raupe.transform*Trip.SEATS[seat]; yaw=lerp_angle(yaw,net_yaw,minf(1,d*14)); hum.rotation.y=yaw; light.visible=torch and not downed; light.rotation=Vector3(pitch,yaw,0); light.position=Vector3(0.2,1.55,0)+Basis(Vector3.UP,yaw)*Vector3(0,0,-0.45)
-	gun3.visible=wpn==1 and not downed; axe3.visible=wpn==2 and not downed; anim_t-=d; tag.modulate=Color(1,0.4,0.3) if downed else Color(0.9,0.9,0.85,0.8); tag.text=pname+(" (am Boden)" if downed else ""); tag.visible=true
+	gun3.visible=wpn==1 and not downed; axe3.visible=wpn==2 and not downed; gun3.get_node("Scope").visible=better; axe3.get_node("Axe").visible=not better; axe3.get_node("Axe2").visible=better; anim_t-=d; tag.modulate=Color(1,0.4,0.3) if downed else Color(0.9,0.9,0.85,0.8); tag.text=pname+(" (am Boden)" if downed else ""); tag.visible=true
 	var gb:=Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,pitch*0.8)*Basis(Vector3.UP,PI); gun3.global_transform=Transform3D(gb,hum.hand.global_position+gb*Vector3(0.0,0.05,0.06))
 	if axe_b==Basis(): var hb:=hum.sk.get_bone_global_rest(hum.sk.find_bone("hand_r")).basis.orthonormalized(); axe_b=hb.inverse()*Basis(Vector3(0,-1,0),Vector3(0,0,1),Vector3(-1,0,0)); axe_o=hb.inverse()*Vector3(-0.085,-0.03,-0.14)
 	axe3.transform=Transform3D(axe_b,axe_o)
