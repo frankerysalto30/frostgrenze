@@ -49,7 +49,7 @@ func can_board()->bool: var s:=st(); return s.trip==2 and s.hold<=0 and not s.li
 func refresh()->void:
 	var s:=st()
 	if s.trip>0 and pas==null:
-		pas=Passage.new(); add_child(pas); pas.build(); S.ter.far=pas
+		var ms:=Time.get_ticks_msec(); pas=Passage.new(); add_child(pas); pas.build(); S.ter.far=pas; if Game.args.has("test"): print("INFO Pass gebaut in %d ms"%(Time.get_ticks_msec()-ms))
 		if s.rp.size()==3: put(s.rp[0],s.rp[1],s.rp[2])
 		else: put(Passage.cx(0),0.0,Passage.dir(0))
 	elif s.trip==0 and pas:

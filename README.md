@@ -12,13 +12,14 @@ Godot 4.8, GDScript. Projektordner in Godot öffnen und starten.
 - `scripts/world.gd`: Welt, Netzwerk (Host entscheidet; `c_*` Bitte an Host, `s_*` Entscheidung an alle, `p_*` Spieler an alle), Spielstand
 - `scripts/build.gd` Bauteile, `station.gd` Rätsel, `weather.gd` Wetter, `player.gd` und `enemy.gd` Figuren, `places.gd` Orte und Beute, `game.gd` Gegenstände, Einstellungen, Verbindung
 - `scripts/bag.gd` Fächer und Stapel, `inv_ui.gd` Schnellleiste und Inventarfenster
-- `scripts/story.gd` Geschichte (alle Texte oben), Orte, Schlösser; `journal.gd` Tagebuch und Funk; `raupe.gd` Schneefahrzeug; `wolf.gd` Wolf; `thrown.gd` Wurfgegenstände
+- `scripts/story.gd` Geschichte (alle Texte oben), Orte, Schlösser; `journal.gd` Tagebuch und Funk; `raupe.gd` Schneefahrzeug; `wolf.gd` Wolf; `thrown.gd` Wurfgegenstände; `trip.gd` Finale (Fahrt, Hafen, nächster Winter), `passage.gd` zweite Karte mit Pass, Hafen und Schiff
 - `scripts/hud.gd` Anzeige und Markierungen, `ui.gd` Schrift und Aussehen der Bedienelemente, `tracks.gd` Fußspuren, `forest.gd` Wald und Unterholz
 - `tools/`: Blender- und Python-Skripte für Modelle, Texturen und Geräusche (Pfade darin zeigen auf den ursprünglichen Bauordner)
 
 ## Tests
 Argumente nach `--path . --headless --`:
 - zu zweit: `--host --test=coop --name=Anna --nospawn --profile=ctA`, gleichzeitig `--join=127.0.0.1 --test=coop --name=Ben --profile=ctB`
-- einzeln: `--host --test=solo --part=walk|reach|cold|fight|inv|story|foes|chest --nospawn --bot`
+- Finale zu zweit: wie oben, beide zusätzlich mit `--part=trip`
+- einzeln: `--host --test=solo --part=walk|reach|cold|fight|inv|story|foes|trip|chest --nospawn --bot`
 
 Lizenzen der verwendeten Grafiken: [LIZENZEN.txt](LIZENZEN.txt)
