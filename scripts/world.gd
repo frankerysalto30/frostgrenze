@@ -181,6 +181,7 @@ func roll(tab:String)->Dictionary:
 		"air": return {"ammo":randi_range(4,9),"flare":randi_range(1,3),"steel":1 if randf()<0.5 else 0,"scrap":randi_range(1,3)}
 		"crypt": return {"steel":5,"ammo":30,"thermos":maxi(1,players.size()),"meal":2,"flare":3}
 		"mine": return {"lamp":maxi(1,players.size()),"steel":6,"ammo":24,"molotov":3,"bandage":3}
+		"post": return {"steel":8,"ammo":36,"flare":4,"meal":3,"bandage":4,"thermos":1}
 		"parka": return {"body3":maxi(2,players.size()),"ammo":40,"scrap":16,"bandage":4}
 	return {"scrap":randi_range(4,8),"ammo":randi_range(0,3)}
 ## Mehr Spieler finden mehr Stoff, Schrott, Patronen und Essen: 50 % je weiterem Spieler
@@ -219,7 +220,7 @@ func open_box(k:String)->void: c_open.rpc_id(1,k)
 	if not is_host() or not box_there(k): return
 	var i:=int(k.substr(1)); var by:=sid(); if k.begins_with("l") and orte.locked(i): return
 	if k.begins_with("l"):
-		if not looted.has(i): boxes[k]=Bag.from_dict(clean(roll(loot_acts[i].get_meta("tab")) if loot_acts[i].get_meta("tab") in ["start","parka","crypt","mine"] else share(roll(loot_acts[i].get_meta("tab")))),Bag.BOX); s_looted.rpc(i,true)
+		if not looted.has(i): boxes[k]=Bag.from_dict(clean(roll(loot_acts[i].get_meta("tab")) if loot_acts[i].get_meta("tab") in ["start","parka","crypt","mine","post"] else share(roll(loot_acts[i].get_meta("tab")))),Bag.BOX); s_looted.rpc(i,true)
 		elif not boxes.has(k): boxes[k]=Bag.empty(Bag.BOX)
 	elif k.begins_with("e") and not boxes.has(k):
 		boxes[k]=Bag.from_dict(clean({"singer":{"steel":12,"ammo":40,"scrap":20,"bandage":4},"ren":{"meat":randi_range(3,5),"cloth":randi_range(2,4)},"wolf":{"meat":randi_range(1,3),"cloth":randi_range(1,2)},"howler":{"cloth":randi_range(1,3),"scrap":randi_range(1,3),"ammo":randi_range(2,5)},"brute":{"steel":randi_range(3,4),"scrap":randi_range(4,8),"ammo":randi_range(6,12)}}.get(enemies[i].kind,{"cloth":randi_range(1,3),"ammo":randi_range(0,3),"scrap":randi_range(0,1),"food":1 if randf()<0.2 else 0})),Bag.BOX)
@@ -473,7 +474,7 @@ func _wave(t:String,n:int)->void:
 	var ps:=players.values(); if ps.is_empty(): return
 	# Alle kommen aus einer Richtung, die man vorher hoert
 	ps=ps.filter(func(q:Player)->bool: return not Orte.deep(q.position)); if ps.is_empty(): return	# unter Tage findet sie niemand
-	var at:Vector3=ps[randi()%ps.size()].position; var a:=randf()*TAU; var from:=at+Vector3(cos(a),0,sin(a))*50.0
+	var at:Vector3=ps[randi()%ps.size()].position; var a:float=orte.post.take_dir(); var from:=at+Vector3(cos(a),0,sin(a))*50.0
 	s_msg.rpc("%s Aus %s."%[t,["Osten","Südosten","Süden","Südwesten","Westen","Nordwesten","Norden","Nordosten"][int(round(a/(TAU/8)))%8]],7); s_far.rpc(from)
 	await get_tree().create_timer(6.0).timeout
 	if is_host(): spawn_near(at,n,true,42.0,62.0,_mix(),a)
@@ -640,7 +641,7 @@ func _step(d:float)->void:
 ## Neuer Tag: Fundkisten fuellen sich, ausser jemand lagert dort etwas. Weit weg von Basen wachsen Baeume nach.
 func _new_day()->void:
 	story.rescue.daily()
-	for i in looted.keys(): if loot_acts[i].get_meta("tab") not in ["parka","crypt","mine"] and not kept.has(i) and randf()<0.6: s_looted.rpc(i,false)
+	for i in looted.keys(): if loot_acts[i].get_meta("tab") not in ["parka","crypt","mine","post"] and not kept.has(i) and randf()<0.6: s_looted.rpc(i,false)
 	var g:=[]
 	for i in forest.gone:
 		var p:Vector3=forest.trees[i][0]; if randf()>0.15 or story.cleared.has(i): continue

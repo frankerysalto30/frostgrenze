@@ -187,4 +187,15 @@ func trip(w:Node)->void:
 	ok(await until(func()->bool: return not D.on() and D.crate==null and w.structs.values().any(func(x:Structure)->bool: return x.type=="sack" and x.position.distance_to(w.ter.at(12,42))<3.0),8),"Mitspieler bricht die Kiste auf")
 	if host: await wait(0.6); var l:Enemy=w.spawn_enemy(w.ter.at(40,60),Vector3.ZERO,"lurk"); w.e_sleep.rpc(l.id)
 	ok(await until(func()->bool: return w.enemies.values().any(func(e:Enemy)->bool: return e.kind=="lurk" and e.sleep and e.cage!=null)),"Lauerer bei beiden vergraben"); await wait(0.6); if not host: p.position=w.ter.at(40,57.8,0.2)
-	ok(await until(func()->bool: return w.enemies.values().any(func(e:Enemy)->bool: return e.kind=="lurk" and not e.sleep)),"Lauerer springt den Mitspieler an"); await wait(0.4); print("RESULT ","[H]" if host else "[C]"," fails=",fails); await wait(0.5 if not host else 5.0); get_tree().quit(fails)
+	ok(await until(func()->bool: return w.enemies.values().any(func(e:Enemy)->bool: return e.kind=="lurk" and not e.sleep)),"Lauerer springt den Mitspieler an"); await wait(0.4)
+	# Horchposten: der Host liest und sagt an, der Mitspieler schaltet
+	if host: for e in w.enemies.values(): w.s_egone(e.id)
+	var M:Post=w.orte.post; p.spawn_grace=999; M.enter(true); ok(await until(func()->bool: return M.st().sd>0 and M.plan.text!=""),"Schaltplan bei beiden"); await wait(0.5)
+	if not host: var lo:=Post.loads(M.st().sd); for i in 6: if (lo[2]>>i)&1: w.c_orte.rpc_id(1,"post",["br",i])
+	if not host: w.c_orte.rpc_id(1,"post","main")
+	ok(await until(func()->bool: return M.st().step==1),"Mitspieler bringt den Strom zurück")
+	for r in 3:
+		ok(await until(func()->bool: return M.st().round==r or M.st().step==2),"Runde %d bei beiden"%(r+1)); await wait(0.3)
+		if not host: for i in 3: var c:int=M.st().k[i]; var n:int=[8,5,3][i]; for k in posmod(M.st().goal[i]-c,n): w.c_orte.rpc_id(1,"post",["knob",i])
+		ok(await until(func()->bool: return M.st().round==r+1,8),"Signal %d erfasst"%(r+1))
+	ok(M.st().step==2 and absf(M.door.position.y-M.base.y-2.35)<0.01,"Archiv bei beiden offen"); await wait(0.4); print("RESULT ","[H]" if host else "[C]"," fails=",fails); await wait(0.5 if not host else 5.0); get_tree().quit(fails)

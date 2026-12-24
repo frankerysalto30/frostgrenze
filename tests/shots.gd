@@ -122,6 +122,7 @@ func _story(n:String,c:Camera3D,p:Player)->void:
 		"y_d1","y_d2","y_d3":
 			var D:Drop=S.drop; S.state.heard=1; D.start(Vector2(12,42)); S.state.drop.a=0.8; S.state.drop.t={"y_d1":Drop.OUT_T-0.7,"y_d2":Drop.OUT_T+9.5,"y_d3":Drop.fall_time()+9.0}[n]; D.landed=true; var g:=w.ter.at(12,42); if n=="y_d3": D.crate.queue_free(); D.crate=null; D.refresh()
 			_cam(c,p,{"y_d1":w.ter.at(12,2,1.7),"y_d2":w.ter.at(10,20,1.7),"y_d3":w.ter.at(9,35.5,1.7)}[n],{"y_d1":g+Vector3(0,58,0),"y_d2":g+Vector3(0,42,0),"y_d3":g+Vector3(0,1.4,0)}[n],11.5)
+		"y_k1": w.hud.visible=true; p.skill.xp={"lauf":60.0,"schuss":120.0,"axt":9.0,"frost":35.0,"hand":330.0,"holz":17.0}; S.journal.skills()
 		"y_l1","y_l2":
 			var e:=w.spawn_enemy(w.ter.at(12,42),Vector3.ZERO,"lurk"); e.set_physics_process(false); e.rotation.y=0.4; if n=="y_l2": var h:=w.spawn_enemy(w.ter.at(13.4,42.4),Vector3.ZERO,"lurk"); h.set_physics_process(false); h.rotation.y=PI+0.9; var u:=w.spawn_enemy(w.ter.at(10.4,42.4)); u.set_physics_process(false); u.rotation.y=0.2
 			if n=="y_l1": w.e_sleep.rpc(e.id)
@@ -158,6 +159,10 @@ func _ort(n:String,c:Camera3D,p:Player)->void:
 		"o_far2": _cam(c,p,w.ter.at(-70,45,1.7),w.ter.at(-160,30,22),14.6)
 		"o_far3": _cam(c,p,w.ter.at(9,36,1.7),w.ter.at(40,100,26),12.5)
 		"o_dawn": _cam(c,p,q.tower+Vector3(0.0,Orte.TOP+1.9,1.0),q.tower+Vector3(-50,-3,40),8.3)
+		"o_p1": _cam(c,p,q.post+Vector3(-11,2.6,6),q.post+Vector3(0,3.4,0))
+		"o_p2","o_p3","o_p4","o_p5","o_p6":
+			var M:Post=O.post; O.state.post.sd=5; O.state.post.k=[3,4,2]; O.state.post.goal=[5,3,0]; O.state.post.step={"o_p2":0,"o_p6":2}.get(n,1); O.state.post.round=1; O.state.post.br=0b1010; if n=="o_p2": M.sleeper(Vector3(-3.2,0,-11)); M.sleeper(Vector3(3.4,0,-10.6))
+			O.refresh(); _cam(c,p,M.at({"o_p2":Vector3(0.4,1.7,-5.4),"o_p3":Vector3(-7.2,1.7,-8.0),"o_p4":Vector3(7.4,1.7,-10.0),"o_p5":Vector3(9.8,1.6,-9.2),"o_p6":Vector3(0.2,1.7,-13.6)}[n]),M.at({"o_p2":Vector3(-0.6,1.3,-12),"o_p3":Vector3(-11.6,1.4,-9.8),"o_p4":Vector3(12,1.3,-8.6),"o_p5":Vector3(9.1,1.2,-6),"o_p6":Vector3(0,1.1,-20)}[n])); if n=="o_p2": _torch(p)
 		"o_mine": _cam(c,p,q.mine+Vector3(8,2.8,-12),q.mine+Vector3(0,4.0,0))
 		"o_mine2": _cam(c,p,q.mine+Vector3(0.6,1.75,-5.2),q.mine+Vector3(0,0.8,1.0))
 		"o_m1": _cam(c,p,O.mine.at(Vector3(0.6,1.7,0.9)),O.mine.at(Vector3(0,1.3,-12))); _torch(p)

@@ -2,10 +2,11 @@ class_name Orte
 extends Node3D
 ## Orte im Tal neben der Geschichte: Wachturm, Sägewerk, Flugzeugwrack, Kapelle, dazu die Eislöcher am Steg.
 ## Zustand (state) gehoert dem Host. Neue Fundkisten haengen hinten an, damit alte Spielstaende passen.
-const NAMES:={"tower":"Wachturm","mill":"Sägewerk","plane":"Flugzeugwrack","chapel":"Kapelle","cabin":"Jagdhütte","camp":"Militärlager","farm":"Alter Hof","station":"Relaisstation 7","pier":"Steg am See","shack":"Fischerhütte","mine":"Bergwerk","bus":"Linienbus","stand":"Hochsitz","ring":"Steinkreis"}
+const NAMES:={"tower":"Wachturm","mill":"Sägewerk","plane":"Flugzeugwrack","chapel":"Kapelle","cabin":"Jagdhütte","camp":"Militärlager","farm":"Alter Hof","station":"Relaisstation 7","pier":"Steg am See","shack":"Fischerhütte","mine":"Bergwerk","bus":"Linienbus","stand":"Hochsitz","ring":"Steinkreis","post":"Horchposten"}
 const WANT:={"tower":Vector2(-44,-8),"mill":Vector2(20,128),"plane":Vector2(48,-134),"chapel":Vector2(-100,118)}
 const WANT2:={"mine":Vector2(-10,150),"bus":Vector2(52,75),"stand":Vector2(78,-18),"ring":Vector2(12,-62)}	## seit 0.9
-const RAD:={"tower":4.5,"mill":9.0,"plane":11.0,"chapel":7.5,"mine":8.0,"bus":6.0,"stand":3.5,"ring":6.5}
+const WANT3:={"post":Vector2(126,30)}	## seit 0.9.4
+const RAD:={"tower":4.5,"mill":9.0,"plane":11.0,"chapel":7.5,"mine":8.0,"bus":6.0,"stand":3.5,"ring":6.5,"post":6.0}
 const TOP:=7.4
 const NOTES:={
 	"tower":["Dienstbuch der Brandwache","14. Dezember. Kein Rauch. Kein Licht. Früher habe ich mich über so eine Schicht gefreut.\n\n15. Dezember. Rauch im Süden, beim Sägewerk. Der Funk ist tot, also bin ich hingegangen. Die Säge lief noch. Niemand da.\n\nVon hier oben sieht man das ganze Tal. Wer Orte sucht, soll sich Zeit nehmen und schauen."],
@@ -15,6 +16,7 @@ const NOTES:={
 	"bus":["Fahrplan, Rückseite beschrieben","Linie 4, Abfahrt 16:10. Der Motor läuft nicht mehr an.\n\n16:40 Wir warten auf die nächste Linie.\n18:00 Der Fahrer geht Hilfe holen.\n21:30 Der Fahrer ist wieder da. Er steht draußen und klopft. Er sagt nichts. Wir machen nicht auf."],
 	"ring":["Eingeritzt in den größten Stein","Nicht wir haben sie gesetzt.\n\nWenn das Licht am Himmel steht, sind sie warm."],
 	"stand":["Zettel am Hochsitz","Rentiere ziehen früh und spät über die Lichtung. Langsam gehen, dann bleiben sie stehen.\n\nDen Wölfen ist das auch schon aufgefallen."],
+	"post":["Dienstanweisung für zwei","Einer in den Horchraum, einer in den Maschinenraum. Nie allein.\n\nDer Plan hängt beim Horcher, die Schalter hat der Maschinist. Wer falsch schaltet, weckt die Kollegen in der Halle. Sie stehen dort, seit die Heizung ausfiel.\n\nWenn der Strom läuft: Der Horcher sagt an, der Maschinist dreht. Grün und Gelb müssen aufeinander liegen. Dreimal."],
 	"chapel":["Gesangbuch, Seite herausgerissen","Sechs Kerzen für sechs Nächte.\n\nKeine brennt für sich allein. Was du einer gibst oder nimmst, spürt die Nachbarin.\n\nErst wenn alle sechs brennen, gibt der Altar frei, was wir für die nach uns aufgehoben haben."]}
 var ter:Terrain
 var state:={}
@@ -31,8 +33,9 @@ var fish:={}		## eigenes Angeln: {"i":Loch,"t":Sekunden bis zum Biss,"win":Restz
 var see_t:=0.0
 var spin:=0.0
 var mine:Mine
+var post:Post
 var stones:=[]		## Lichter im Steinkreis
-static func fresh()->Dictionary: return {"seen":["cabin"],"saw":0,"candles":0,"crypt":false,"off":[],"mine":Mine.FRESH.duplicate(true),"v":9}
+static func fresh()->Dictionary: return {"seen":["cabin"],"saw":0,"candles":0,"crypt":false,"off":[],"mine":Mine.FRESH.duplicate(true),"post":Post.FRESH.duplicate(true),"v":10}
 func new_game()->void: state=fresh(); state.candles=_start(); refresh()
 ## Naechster Winter: Karte bleibt, Kapelle und Saege fangen neu an
 func next_winter()->void: state.candles=_start(); state.crypt=false; state.saw=0; state.mine=Mine.FRESH.duplicate(true); push("",null)
@@ -45,13 +48,16 @@ func set_state(d:Dictionary)->void:
 		for k in WANT: for s in World.structs.values(): if s.position.distance_to(pos[k])<RAD[k]+3.0 and not state.off.has(k): state.off.append(k)
 	if d.get("v",0)<9:
 		# Spielstand von vor 0.9: dasselbe fuer die spaeter dazugekommenen Orte
-		state.v=9; for k in WANT2: for s in World.structs.values(): if s.position.distance_to(pos[k])<RAD[k]+3.0 and not state.off.has(k): state.off.append(k)
+		for k in WANT2: for s in World.structs.values(): if s.position.distance_to(pos[k])<RAD[k]+3.0 and not state.off.has(k): state.off.append(k)
+	if d.get("v",0)<10:
+		state.v=10; for k in WANT3: for s in World.structs.values(): if s.position.distance_to(pos[k])<RAD[k]+3.0 and not state.off.has(k): state.off.append(k)
 	refresh()
 
 # ---------- Host ----------
 func ask(w:String,v:Variant,by:int)->void:
 	match w:
 		"mine": mine.ask(v,by)
+		"post": post.ask(v,by)
 		"see": if NAMES.has(v) and not state.seen.has(v) and not state.off.has(v): state.seen.append(v); push("see",v)
 		"look":
 			var n:=0; for k in pos: if not state.seen.has(k) and not state.off.has(k): state.seen.append(k); n+=1
@@ -75,6 +81,7 @@ func apply(d:Dictionary,ev:String,v:Variant)->void:
 	refresh(); var hud:=World.hud
 	match ev:
 		"mine": mine.apply(v)
+		"post": post.apply(v)
 		"see": hud.toast("Entdeckt: %s"%NAMES[v])
 		"look": hud.msg("Von hier oben sieht man das ganze Tal. %s"%("%d Orte stehen jetzt auf der Karte (M)."%v if v>0 else "Auf der Karte (M) ist schon alles verzeichnet."),5)
 		"candle": Sfx.at("empty",pos.chapel+Vector3(0,1,0),-14,14,1.4)
@@ -86,7 +93,7 @@ func locked(i:int)->bool: return state.is_empty() or (World.loot_acts[i].get_met
 func refresh()->void:
 	if state.is_empty() or parts.is_empty(): return
 	for i in 6: flames[i].visible=(state.candles>>i)&1==1
-	altar.position.x=1.25 if state.crypt else 0.0; mine.refresh()
+	altar.position.x=1.25 if state.crypt else 0.0; mine.refresh(); post.refresh()
 	for k in parts:
 		var on:bool=not state.off.has(k); parts[k].visible=on; acts[k].process_mode=Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
 		if not on: for c in parts[k].find_children("*","CollisionShape3D",true,false): c.disabled=true
@@ -123,7 +130,7 @@ func _top(c:Vector2,r:Vector2,ry:float)->float:
 	return h
 func setup(t:Terrain)->void:
 	ter=t; name="Orte"; pos={"cabin":t.at(0,20),"camp":t.at(-78,-98),"farm":t.at(96,92),"station":t.at(112,-88),"pier":Vector3(-62,t.lake_y,56),"shack":World.story.at_.shack}
-	_tower(); _mill(); _plane(); _chapel(); _ice(); _bus(); _stand(); _ring(); _mine(); _signs()
+	_tower(); _mill(); _plane(); _chapel(); _ice(); _bus(); _stand(); _ring(); _mine(); _signs(); _post()
 func _spot(k:String,p:Vector3,ry:float,kind:String,tab:String)->void: spots.append([k,[p,ry,kind,tab]])
 func _tower()->void:
 	var c:=World.story.flat(WANT.tower,14.0,2.4) as Vector2; World.story.clear_trees(c,5.5); var n:=_root("tower"); var y:=ter.height(c.x,c.y); var o:=Vector3(c.x,y,c.y); pos.tower=o; var g:=Geo.new(61)
@@ -269,6 +276,21 @@ func _mine()->void:
 	# Notiz und Schacht liegen im gedrehten Haus
 	for a in acts.mine.get_children(): a.position=x*a.position
 	mine=Mine.new(); n.add_child(mine); mine.setup(self,x*Vector3(0,0.1,1.4)); _act("mine",Vector3(1.7,1.3,1.7),x*Vector3(0,0.6,-0.8),func()->String: return "In den Schacht steigen",func()->void: mine.enter(true),0.6)
+## Horchposten: kleiner Betonbau mit Luke, daneben der Mast mit den Schuesseln
+func _post()->void:
+	var c:=World.story.flat(WANT3.post,12.0,3.5) as Vector2; World.story.clear_trees(c,7.0); var n:=_root("post"); var ry:=-PI/2; var y:=_top(c,Vector2(2.2,2.2),ry)+0.1; var x:=Transform3D(Basis(Vector3.UP,ry),Vector3(c.x,y,c.y)); pos.post=x.origin; var h:=Geo.new(141)
+	h.box("concrete",Vector3(0,-0.9,0),Vector3(4.2,1.8,4.2)); _steps(h,1.6,2.1); h.box("concrete",Vector3(0,1.2,-2.0),Vector3(4.2,2.4,0.3)); for s in [-1.0,1.0]: h.box("concrete",Vector3(s*1.95,1.2,0),Vector3(0.3,2.4,4.2)); h.box("concrete",Vector3(s*1.35,1.2,2.0),Vector3(1.1,2.4,0.3))
+	h.box("concrete",Vector3(0,2.3,2.0),Vector3(1.8,0.3,0.3),Vector3.ZERO,false); h.box("concrete",Vector3(0,2.52,0),Vector3(4.6,0.25,4.6)); h.box("snowroof",Vector3(0,2.74,0),Vector3(4.4,0.22,4.4),Vector3.ZERO,false); h.blob("snowroof",Vector3(-3.1,-0.4,-0.4),Vector3(2.0,2.4,4.6),0.1); h.blob("snowroof",Vector3(0.2,-0.4,-3.2),Vector3(4.8,2.2,1.9),0.0)
+	h.box("darksteel",Vector3(0,0.03,-0.7),Vector3(1.3,0.06,1.3)); h.cyl("yellow",Vector3(0,0.12,-0.7),0.26,0.26,0.05,Vector3.ZERO,false,20); h.cyl("darksteel",Vector3(0,0.09,-0.7),0.05,0.05,0.12); h.box("planks_in",Vector3(1.45,0.95,-0.9),Vector3(0.6,0.05,1.2)); h.box("darksteel",Vector3(1.6,0.8,-0.9),Vector3(0.3,0.3,0.06),Vector3.ZERO,false)
+	# Mast mit zwei Schuesseln und Abspannung
+	var m:=Vector3(3.9,-0.6,-1.2); for s in [Vector2(-1,-1),Vector2(1,-1),Vector2(0,1)]: _beam(h,m+Vector3(s.x*0.55,0,s.y*0.5),m+Vector3(s.x*0.16,10.5,s.y*0.15),0.09,"rust")
+	for i in 9: for k in 3: var a:=[Vector2(-1,-1),Vector2(1,-1),Vector2(0,1)]; var w0:=lerpf(0.5,0.16,i/9.0); var w1:=lerpf(0.5,0.16,(i+1)/9.0); _beam(h,m+Vector3(a[k].x*w0,i*1.15,a[k].y*w0),m+Vector3(a[(k+1)%3].x*w1,(i+1)*1.15,a[(k+1)%3].y*w1),0.035,"rust")
+	for e in [[7.4,0.0,1.1],[9.4,2.2,0.8]]: var b:=Basis(Vector3.UP,e[1]); h.cyl("corr",m+Vector3(0,e[0],0)+b*Vector3(0,0,0.55),e[2]*0.25,e[2],e[2]*0.38,(b*Basis(Vector3.RIGHT,PI/2)).get_euler(),false,22); h.cyl("darksteel",m+Vector3(0,e[0],0)+b*Vector3(0,0,0.95),0.03,0.03,0.8,(b*Basis(Vector3.RIGHT,PI/2)).get_euler())
+	for k in 3: var a:=TAU*k/3+0.5; _beam(h,m+Vector3(0,9.6,0),m+Vector3(cos(a)*4.6,-0.4,sin(a)*4.6),0.018,"darksteel")
+	h.solid(m+Vector3(0,1.5,0),Vector3(0.9,3.0,0.9)); h.cyl("lamp_red",m+Vector3(0,10.7,0),0.07,0.07,0.14)
+	_note("post",h,Vector3(1.4,0.98,-0.8),0.3); for a in acts.post.get_children(): a.position=x*a.position
+	var g:=Geo.new(); Places.merge(g,h,x); n.add_child(g.body()); _lamp("post",x*Vector3(-1.2,2.1,-1.0),0.7,5.0)
+	post=Post.new(); n.add_child(post); post.setup(self,x*Vector3(0,0.15,1.0)); _act("post",Vector3(1.3,0.7,1.3),x*Vector3(0,0.3,-0.7),func()->String: return "Durch die Luke steigen",func()->void: post.enter(true),0.6)
 func _bus()->void:
 	var c:=World.story.flat(WANT2.bus,6.0,3.5) as Vector2; World.story.clear_trees(c,7.0); var n:=_root("bus"); var o:=ter.at(c.x,c.y); pos.bus=o; var ry:=0.75; var h:=Geo.new(111); var x:=Transform3D(Basis(Vector3.UP,ry)*Basis(Vector3.BACK,0.07)*Basis(Vector3.RIGHT,0.03),o+Vector3(0,0.55,0)); var L:=9.0
 	h.box("darksteel",Vector3(0,0.0,0),Vector3(2.4,0.16,L)); h.box("plate",Vector3(0,0.09,0),Vector3(2.3,0.02,L-0.1),Vector3.ZERO,false); h.box("yellow",Vector3(0,2.42,0),Vector3(2.5,0.10,L)); h.box("snowroof",Vector3(0,2.55,0),Vector3(2.4,0.22,L-0.1),Vector3.ZERO,false)

@@ -70,6 +70,8 @@ func run()->void:
 	if part in ["all","see"]: await see(w)
 	if part in ["all","chest"]: await chests(w)
 	if part in ["all","drop"]: await _drop()
+	if part in ["all","skill"]: await _skill()
+	if part=="post": await _post()
 	if part=="old":
 		# Spielstand aus 0.2 (Mengen statt Faecher, Truhen als Mengenliste)
 		ok(p.count("rifle")==1 and p.count("axe")==1 and p.in_hand()=="rifle","Waffen nach Umstellung da"); ok(p.count("wood")>0 and p.count("ammo")>0,"Vorräte übernommen: %s"%Bag.totals(p.bag)); ok(p.cloth.body==3,"Parka noch an"); ok(w.structs.values().any(func(x:Structure)->bool: return x.type=="chest" and Bag.count(x.items,"scrap")==4),"Truheninhalt übernommen"); ok(w.looted.has(0) and w.box_empty("l0"),"Geöffnetes Schließfach bleibt leer")
@@ -420,13 +422,13 @@ func _eco()->void:
 
 func _orte()->void:
 	var w:=World; var O:=w.orte; Engine.time_scale=3.0
-	ok(O.pos.size()==14 and O.loot_ids.size()==17,"Orte und Fundkisten angelegt (%d Kisten)"%w.loot_acts.size())
-	for k in Orte.WANT.keys()+Orte.WANT2.keys():
+	ok(O.pos.size()==15 and O.loot_ids.size()==19,"Orte und Fundkisten angelegt (%d Kisten)"%w.loot_acts.size())
+	for k in Orte.WANT.keys()+Orte.WANT2.keys()+Orte.WANT3.keys():
 		var q:Vector3=O.pos[k]; var worst:=0.0; for a in 8: var u:=Vector3(q.x+cos(a*PI/4)*4,0,q.z+sin(a*PI/4)*4); worst=maxf(worst,absf(w.ter.height(u.x,u.z)-w.ter.height(q.x,q.z)))
 		print("INFO %s bei (%.0f, %.0f), Gelände schwankt %.1f m"%[k,q.x,q.z,worst])
 	# Turm
 	var T:Vector3=O.pos.tower; p.position=w.ter.at(T.x,T.z+3.5,0.1); await wait(0.6); p.climb(T+Vector3(0,Orte.TOP+0.12,0.75)); await wait(3.5); ok(p.position.y>T.y+Orte.TOP-0.2 and p.is_on_floor(),"Leiter führt auf den Turm (%.1f m)"%(p.position.y-T.y))
-	ok(O.state.seen.has("tower"),"Turm entdeckt"); ok(not O.state.seen.has("chapel"),"Kapelle noch unbekannt"); w.c_orte("look"); await wait(0.2); ok(O.state.seen.size()==14,"Vom Turm aus alle Orte auf der Karte"); await walk(T+Vector3(0.9,0,-0.6),4.0); await walk(T+Vector3(0,0,0.9),4.0); p.climb(w.ter.at(T.x,T.z+3.5,0.1)); await wait(3.5); ok(p.position.y<T.y+1.5 and p.hp>99,"Und heil wieder hinunter")
+	ok(O.state.seen.has("tower"),"Turm entdeckt"); ok(not O.state.seen.has("chapel"),"Kapelle noch unbekannt"); w.c_orte("look"); await wait(0.2); ok(O.state.seen.size()==15,"Vom Turm aus alle Orte auf der Karte"); await walk(T+Vector3(0.9,0,-0.6),4.0); await walk(T+Vector3(0,0,0.9),4.0); p.climb(w.ter.at(T.x,T.z+3.5,0.1)); await wait(3.5); ok(p.position.y<T.y+1.5 and p.hp>99,"Und heil wieder hinunter")
 	# Kapelle
 	var x:=Transform3D(Basis(Vector3.UP,2.4),O.pos.chapel); p.position=w.ter.at((x*Vector3(0,0,7)).x,(x*Vector3(0,0,7)).z,0.2); await wait(0.5); ok(await walk(x*Vector3(0,0,3),12.0),"In die Kapelle hinein (%s)"%(x.affine_inverse()*p.position)); ok(await walk(x*Vector3(0,0,-1.0)),"Bis vor die Kerzen")
 	var li:=-1; for i in O.loot_ids: if w.loot_acts[i].get_meta("tab")=="crypt": li=i
@@ -461,7 +463,7 @@ func _orte()->void:
 	# Rentier: flieht, laesst sich erlegen
 	p.position=w.ter.at(9,40,0.1); var e:=w.spawn_enemy(w.ter.at(9,55),Vector3.ZERO,"ren"); await wait(0.3); var d0:=e.position.distance_to(p.position); ok(w.alive()==0,"Rentier zählt nicht als Gegner"); w.p_shot.rpc(p.position,p.position+Vector3(0,9,0),Vector3.UP,false); await wait(3.0); ok(e.position.distance_to(p.position)>d0+8,"Rentier flieht vor dem Schuss (%.0f auf %.0f m)"%[d0,e.position.distance_to(p.position)]); e.take(200,Vector3.ZERO,1); await wait(0.2); w.c_open("e%d"%e.id); await wait(0.2); ok(e.dead and Bag.count(w.box("e%d"%e.id),"meat")>2,"Rentier gibt Fleisch"); w.hud.close()
 	# Karte und Spielstand
-	w.hud.karte.toggle(); ok(w.hud.mode=="map" and p.lock,"Karte geht auf"); w.p_way.rpc(Vector3(5,0,5),true); await wait(0.2); ok(w.hud.marks.has("way1"),"Wegpunkt gesetzt"); w.hud.karte.toggle(); ok(w.hud.mode=="","Karte geht zu"); w.save_game(); var fa:=FileAccess.open(Game.save_path(),FileAccess.READ); var sv:Dictionary=fa.get_var(); ok(sv.orte.crypt and sv.orte.seen.size()==14,"Orte im Spielstand")
+	w.hud.karte.toggle(); ok(w.hud.mode=="map" and p.lock,"Karte geht auf"); w.p_way.rpc(Vector3(5,0,5),true); await wait(0.2); ok(w.hud.marks.has("way1"),"Wegpunkt gesetzt"); w.hud.karte.toggle(); ok(w.hud.mode=="","Karte geht zu"); w.save_game(); var fa:=FileAccess.open(Game.save_path(),FileAccess.READ); var sv:Dictionary=fa.get_var(); ok(sv.orte.crypt and sv.orte.seen.size()==15,"Orte im Spielstand")
 	O.set_state({}); ok(O.state.seen==["cabin"] and O.state.off.is_empty(),"Alter Spielstand ohne Orte lädt"); w._add_struct("campfire",Transform3D(Basis(),O.pos.mill+Vector3(2,0,2))); O.set_state({}); ok(O.state.off==["mill"],"Wo jemand gebaut hat, bleibt der Ort weg")
 
 ## Versorgungsabwurf und Lauerer
@@ -486,3 +488,47 @@ func _drop()->void:
 	p.position=g+Vector3(0,0.2,3.6); p.velocity=Vector3.ZERO; await wait(0.8); ok(e.sleep,"Wer still steht, bleibt auf 3,6 m unbemerkt")
 	p.position=g+Vector3(0,0.2,2.2); await wait(0.8); ok(not e.sleep and e.cage==null and e.tgt==p.pid,"Springt aus der Nähe hervor")
 	p.position=g+Vector3(0,0.2,12); var f:Enemy=w.spawn_enemy(g+Vector3(6,0,0),Vector3.ZERO,"lurk"); w.e_sleep.rpc(f.id); await wait(0.2); var h0:float=f.hp; f.take(20.0,Vector3.FORWARD,p.pid); await wait(0.3); ok(not f.sleep and absf(h0-f.hp-40.0)<1.0,"Entdeckt und getroffen: doppelter Schaden (%.0f)"%(h0-f.hp))
+
+## Fertigkeiten
+func _skill()->void:
+	var w:Node3D=World; var p:Player=w.players[1]; var k:=p.skill; k.load_from({}); ok(k.lvl("lauf")==0 and Skills.level(Skills.need(10))==10,"Fängt bei 0 an, endet bei 10")
+	k.up("axt",7.9); ok(k.lvl("axt")==0 and k.part("axt")>0.9,"Kurz vor Stufe 1"); k.up("axt",0.2); ok(k.lvl("axt")==1,"Stufe 1"); k.up("axt",9999); ok(k.lvl("axt")==10 and k.part("axt")==1.0,"Höchstens Stufe 10")
+	var d:Dictionary=p.data().duplicate(true); k.load_from({}); p.load_data(d); ok(p.skill.lvl("axt")==10,"Bleibt im Spielstand"); d.erase("skill"); p.load_data(d); ok(p.skill.lvl("axt")==0,"Alter Stand ohne Fertigkeiten lädt")
+	# Schaden mit der Axt vorher und nachher
+	p.bag=Player.start_bag(); p.position=w.ter.at(12,42,0.2); p.yaw=0; p.pitch=0; await wait(0.3); var hit:=[]
+	for x in [0.0,9999.0]:
+		k.load_from({"axt":x}); var e:Enemy=w.spawn_enemy(w.ter.at(12,40.4)); e.set_physics_process(false); await wait(0.1); p.cam.global_transform=Transform3D(Basis(),p.position+Vector3(0,1.6,0)); var h0:=e.hp; p._axe_hit(); await wait(0.1); hit.append(h0-e.hp); w.s_egone(e.id); await wait(0.1)
+	ok(hit[0]>30 and absf(hit[1]/hit[0]-1.4)<0.02,"Axt: %.0f, auf Stufe 10 %.0f"%hit)
+	k.load_from({}); p.hp=20; p.put("bandage",3); p.heal(); ok(absf(p.hp-65)<0.5 and k.xp.heil==5.0,"Verband ohne Übung"); k.load_from({"heil":9999}); p.hp=20; p.heal(); ok(p.hp>95,"Geübt heilt er mehr (%.0f)"%p.hp)
+	seed(3); k.load_from({"hand":9999}); p.bag=Player.start_bag(); w.hud.inv.show_inv() if w.hud.inv.has_method("show_inv") else null; p.put("cloth",40); var I=w.hud.inv; I.recipes=[["bandage",1,{"cloth":2},false,func()->void: p.put("bandage",1)]]; var b0:=p.count("bandage"); I.craft(0,20); ok(p.count("bandage")-b0>22 and p.count("cloth")<=1,"Handwerk: 20 bestellt, %d bekommen"%(p.count("bandage")-b0))
+	w.story.journal.skills(); await wait(0.1); ok(w.hud.mode=="journal" and w.story.journal.box.get_child_count()==Skills.DEFS.size()+3,"Seite im Tagebuch"); w.story.journal.open(); await wait(0.1); w.hud.close(); ok(w.hud.mode=="","Zurück ins Spiel")
+
+## Horchposten: hinein, Sicherungen, drei Signale, Archiv, Vorhersage
+func _post()->void:
+	var w:=World; var O:=w.orte; var M:Post=O.post; p.hp=100; p.spawn_grace=9999; var bad:=0
+	for i in 400: var l:=Post.loads(i+1); if Post.total(l[0],l[2])!=l[1] or l[1]>300: bad+=1
+	ok(bad==0,"400 Schaltpläne sind lösbar")
+	var out:Vector3=w.ter.at(O.pos.post.x-6,O.pos.post.z); p.position=out+Vector3(0,0.2,0); await wait(0.4); ok(await walk(O.pos.post+Vector3(-0.8,0,0),15.0),"Hinein in den Betonbau")
+	for a in O.acts.post.get_children(): if a.label.call()!="": ok(_near(a),"Erreichbar: "+a.label.call())
+	M.enter(true); await wait(0.6); ok(Post.spot(p.position) and p.is_on_floor() and not O.mine.here(p.position),"Im Bunker (%.1f)"%p.position.y); ok(M.st().sd>0 and M.plan.text.contains("Funk"),"Plan beschriftet")
+	var go:=func(q:Vector3,t:String)->void: ok(await walk(M.at(q),30.0,0.6),t+" (%s)"%[(p.position-M.base).snappedf(0.1)])
+	await go.call(Vector3(0,0,-8.2),"Halle"); ok(not await walk(M.at(Vector3(0,0,-15)),3.0),"Archiv ist zu"); await go.call(Vector3(0,0,-9),"zurück"); await go.call(Vector3(-9.6,0,-9.8),"Horchraum")
+	for q in [Vector3(-9,1.5,-11.9)]: for a in M.get_children(): if a is Act and a.position.distance_to(M.at(q))<0.3: ok(_near(a),"Plan lesbar")
+	await go.call(Vector3(-6.6,0,-9),"Tür"); await go.call(Vector3(6.6,0,-9),"Hinüber"); await go.call(Vector3(10.4,0,-8.8),"Maschinenraum"); var n:=0
+	for a in M.get_children(): if a is Act and a.position.x>M.base.x+6 and a.label.call()!="": n+=1; ok(_near(a),"Erreichbar: "+a.label.call())
+	ok(n==10,"Sechs Sicherungen, Hauptschalter, drei Knöpfe (%d)"%n)
+	M.sleeper(Vector3(8,0,-11)); M.sleeper(Vector3(-3.2,0,-11)); await wait(0.2); ok(w.alive()==0,"Eingefrorene zählen nicht")
+	var l:=Post.loads(M.st().sd); w.c_orte("post",["br",3]); w.c_orte("post","main"); await wait(0.3); ok(M.st().step==0 and M.st().br==0,"Falsche Summe: Sicherungen fliegen"); ok(w.enemies.values().filter(func(e:Enemy)->bool: return not e.sleep).size()==1,"Und einer wacht auf")
+	for i in 6: if (l[2]>>i)&1: w.c_orte("post",["br",i])
+	w.c_orte("post","main"); await wait(0.3); ok(M.st().step==1 and M.scope.get_shader_parameter("power")==1.0,"Strom ist da")
+	var g0:Array=M.st().goal.duplicate(); M.drift=0.05; await wait(0.3); ok(M.st().goal!=g0,"Signal wandert")
+	for r in 3:
+		for i in 3:
+			for k in 9: if M.st().k[i]!=M.st().goal[i]: w.c_orte("post",["knob",i])
+		ok(M.match_(),"Kurve getroffen"); await wait(2.9); ok(M.st().round==r+1,"Signal %d erfasst"%(r+1))
+	ok(M.st().step==2,"Archiv offen"); ok(w.enemies.values().all(func(e:Enemy)->bool: return not e.sleep),"Vor dem letzten Signal wachen alle auf"); for e in w.enemies.values(): w.s_egone(e.id)
+	await go.call(Vector3(6.6,0,-9),"Zurück"); await go.call(Vector3(0,0,-9),"Halle"); await go.call(Vector3(0,0,-18.6),"Ins Archiv")
+	for a in M.get_children(): if a is Act and a.position.z<M.base.z-13 and a.label.call()!="": ok(_near(a),"Erreichbar: "+a.label.call())
+	for i in O.loot_ids: if O.loot_ids[i]=="post": for a in w.loot_acts[i].find_children("*","Act",true,false): ok(_near(a),"Kiste erreichbar")
+	w.wx.hour=14.0; await wait(0.3); ok(M.ang>=0,"Vorhersage am Nachmittag"); var a0:=M.ang; ok(M.take_dir()==a0 and M.ang<0,"Die Nacht hält sich daran")
+	w.save_game(); ok(Game.read_save(Game.save_path()).orte.post.step==2,"Im Spielstand"); M.enter(false); await wait(0.6); ok(p.position.distance_to(O.pos.post)<3.0 and p.is_on_floor(),"Wieder oben"); ok(await walk(out,15.0),"Ins Freie")
