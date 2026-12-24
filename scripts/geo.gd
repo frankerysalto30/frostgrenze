@@ -19,6 +19,10 @@ func cyl(m:String,pos:Vector3,r1:float,r2:float,h:float,rot:=Vector3.ZERO,solid:
 	var b:=Transform3D(Basis.from_euler(rot),pos); st(m).append_from(c,0,b)
 	if solid: shapes.append([Vector3(r2*1.8,h,r2*1.8),b])
 	return self
+static var _ball:SphereMesh
+func blob(m:String,pos:Vector3,size:Vector3,rot:=0.0)->Geo:
+	if _ball==null: _ball=SphereMesh.new(); _ball.radial_segments=14; _ball.rings=7
+	st(m).append_from(_ball,0,Transform3D(Basis(Vector3.UP,rot).scaled_local(size),pos)); return self
 func solid(pos:Vector3,size:Vector3,rot:=Vector3.ZERO)->Geo:
 	shapes.append([size,Transform3D(Basis.from_euler(rot),pos)]); return self
 ## Bretterflaeche: Ebene w x h, Bretter senkrecht (vert) oder waagerecht, Loch optional (Rect2 in lokalen Koordinaten, Ursprung Mitte unten)

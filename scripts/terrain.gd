@@ -84,7 +84,7 @@ func _build()->void:
 					var a:int=j*(C+1)+i; ix.append_array([a,a+1,a+C+1,a+1,a+C+2,a+C+1])
 			var arr:=[]; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX]=v; arr[Mesh.ARRAY_NORMAL]=n; arr[Mesh.ARRAY_COLOR]=c; arr[Mesh.ARRAY_INDEX]=ix
 			var am:=ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr); am.surface_set_material(0,m)
-			var mi:=MeshInstance3D.new(); mi.mesh=am; add_child(mi)
+			var mi:=MeshInstance3D.new(); mi.mesh=am; mi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
 	var b:=StaticBody3D.new(); b.collision_layer=1; b.collision_mask=0; b.name="Ground"; var cs:=CollisionShape3D.new(); var hs:=HeightMapShape3D.new(); hs.map_width=N; hs.map_depth=N
 	var half:=PackedFloat32Array(); half.resize(N*N)
 	for i in N*N: half[i]=H[i]/STEP

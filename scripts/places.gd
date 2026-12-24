@@ -83,12 +83,24 @@ static func build_all(w:Node3D,t:Terrain)->void:
 	for i in 5: h.cyl("rust_in",Vector3(0.05+i*0.23,1.58,-2.33),0.04,0.04,0.11)
 	merge(g,h,Transform3D(Basis(),c)); var ll:=OmniLight3D.new(); ll.light_color=Color(1,0.66,0.34); ll.light_energy=1.1; ll.omni_range=6.5; ll.position=c+Vector3(1.6,1.05,0.0); ll.shadow_enabled=true; w.add_child(ll)
 	for i in 14: g.cyl("bark",t.at(4.0,18.6+(i%5)*0.0)+Vector3(0,0.13+(i/5)*0.21,-0.0+(i%5)*0.24),0.11,0.12,1.3,Vector3(0,0,PI/2)) # Holzstapel
+	# Schneewehen und Eiszapfen an der Huette (eigener Zufall, damit alles andere gleich bleibt)
+	var r:=RandomNumberGenerator.new(); r.seed=404; var gy:float=t.pad_y["cabin"]
+	for i in 26:
+		var a:=r.randf()*TAU; var e:=Vector3(cos(a)*3.35,0,sin(a)*2.85); e=e/maxf(absf(e.x)/3.35,absf(e.z)/2.85)
+		if e.z>2.0 and absf(e.x)<1.7: continue
+		g.blob("snowroof",Vector3(e.x,gy-0.10,20+e.z),Vector3(r.randf_range(0.9,1.9),r.randf_range(0.45,1.0),r.randf_range(0.9,1.6)),a)
+	for s in [-1,1]:
+		for i in 34:
+			var ln:=r.randf_range(0.08,0.42)*(1.0 if r.randf()<0.7 else 0.4); g.cyl("icicle",Vector3(s*3.50,gy+0.18+2.36-ln/2,20+r.randf_range(-2.9,2.9)),0.018,0.002,ln,Vector3.ZERO,false,6)
 	barrel(g,t.at(-3.9,21.0)); barrel(g,t.at(-4.2,20.2)); g.cyl("bark",t.at(4.2,24.5,0.22),0.30,0.33,0.55,Vector3.ZERO,true)
 	# Militaerlager
 	var q:=Vector2(-78,-98); truck(g,Transform3D(Basis(Vector3.UP,0.7)*Basis(Vector3.BACK,0.05),t.at(q.x+5,q.y+3,-0.18))); tent(g,t.at(q.x-6,q.y-3),0.5); tent(g,t.at(q.x-3,q.y-7.5),-0.2)
 	for p in [[-1.5,-3.5,0.9,0.3],[-0.5,-4.0,0.7,1.1],[8.5,-2.0,0.9,0.1],[-8.5,1.5,0.8,0.7]]: crate(g,t.at(q.x+p[0],q.y+p[1]),p[2],p[3])
 	for p in [[2.0,-6.0],[2.6,-6.3],[2.2,-6.8],[-9,-1]]: barrel(g,t.at(q.x+p[0],q.y+p[1]),"rust" if p[0]<2.5 else "green")
-	for i in [0,1,2,6,7,8]: g.box("concrete",t.at(q.x-10+i*2.5,q.y+11.5,0.35),Vector3(2.2,0.85,0.4),Vector3(0,g.rng.randf_range(-.15,.15),0))
+	for i in [0,1,2,6,7,8]: 
+		var br:=g.rng.randf_range(-.15,.15); var bp:=t.at(q.x-10+i*2.5,q.y+11.5,0.0); g.solid(bp+Vector3(0,0.4,0),Vector3(2.2,0.9,0.5),Vector3(0,br,0))
+		for k in 4: g.box("concrete",bp+Vector3(0,[0.08,0.28,0.52,0.74][k],0),Vector3(2.2,[0.24,0.2,0.3,0.18][k],[0.62,0.46,0.27,0.22][k]),Vector3(0,br,0),false)
+		g.blob("snowroof",bp+Vector3(0,-0.05,0.35),Vector3(2.4,0.5,0.9),br)
 	# Hof
 	q=Vector2(96,92); var f:=Geo.new(8); var y0=t.pad_y["farm"]
 	for k in 4:
