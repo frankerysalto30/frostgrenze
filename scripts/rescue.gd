@@ -88,7 +88,7 @@ func tick(d:float)->void:
 		b.velocity=Vector3(v.x,(b.velocity.y-13.0*d) if not b.is_on_floor() else 0.0,v.z)
 		if v!=Vector3.ZERO and b.is_on_floor() and b.test_move(b.global_transform,v*0.05) and not b.test_move(b.global_transform.translated(Vector3(0,0.45,0)),v*0.08): b.position.y+=0.45
 		b.move_and_slide(); if b.position.y<S.ter.height(b.position.x,b.position.z)-0.8: b.position.y=S.ter.height(b.position.x,b.position.z)+0.1
-		if Vector2(b.position.x,b.position.z-20.0).length()<9.5: s.npc[i]=2; s.nfol[i]=0; S.push("npchome",i)
+		if Vector2(b.position.x,b.position.z-20.0).length()<11.5: s.npc[i]=2; s.nfol[i]=0; S.push("npchome",i)
 	if send_t<=0: send_t=0.12; World.s_npc.rpc(a)
 func _avoid(b:CharacterBody3D,v:Vector3)->Vector3:
 	var o:=b.position+Vector3(0,0.9,0); var sp:=get_world_3d().direct_space_state
