@@ -183,6 +183,10 @@ func heat_up(a:float)->void:
 func _extra(k:String)->Array:
 	var a:=[]; for i in World.players.size()-1+st().winter: a.append(k)
 	return a
+## Ab der dritten Welle kommt je weiterem Spieler noch einer dazu, allein bleibt es milder
+func _more(n:int)->Array:
+	var a:=[]; if n>=3: for i in World.players.size()-1: a.append(["wolf","husk"][(n+i)%2])
+	return a
 ## Gegner links und rechts der Strasse, nach einer hoerbaren Ankuendigung
 func _pack(k:Array,pz:float,t:String,wait:=4.0)->void:
 	var sd:=1.0 if randf()<0.5 else -1.0; World.s_msg.rpc(t,5); World.s_far.rpc(S.ter.at(Passage.cx(pz)+sd*30.0,pz)); await get_tree().create_timer(wait).timeout
@@ -225,7 +229,7 @@ func _stations(d:float,foes:bool)->void:
 		for p in World.players.values(): if p.seat<0 and not p.downed and p.position.z>ava_z-2.0 and p.position.z<ava_z+14.0 and not ev.has("hit%d"%p.pid): ev["hit%d"%p.pid]=true; World.s_hurt.rpc_id(p.pid,45.0,Vector3(p.position.x,p.position.y,ava_z+5.0))
 		if z>ava_z-5.0 and z>Passage.AVA_END: s.ava=2; s.dig=4; s.hp=maxf(10.0,s.hp-30.0); S.push("buried",null)
 		elif z<Passage.AVA_END or ava_z>900.0: s.ava=2; S.push("safe2",null)
-	if z<Passage.GATE_Z+70.0 and not ev.has("gate"): ev.gate=true; if foes: _pack(["brute","husk"]+_extra("husk"),Passage.GATE_Z+16.0,"Das Hafentor. Davor bewegt sich etwas Großes.",3.0)
+	if z<Passage.GATE_Z+70.0 and not ev.has("gate"): ev.gate=true; if foes: _pack(["brute"]+_extra("husk")+(["husk"] if World.players.size()>1 else []),Passage.GATE_Z+16.0,"Das Hafentor. Davor bewegt sich etwas Großes im Eispanzer. Feuer hilft.",3.0)
 	if z<Passage.PORT_Z:
 		s.trip=2; s.hold=HOLD if World.players.size()>1 else HOLD_SOLO; s.wave=0; ev.full=s.hold; for i in 3: s.log[i]=true
 		World.s_build.rpc({"id":World.next_id,"type":"chest","xf":Transform3D(Basis(Vector3.UP,PI/2),pas.at_.hall),"items":{"ammo":30,"wood":24,"scrap":12,"bandage":3,"food":3,"molotov":3,"flare":2},"label":"Für euch. NORDSTERN"}); S.push("port",null)
@@ -235,7 +239,7 @@ func _port(d:float)->void:
 	var s:=st()
 	if s.hold>0:
 		if World.players.values().any(func(p:Player)->bool: return not p.downed and at_quay(p)): s.hold-=d
-		if int((s.ev.get("full",HOLD)-s.hold)/WAVE)>=s.wave and s.hold>12.0: s.wave+=1; _wave(WAVES[mini(s.wave-1,WAVES.size()-1)]+_extra("husk"))
+		if int((s.ev.get("full",HOLD)-s.hold)/WAVE)>=s.wave and s.hold>12.0: s.wave+=1; _wave(WAVES[mini(s.wave-1,WAVES.size()-1)]+_extra("husk")+_more(s.wave))
 		if s.hold<=0: s.hold=0.0; S.push("steam",null); _wave(["wolf","husk","husk"]+_extra("husk")); idle_t=40.0
 	else:
 		idle_t-=d; if idle_t<=0: idle_t=40.0; _wave(["husk","wolf"]+_extra("husk"))
@@ -280,7 +284,7 @@ func _next_winter()->void:
 	if World.structs.has(old.cargo): keep=World.structs[old.cargo].items.duplicate(true)
 	for id in World.structs.keys(): if id==old.cargo or World.structs[id].position.x>1000.0: World.s_remove.rpc(id)
 	for id in World.enemies.keys(): World.s_egone.rpc(id)
-	S.state=Story.fresh(); var s:=S.state; s.seed=randi_range(1,999999); s.winter=old.winter+1; s.notes=old.notes; s.spot=S.pick_spot(); S.boss_id=0
+	S.state=Story.fresh(); var s:=S.state; s.seed=randi_range(1,999999); s.winter=old.winter+1; s.notes=old.notes; s.tapes=old.tapes; s.spot=S.pick_spot(); S.boss_id=0
 	# Die Raupe ist repariert und braucht nur Diesel, Tresor und Silo stehen offen
 	for k in Story.PARTS: s.parts[k]=true; s.inst[k]=true
 	s.safe=true; s.silo=true; s.map=true; s.boss=2; S.rescue.choose()

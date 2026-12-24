@@ -108,6 +108,13 @@ DAS ZIEL: DER LETZTE EISBRECHER
   neben der Raupe auf. Am Hafen haltet ihr den Kai, bis das Schiff ablegt.
   Danach beginnt ein härterer Winter mit eurer alten Basis.
 
+DIE TONBÄNDER
+  Am Wachturm, im Sägewerk, am Flugzeugwrack und in der Kapelle steht je ein
+  Tonbandgerät. Die Aufnahmen erzählen, was im Tal passiert ist, und lassen sich
+  im Tagebuch nachlesen. Wer alle vier hat, baut an der Werkbank die Lockboje:
+  Geworfen lockt sie Erfrorene, Heuler und Kolosse 50 Sekunden lang an. Sie
+  bleiben dort stehen, bis ihr sie trefft. Wölfe hören nicht darauf.
+
 DER ZWEITE WINTER: STIMMEN IM SCHNEE
   Drei Menschen funken im Tal um Hilfe. Sobald Relaisstation 7 wieder läuft und
   ihr den Funkspruch gehört habt, zeigt das Peilgerät (T) beim Drehen, aus

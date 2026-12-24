@@ -101,7 +101,7 @@ func _fill_right()->void:
 	var rs:=[]
 	for s in Game.SLOTS: var lv:int=p.cloth[s]; if lv<Game.CRAFT_CLOTH[s].size(): rs.append(["%s%d"%[s,lv+1],1,Game.CRAFT_CLOTH[s][lv],true,func()->void: p.cloth[s]+=1; p.bag_changed()])
 	rs.append(["ammo",6,{"scrap":3},true,func()->void: p.put("ammo",6)]); rs.append(["bandage",1,{"cloth":2},false,func()->void: p.put("bandage",1)])
-	for c in Game.CRAFT_MORE: rs.append([c[0],c[1],c[2],c[3],func()->void: p.put(c[0],c[1])])
+	for c in Game.CRAFT_MORE: if c[0]!="lure" or World.story.tapes.all(): rs.append([c[0],c[1],c[2],c[3],func()->void: p.put(c[0],c[1])])
 	for r in rs:
 		var h:=HBoxContainer.new(); h.add_theme_constant_override("separation",10); var t:=TextureRect.new(); t.texture=Bag.icon(r[0]); t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; t.custom_minimum_size=Vector2(42,42); h.add_child(t)
 		var x:=hud.lab(14); x.text="%s%s\n%s"%["" if r[1]==1 else "%d "%r[1],Bag.title(r[0]),Build.cost_have(r[2],p)]; x.custom_minimum_size.x=205; h.add_child(x); var en:bool=p.has(r[2]) and (bench or not r[3])
