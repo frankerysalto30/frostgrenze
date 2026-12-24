@@ -15,6 +15,7 @@ const DEFS:={
 	"bench":{"name":"Werkbank","cost":{"wood":6,"scrap":4},"hp":200,"info":"Nötig für Kleidung und Munition."},
 	"spikes":{"name":"Barrikade","cost":{"wood":3},"hp":350,"info":"Bremst Angreifer aus."},
 	"lantern":{"name":"Laterne","cost":{"scrap":2},"hp":60,"info":"Licht für die Basis."},
+	"sack":{"name":"Beutel","cost":{},"hp":100,"info":""},
 }
 const ORDER:=["campfire","foundation","wall","window","door","roof","stove","chest","bench","spikes","lantern"]
 static var cache:={}
@@ -74,6 +75,7 @@ static func geo(t:String)->Geo:
 		"spikes":
 			for i in 7: g.cyl("bark",Vector3(-1.2+i*0.4,0.55,0.1*(1 if i%2 else -1)),0.012,0.065,1.7,Vector3(0.75*(1 if i%2 else -1),0,0.05*i-0.15))
 			g.cyl("bark",Vector3(0,0.55,0),0.06,0.06,2.9,Vector3(0,0,PI/2)); g.solid(Vector3(0,0.5,0),Vector3(2.8,1.1,0.5))
+		"sack": g.box("tarp",Vector3(0,0.17,0),Vector3(0.42,0.34,0.30),Vector3(0.1,0,0.06)); g.box("tarp",Vector3(0,0.13,0.17),Vector3(0.30,0.20,0.10),Vector3(0.1,0,0),false); g.cyl("cloth",Vector3(0,0.37,0),0.07,0.07,0.44,Vector3(0,0,PI/2))
 		"lantern":
 			g.cyl("beam",Vector3(0,0.75,0),0.035,0.05,1.5); g.box("beam",Vector3(0.12,1.46,0),Vector3(0.34,0.05,0.05),Vector3.ZERO,false); g.cyl("darksteel",Vector3(0.24,1.36,0),0.03,0.06,0.05); g.cyl("darksteel",Vector3(0.24,1.14,0),0.065,0.07,0.04); g.cyl("lamp_warm",Vector3(0.24,1.23,0),0.035,0.04,0.12); g.solid(Vector3(0,0.75,0),Vector3(0.12,1.5,0.12))
 	return g
@@ -99,5 +101,5 @@ static func fire_fx(power:float)->Node3D:
 			q.size=Vector2(0.9,0.9); p.amount=20; p.lifetime=5.0; pm.emission_sphere_radius=0.1; pm.spread=10; pm.initial_velocity_min=0.7; pm.initial_velocity_max=1.1; pm.gravity=Vector3(0.25,0.05,0.1); gr.set_color(0,Color(0.25,0.24,0.24,0.0)); gr.set_color(1,Color(0.5,0.5,0.52,0.0)); gr.add_point(0.15,Color(0.32,0.31,0.31,0.22)); cv.add_point(Vector2(0,0.35)); cv.add_point(Vector2(1,2.4)); p.name="Smoke"; cv.max_value=3.0
 		gt.gradient=gr; pm.color_ramp=gt; ct.curve=cv; pm.scale_curve=ct; q.material=m; p.process_material=pm; p.draw_pass_1=q; p.position.y=0.18 if k==0 else 0.8; p.visibility_aabb=AABB(Vector3(-4,-1,-4),Vector3(8,10,8)); n.add_child(p)
 	var em:=MeshInstance3D.new(); var cy:=CylinderMesh.new(); cy.top_radius=0.17*power; cy.bottom_radius=0.24*power; cy.height=0.05; em.mesh=cy; em.material_override=Mats.get_m("ember"); em.position.y=0.05; n.add_child(em)
-	var a:=AudioStreamPlayer3D.new(); a.stream=Sfx.loop("fire"); a.unit_size=3.0; a.max_distance=28; a.volume_db=-2; a.autoplay=true; n.add_child(a)
+	var a:=AudioStreamPlayer3D.new(); a.stream=Sfx.loop("fire"); a.unit_size=3.0; a.max_distance=28; a.volume_db=-6; a.max_db=-4.0; a.bus="Effekte"; a.autoplay=true; n.add_child(a)
 	return n

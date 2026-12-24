@@ -93,7 +93,7 @@ func take(dmg:float,dir:Vector3,by:int)->void:
 	state=4; tm=0.45; World.e_anim.rpc(id,"hit")
 func die(anim:=true)->void:
 	dead=true; state=5; collision_layer=0; hum.play("death",1.25); if not anim: hum.ap.seek(2.3,true)
-	Sfx.at("die",position,0,30); corpse=Act.make(Vector3(1.6,0.7,1.6),Vector3(0,0.3,0),func()->String: return "Durchsuchen",func()->void: World.c_corpse.rpc_id(1,id),0.8); add_child(corpse)
+	Sfx.at("die",position,0,30); corpse=Act.make(Vector3(1.6,0.7,1.6),Vector3(0,0.3,0),func()->String: return "Durchsuchen",func()->void: World.open_box("e%d"%id),0.8); add_child(corpse)
 func looted()->void: if corpse: corpse.queue_free(); corpse=null
 var one:=0.0
 func anim(n:String)->void:

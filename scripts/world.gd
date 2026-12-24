@@ -15,6 +15,7 @@ var hud:Hud
 var names:={}
 var order:=[]
 var looted:={}
+var boxes:={}	## Inhalt geoeffneter Fundkisten ("l"+Nummer) und Gegner ("e"+Nummer); Truhen und Beutel ("s"+Nummer) liegen in structs
 var loot_acts:=[]
 var pz:={"gate":0.0,"gate_open":false,"cr":[false,false],"pattern":0,"brk":0,"show":false,"powered":false,"alarm":0.0}
 var day:=1
@@ -54,20 +55,20 @@ func _build_world()->void:
 	loot_acts.clear(); var spots:=Places.loot_spots(ter)
 	for s in [[Vector3(-6.5,0.35,-3.0),0.0,"boxi","mil"],[Vector3(-6.5,0.35,-4.6),0.0,"boxi","cloth"],[Vector3(-3.4,0.02,-6.2),0.0,"vault","parka"],[Vector3(5.2,0.44,4.2),PI,"boxi","scrap"]]: spots.append([st.position+s[0],s[1],s[2],s[3]])
 	for i in spots.size():
-		var g:=Places.loot_node(spots[i][2]); var b:=g.body(); b.position=spots[i][0]; b.rotation.y=spots[i][1]; b.set_meta("tab",spots[i][3])
-		b.add_child(Act.make(Vector3(0.95,1.9 if spots[i][2]=="locker" else 0.7,0.65),Vector3(0,0.95 if spots[i][2]=="locker" else 0.3,0),func()->String: return "" if looted.has(i) else "Durchsuchen",func()->void: c_loot.rpc_id(1,i),0.9)); building.add_child(b); loot_acts.append(b)
+		var g:=Places.loot_node(spots[i][2]); var b:=g.body(); b.position=spots[i][0]; b.rotation.y=spots[i][1]; b.set_meta("tab",spots[i][3]); b.set_meta("kind",spots[i][2])
+		b.add_child(Act.make(Vector3(0.95,1.9 if spots[i][2]=="locker" else 0.7,0.65),Vector3(0,0.95 if spots[i][2]=="locker" else 0.3,0),func()->String: return ("Öffnen (leer)" if box_empty("l%d"%i) else "Öffnen") if looted.has(i) else "Durchsuchen",func()->void: open_box("l%d"%i),0.9)); building.add_child(b); loot_acts.append(b)
 	hud=Hud.new(); add_child(hud)
 func stop()->void:
 	running=false; local=null; ter=null; forest=null; st=null; wx=null; hud=null
 	for c in get_children(): remove_child(c); c.queue_free()
-	players.clear(); enemies.clear(); structs.clear(); names.clear(); order.clear(); looted.clear(); saved_players.clear(); tree_hp.clear(); next_id=1; next_e=1; day=1; storm_in=420; storm_left=0; night_wave=false; warned=false; spawn_t=5.0; solo_show=0; solo_cr=[0.0,0.0]
+	players.clear(); enemies.clear(); structs.clear(); names.clear(); order.clear(); looted.clear(); boxes.clear(); saved_players.clear(); tree_hp.clear(); next_id=1; next_e=1; day=1; storm_in=420; storm_left=0; night_wave=false; warned=false; spawn_t=5.0; solo_show=0; solo_cr=[0.0,0.0]
 	pz={"gate":0.0,"gate_open":false,"cr":[false,false],"pattern":0,"brk":0,"show":false,"powered":false,"alarm":0.0}
 func start_host(load_save:bool)->void:
 	stop(); _build_world(); running=true; new_pattern()
 	var ok:=load_save and _load()
 	if not ok: _add_struct("stove",Transform3D(Basis(Vector3.UP,0),Vector3(-0.6,ter.pad_y["cabin"]+0.18,18.0)),{"fuel":420.0})
 	_add_player(1,Game.cfg.name,saved_players.get(Game.cfg.name,{})); multiplayer.multiplayer_peer.refuse_new_connections=false
-	hud.msg("Bleibt warm. Holz: Axt (Taste 2). Bauen: Taste B.",7)
+	hud.msg("Bleibt warm. Inventar: Tab. Bauen: B.",7)
 func _add_player(id:int,n:String,d:Dictionary)->void:
 	if players.has(id): return
 	if not order.has(id): order.append(id)
@@ -77,7 +78,7 @@ func _add_player(id:int,n:String,d:Dictionary)->void:
 	elif running:
 		hud.msg("%s ist dabei"%n,4)
 func _add_struct(ty:String,xf:Transform3D,o:={})->Structure:
-	var id:int=o.get("id",next_id); next_id=maxi(next_id,id+1); var s:=Structure.make(id,ty,xf); s.fuel=o.get("fuel",0.0); s.open=o.get("open",false); s.items=o.get("items",{}).duplicate(); s.hp=o.get("hp",s.hp); add_child(s); structs[id]=s; return s
+	var id:int=o.get("id",next_id); next_id=maxi(next_id,id+1); var s:=Structure.make(id,ty,xf); s.fuel=o.get("fuel",0.0); s.open=o.get("open",false); s.items=_slots(o.get("items",[]),ty); s.hp=o.get("hp",s.hp); add_child(s); structs[id]=s; return s
 func _struct_data()->Array:
 	var a:=[]
 	for s in structs.values(): a.append({"id":s.id,"type":s.type,"xf":s.transform,"hp":s.hp,"fuel":s.fuel,"open":s.open,"items":s.items})
@@ -92,7 +93,7 @@ func _struct_data()->Array:
 	while names.values().has(n): n+="*"
 	var en:=[]
 	for e in enemies.values(): en.append([e.id,e.position,e.rotation.y,e.dead,e.corpse==null])
-	order.append(id); s_full.rpc_id(id,{"hour":wx.hour,"storm":wx.storm_t,"temp":wx.temp,"day":day,"structs":_struct_data(),"trees":forest.gone.keys(),"looted":looted.keys(),"pz":pz,"names":names,"order":order,"enemies":en,"me":saved_players.get(n,{}),"myname":n})
+	order.append(id); s_full.rpc_id(id,{"hour":wx.hour,"storm":wx.storm_t,"temp":wx.temp,"day":day,"structs":_struct_data(),"trees":forest.gone.keys(),"looted":looted.keys(),"boxes":boxes,"pz":pz,"names":names,"order":order,"enemies":en,"me":saved_players.get(n,{}),"myname":n})
 	s_join.rpc(id,n,order)
 @rpc("authority","reliable") func s_refuse(t:String)->void: Game.fail(t)
 @rpc("authority","reliable") func s_full(d:Dictionary)->void:
@@ -100,11 +101,12 @@ func _struct_data()->Array:
 	for s in d.structs: _add_struct(s.type,s.xf,s)
 	for t in d.trees: forest.fell(t,Vector3.FORWARD,false)
 	for l in d.looted: _mark_looted(l,true)
+	boxes=d.boxes
 	for e in d.enemies:
 		var x:=_mk_enemy(e[0],e[1]); x.rotation.y=e[2]
 		if e[3]: x.die(false); if e[4]: x.looted()
 	running=true; for id in d.names: _add_player(id,d.names[id],{})
-	_add_player(multiplayer.get_unique_id(),d.myname,d.me); st.refresh(); get_tree().call_group("menu","queue_free"); hud.msg("Verbunden. Bleibt warm. Bauen: Taste B.",6)
+	_add_player(multiplayer.get_unique_id(),d.myname,d.me); st.refresh(); get_tree().call_group("menu","queue_free"); hud.msg("Verbunden. Bleibt warm. Inventar: Tab. Bauen: B.",6)
 @rpc("authority","call_local","reliable") func s_join(id:int,n:String,ord:Array)->void:
 	if not running or id==multiplayer.get_unique_id(): return
 	order=ord; _add_player(id,n,{})
@@ -122,13 +124,13 @@ func drop_player(id:int)->void: s_leave.rpc(id)
 @rpc("any_peer","call_remote","unreliable") func p_anim(n:String)->void: if running and players.has(sid()): players[sid()].anim(n)
 @rpc("any_peer","call_local","unreliable") func p_shot(a:Vector3,b:Vector3,n:Vector3,imp:bool)->void:
 	if not running: return
-	if sid()==multiplayer.get_unique_id(): Sfx.ui("shot",-3)
+	if sid()==multiplayer.get_unique_id(): Sfx.ui("shot",-4)
 	else:
 		Sfx.at("shot",a,10,120)
 	if is_host(): for e in enemies.values(): e.alert(a,75.0*(1.0-0.5*wx.storm))
 	var m:=MeshInstance3D.new(); var bx:=BoxMesh.new(); var L:=a.distance_to(b); if L>1.0: bx.size=Vector3(0.012,0.012,minf(L,14)); m.mesh=bx; var mt:=StandardMaterial3D.new(); mt.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED; mt.albedo_color=Color(1,0.85,0.55,0.55); mt.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA; m.material_override=mt; add_child(m); var dr:=(b-a).normalized(); m.look_at_from_position(a+dr*minf(L,14)/2,b,Vector3.UP if absf(dr.y)<0.95 else Vector3.RIGHT); var tw:=create_tween(); tw.set_parallel(); tw.tween_property(m,"global_position",b-dr*minf(L,14)/2,0.06); tw.tween_property(mt,"albedo_color:a",0.0,0.08); tw.chain().tween_callback(m.queue_free)
 	if imp: _puff(b,n)
-@rpc("any_peer","call_local","unreliable") func p_impact(p:Vector3,n:Vector3,s:String)->void: if running: _puff(p,n); Sfx.at(s,p,0,28)
+@rpc("any_peer","call_local","unreliable") func p_impact(p:Vector3,n:Vector3,s:String)->void: if running: _puff(p,n); Sfx.at(s,p,-5,22)
 func _puff(p:Vector3,n:Vector3)->void:
 	var g:=GPUParticles3D.new(); g.one_shot=true; g.amount=16; g.lifetime=0.7; g.explosiveness=1.0; var pm:=ParticleProcessMaterial.new(); pm.direction=n; pm.spread=38; pm.initial_velocity_min=0.8; pm.initial_velocity_max=2.8; pm.gravity=Vector3(0,-5,0); pm.scale_min=0.5; pm.scale_max=1.6; pm.color=Color(0.85,0.88,0.92,0.7); var q:=QuadMesh.new(); q.size=Vector2(0.11,0.11); var m:=StandardMaterial3D.new(); m.albedo_texture=load("res://assets/tex/puff.png"); m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA; m.vertex_color_use_as_albedo=true; m.billboard_mode=BaseMaterial3D.BILLBOARD_PARTICLES; m.billboard_keep_scale=true; q.material=m; g.process_material=pm; g.draw_pass_1=q; add_child(g); g.global_position=p+n*0.03; g.emitting=true; g.finished.connect(g.queue_free)
 @rpc("any_peer","call_local","reliable") func c_revive(id:int)->void: if is_host() and players.has(id): s_revive.rpc_id(id)
@@ -150,28 +152,78 @@ func roll(tab:String)->Dictionary:
 		"food": return {"food":randi_range(1,3),"cloth":randi_range(0,2)}
 		"cloth": return {"cloth":randi_range(3,6),"bandage":randi_range(0,1)}
 		"mil": return {"ammo":randi_range(5,10),"bandage":randi_range(0,2),"cloth":randi_range(0,2),"scrap":randi_range(1,3)}
-		"parka": return {"parka":1,"ammo":20,"scrap":8,"bandage":2}
+		"parka": return {"body3":maxi(2,players.size()),"ammo":40,"scrap":16,"bandage":4}
 	return {"scrap":randi_range(4,8),"ammo":randi_range(0,3)}
 func clean(d:Dictionary)->Dictionary:
 	for k in d.keys(): if d[k]<=0: d.erase(k)
 	return d
-@rpc("any_peer","call_local","reliable") func c_loot(i:int)->void:
-	if not is_host() or looted.has(i) or i<0 or i>=loot_acts.size(): return
-	s_looted.rpc(i,true); var it:=clean(roll(loot_acts[i].get_meta("tab")))
-	if it.has("parka"):
-		for id in players:
-			s_give.rpc_id(id,it)
-	else:
-		s_give.rpc_id(sid(),it)
 @rpc("authority","call_local","reliable") func s_looted(i:int,on:bool)->void: if running: _mark_looted(i,on)
 func _mark_looted(i:int,on:bool)->void:
 	if on: looted[i]=true
 	else:
-		looted.erase(i)
-@rpc("any_peer","call_local","reliable") func c_corpse(i:int)->void:
-	if not is_host() or not enemies.has(i) or enemies[i].corpse==null: return
-	s_corpse.rpc(i); s_give.rpc_id(sid(),clean({"cloth":randi_range(1,3),"ammo":randi_range(0,3),"scrap":randi_range(0,1),"food":1 if randf()<0.2 else 0}))
-@rpc("authority","call_local","reliable") func s_corpse(i:int)->void: if enemies.has(i): enemies[i].looted()
+		looted.erase(i); boxes.erase("l%d"%i)
+	for a in loot_acts[i].find_children("*","Act",true,false): a.hold=0.0 if on else 0.9
+
+# ---------- Behaelter ----------
+## Schluessel: l=Fundkiste, e=toter Gegner, s=gebaute Truhe oder abgelegter Beutel. Der Host fuehrt den Inhalt,
+## den Rucksack fuehrt jeder Spieler selbst. Wer etwas hineinlegt, hat es vorher aus dem Rucksack genommen.
+func box(k:String)->Array:
+	if k.begins_with("s"): var s:Structure=structs.get(int(k.substr(1))); return s.items if s else []
+	return boxes.get(k,[])
+func box_empty(k:String)->bool: return Bag.is_empty(box(k))
+func box_there(k:String)->bool:
+	var i:=int(k.substr(1))
+	match k.left(1):
+		"s": return structs.has(i) and structs[i].items.size()>0
+		"l": return i>=0 and i<loot_acts.size()
+		"e": return enemies.has(i) and enemies[i].dead
+	return false
+func _slots(a:Variant,ty:String)->Array:
+	if not ty in ["chest","sack"]: return []
+	return Bag.from_dict(a,Bag.BOX) if a is Dictionary else Bag.clean(a,Bag.BOX)	# Dictionary: Truhen aus 0.2
+func open_box(k:String)->void: c_open.rpc_id(1,k)
+@rpc("any_peer","call_local","reliable") func c_open(k:String)->void:
+	if not is_host() or not box_there(k): return
+	var i:=int(k.substr(1)); var by:=sid()
+	if k.begins_with("l"):
+		if not looted.has(i): boxes[k]=Bag.from_dict(clean(roll(loot_acts[i].get_meta("tab"))),Bag.BOX); s_looted.rpc(i,true)
+		elif not boxes.has(k): boxes[k]=Bag.empty(Bag.BOX)
+	elif k.begins_with("e") and not boxes.has(k):
+		boxes[k]=Bag.from_dict(clean({"cloth":randi_range(1,3),"ammo":randi_range(0,3),"scrap":randi_range(0,1),"food":1 if randf()<0.2 else 0}),Bag.BOX)
+	s_box.rpc(k,box(k)); s_open.rpc_id(by,k)
+@rpc("authority","call_local","reliable") func s_open(k:String)->void: if running and not local.downed: hud.open_box(k)
+@rpc("authority","call_local","reliable") func s_box(k:String,a:Array)->void:
+	if not running: return
+	var i:=int(k.substr(1))
+	if k.begins_with("s"):
+		if structs.has(i): structs[i].items=a
+	else:
+		boxes[k]=a; if k.begins_with("e") and Bag.is_empty(a) and enemies.has(i): enemies[i].looted()
+	hud.box_changed(k)
+func _box_done(k:String)->void:
+	s_box.rpc(k,box(k)); var i:=int(k.substr(1)); if k.begins_with("s") and structs.has(i) and structs[i].type=="sack" and box_empty(k): s_remove.rpc(i)
+## Hineinlegen in Fach to. Liegt dort etwas anderes, kommt es im Tausch ins Rucksackfach back.
+@rpc("any_peer","call_local","reliable") func c_put(k:String,to:int,id:String,n:int,back:int)->void:
+	if not is_host() or not Game.INFO.has(id) or n<1: return
+	var by:=sid(); var a:=box(k) if not k.begins_with("e") else []	# Tote verschwinden, dort nichts lagern
+	if a.is_empty(): s_back.rpc_id(by,id,n,back); return
+	if to>=0 and to<a.size() and a[to] and a[to].id!=id and back>=0: var o:Dictionary=a[to]; a[to]={}; s_back.rpc_id(by,o.id,o.n,back)
+	var r:=Bag.add(a,id,n,to); if r>0: s_back.rpc_id(by,id,r,back)
+	_box_done(k)
+@rpc("any_peer","call_local","reliable") func c_take(k:String,from:int,id:String,n:int,to:int)->void:
+	if not is_host(): return
+	var by:=sid(); var a:=box(k); if from<0 or from>=a.size() or a[from].get("id","")!=id: return
+	var g:=Bag.take_at(a,from,n); if g>0: s_back.rpc_id(by,id,g,to); _box_done(k)
+@rpc("any_peer","call_local","reliable") func c_shift(k:String,f:int,t:int,id:String,n:int)->void:
+	if not is_host(): return
+	var a:=box(k); if f>=0 and f<a.size() and a[f].get("id","")==id: Bag.move(a,f,t,n); s_box.rpc(k,a)
+@rpc("authority","call_local","reliable") func s_back(id:String,n:int,to:int)->void: if local: local.put(id,n,to); Sfx.ui("pickup",-10)
+@rpc("any_peer","call_local","reliable") func c_drop(id:String,n:int,p:Vector3)->void:
+	if not is_host() or not Game.INFO.has(id) or n<1 or not p.is_finite(): return
+	for s in structs.values():
+		if n>0 and s.type=="sack" and s.position.distance_to(p)<1.6: n=Bag.add(s.items,id,n); s_box.rpc("s%d"%s.id,s.items)
+	if n>0: var a:=Bag.empty(Bag.BOX); Bag.add(a,id,n); _sack(a,p)
+func _sack(a:Array,p:Vector3)->void: s_build.rpc({"id":next_id,"type":"sack","xf":Transform3D(Basis(Vector3.UP,randf()*TAU),p),"items":a})
 
 # ---------- Bauen ----------
 ## Rasterlogik fuer Vorschau und Host-Pruefung: liefert [Transform, Fehlertext]
@@ -211,7 +263,7 @@ func snap(ty:String,p:Vector3,yaw:float,hit:Dictionary)->Array:
 			if not found: err="Braucht mindestens eine Wand darunter"
 		_:
 			if hit.is_empty() or hit.normal.y<0.75: err="Braucht ebenen Boden"
-			for s in structs.values(): if not s.type in ["foundation","roof","wall","window","door"] and s.position.distance_to(p)<(0.9 if ty=="lantern" else 1.05): err="Kein Platz"
+			for s in structs.values(): if not s.type in ["foundation","roof","wall","window","door","sack"] and s.position.distance_to(p)<(0.9 if ty=="lantern" else 1.05): err="Kein Platz"
 	for s in structs.values(): if s.position.distance_to(xf.origin)<0.35 and _cls(s.type)==_cls(ty): err="Hier steht schon etwas"
 	return [xf,err]
 func _cls(t:String)->String: return "wall" if t in ["wall","window","door"] else t
@@ -220,31 +272,26 @@ func _wall_under(e:Transform3D)->bool:
 		if _cls(s.type)=="wall": var l:Vector3=e.affine_inverse()*s.position; if absf(l.y+3.0)<0.3 and maxf(absf(l.x),absf(l.z))<1.7: return true
 	return false
 @rpc("any_peer","call_local","reliable") func c_build(ty:String,xf:Transform3D)->void:
-	if not is_host() or not Build.DEFS.has(ty): return
+	if not is_host() or not Build.ORDER.has(ty): return
 	for s in structs.values(): if s.position.distance_to(xf.origin)<0.35 and _cls(s.type)==_cls(ty): s_give.rpc_id(sid(),Build.DEFS[ty].cost); return
 	if structs.size()>1500: s_give.rpc_id(sid(),Build.DEFS[ty].cost); s_msg.rpc_id(sid(),"Baulimit erreicht",3); return
 	s_build.rpc({"id":next_id,"type":ty,"xf":xf,"fuel":180.0 if ty=="campfire" else 0.0})
-@rpc("authority","call_local","reliable") func s_build(d:Dictionary)->void: if running: _add_struct(d.type,d.xf,d); Sfx.at("build",d.xf.origin,2,30)
+@rpc("authority","call_local","reliable") func s_build(d:Dictionary)->void: if running: _add_struct(d.type,d.xf,d); Sfx.at("pickup" if d.type=="sack" else "build",d.xf.origin,-5,24)
 @rpc("any_peer","call_local","reliable") func c_demolish(id:int)->void:
 	if not is_host() or not structs.has(id): return
 	var s:Structure=structs[id]; var b:={}; for k in Build.DEFS[s.type].cost: b[k]=int(ceil(Build.DEFS[s.type].cost[k]*0.5))
-	for k in s.items: b[k]=b.get(k,0)+s.items[k]
+	var c:=Bag.totals(s.items); for k in c: b[k]=b.get(k,0)+c[k]
 	s_give.rpc_id(sid(),clean(b)); s_remove.rpc(id)
 @rpc("authority","call_local","reliable") func s_remove(id:int)->void:
-	if structs.has(id): Sfx.at("chop1",structs[id].position,3,30,0.7); structs[id].queue_free(); structs.erase(id)
+	if structs.has(id): if structs[id].type!="sack": Sfx.at("chop1",structs[id].position,-3,24,0.7)
+	if structs.has(id): structs[id].queue_free(); structs.erase(id); hud.box_changed("s%d"%id)
 func hurt_struct(id:int,a:float)->void:
 	if not structs.has(id): return
-	structs[id].hp-=a; p_impact.rpc(structs[id].position+Vector3(0,1.2,0),Vector3.UP,"chop%d"%(randi()%3)); if structs[id].hp<=0: s_remove.rpc(id)
+	structs[id].hp-=a; p_impact.rpc(structs[id].position+Vector3(0,1.2,0),Vector3.UP,"chop%d"%(randi()%3)); if structs[id].hp<=0: var it:Array=structs[id].items; var at:Vector3=structs[id].position; s_remove.rpc(id); if not Bag.is_empty(it): _sack(it,at)
 @rpc("any_peer","call_local","reliable") func c_door(id:int)->void: if is_host() and structs.has(id): s_door.rpc(id,not structs[id].open)
 @rpc("authority","call_local","reliable") func s_door(id:int,o:bool)->void: if structs.has(id): structs[id].set_open(o)
 @rpc("any_peer","call_local","reliable") func c_fuel(id:int)->void: if is_host() and structs.has(id): s_fuel.rpc(id,minf(600,structs[id].fuel+(75.0 if structs[id].type=="campfire" else 110.0)))
 @rpc("authority","call_local","reliable") func s_fuel(id:int,f:float)->void: if structs.has(id): structs[id].set_fuel(f)
-## d>0: Spieler legt hinein (hat schon bezahlt), d<0: nimmt heraus
-@rpc("any_peer","call_local","reliable") func c_chest(id:int,k:String,d:int)->void:
-	if not is_host() or not structs.has(id) or not Game.ITEMS.has(k): return
-	var it:Dictionary=structs[id].items; var h:int=it.get(k,0); if d<0: d=-mini(h,-d); if d<0: s_give.rpc_id(sid(),{k:-d})
-	it[k]=h+d; s_chest.rpc(id,it)
-@rpc("authority","call_local","reliable") func s_chest(id:int,it:Dictionary)->void: if structs.has(id): structs[id].items=it; hud.chest_changed(id)
 
 # ---------- Gegner ----------
 func _mk_enemy(id:int,p:Vector3)->Enemy: var e:=Enemy.make(id,p); add_child(e); enemies[id]=e; next_e=maxi(next_e,id+1); return e
@@ -256,7 +303,7 @@ func _mk_enemy(id:int,p:Vector3)->Enemy: var e:=Enemy.make(id,p); add_child(e); 
 @rpc("authority","call_local","reliable") func e_die(id:int)->void:
 	if not enemies.has(id) or enemies[id].dead: return
 	enemies[id].die(); if is_host(): get_tree().create_timer(90).timeout.connect(func()->void: if is_host() and enemies.has(id): s_egone.rpc(id))
-@rpc("authority","call_local","reliable") func s_egone(id:int)->void: if enemies.has(id): enemies[id].queue_free(); enemies.erase(id)
+@rpc("authority","call_local","reliable") func s_egone(id:int)->void: if enemies.has(id): enemies[id].queue_free(); enemies.erase(id); boxes.erase("e%d"%id); hud.box_changed("e%d"%id)
 @rpc("any_peer","call_local","reliable") func c_hit(id:int,dmg:float,dir:Vector3)->void: if is_host() and enemies.has(id): enemies[id].take(clampf(dmg,0,200),dir,sid())
 func alive()->int:
 	var n:=0
@@ -345,7 +392,7 @@ func _process(d:float)->void:
 		if save_t<=0: save_t=15.0; c_save_me.rpc_id(1,local.data()); if is_host(): save_game()
 	wx.hour+=d*(1.0/60.0 if wx.dayl>0.05 else 1.0/36.0)
 	if not is_host(): return
-	if wx.hour>=24: wx.hour-=24; day+=1; for i in looted.keys(): if loot_acts[i].get_meta("tab")!="parka" and randf()<0.6: s_looted.rpc(i,false)
+	if wx.hour>=24: wx.hour-=24; day+=1; for i in looted.keys(): if loot_acts[i].get_meta("tab")!="parka" and box_empty("l%d"%i) and randf()<0.6: s_looted.rpc(i,false)
 	# Wetter
 	if storm_left>0:
 		storm_left-=d
@@ -371,9 +418,9 @@ func _process(d:float)->void:
 func save_game()->void:
 	if not is_host(): return
 	if local: saved_players[local.pname]=local.data()
-	var p:=pz.duplicate(true); p.cr=[false,false]; p.show=false; p.alarm=0.0
+	var p:=pz.duplicate(true); p.cr=[false,false]; p.show=false; p.alarm=0.0; var keep:={}; for k in boxes: if k.begins_with("l"): keep[k]=boxes[k]
 	var f:=FileAccess.open(Game.save_path()+".neu",FileAccess.WRITE); if f==null: return
-	f.store_var({"v":SAVE_V,"hour":wx.hour,"day":day,"structs":_struct_data(),"trees":forest.gone.keys(),"looted":looted.keys(),"pz":p,"players":saved_players,"storm_in":storm_in}); f.close()
+	f.store_var({"v":SAVE_V,"hour":wx.hour,"day":day,"structs":_struct_data(),"trees":forest.gone.keys(),"looted":looted.keys(),"boxes":keep,"pz":p,"players":saved_players,"storm_in":storm_in}); f.close()
 	DirAccess.rename_absolute(Game.save_path()+".neu",Game.save_path())
 func _load()->bool:
 	var f:=FileAccess.open(Game.save_path(),FileAccess.READ); if f==null: return false
@@ -381,5 +428,6 @@ func _load()->bool:
 	wx.hour=d.hour; day=d.day; pz=d.pz; storm_in=maxf(120,d.storm_in); saved_players=d.players
 	for s in d.structs: _add_struct(s.type,s.xf,s)
 	for t in d.trees: forest.fell(t,Vector3.FORWARD,false)
-	for l in d.looted: looted[l]=true
+	for l in d.looted: _mark_looted(l,true)
+	var bx:Dictionary=d.get("boxes",{}); for k in bx: boxes[k]=Bag.clean(bx[k],Bag.BOX)
 	st.refresh(); return true

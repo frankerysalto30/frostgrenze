@@ -13,7 +13,8 @@ var hp:=100.0
 var body:=36.9
 var wet:=0.0
 var stamina:=100.0
-var inv:={"wood":6,"scrap":0,"cloth":0,"ammo":10,"food":1,"bandage":1}
+var bag:=start_bag()	## 40 Faecher, die ersten 10 sind die Schnellleiste
+var sel:=0			## gewaehltes Fach der Schnellleiste
 var cloth:={"head":0,"body":0,"hands":0,"feet":0}
 var mag:=5
 var downed:=false
@@ -27,7 +28,7 @@ var heat:=0.0
 var cam:Camera3D
 var yaw:=0.0
 var pitch:=0.0
-var wpn:=1        # 1 Gewehr, 2 Axt
+var wpn:=1        # 1 Gewehr, 2 Axt, 0 nichts davon in der Hand
 var vm:={}
 var vmr:Node3D
 var aim:=0.0
@@ -105,15 +106,54 @@ func _setup_other()->void:
 	gun3=(load("res://assets/models/rifle.glb") as PackedScene).instantiate(); axe3=(load("res://assets/models/axe.glb") as PackedScene).instantiate()
 	for g in [gun3,axe3]: hum.hand.add_child(g); dress(g); for m in g.find_children("*","MeshInstance3D",true,false): m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	tag=Label3D.new(); tag.text=pname; tag.billboard=BaseMaterial3D.BILLBOARD_ENABLED; tag.position.y=2.12; tag.pixel_size=0.0032; tag.font_size=40; tag.outline_size=8; tag.modulate=Color(0.9,0.9,0.85,0.8); add_child(tag); net_pos=position
+static func start_bag()->Array:
+	var b:=Bag.empty(Bag.SIZE); var i:=0
+	for e in [["rifle",1],["axe",1],["bandage",1],["food",1]]: b[i]={"id":e[0],"n":e[1]}; i+=1
+	b[10]={"id":"wood","n":6}; b[11]={"id":"ammo","n":10}; return b
+func count(id:String)->int: return Bag.count(bag,id)
+func in_hand()->String: return bag[sel].get("id","")
+## Nach jeder Aenderung am Rucksack: Hand und Anzeige nachziehen
+func bag_changed()->void:
+	var w:int={"rifle":1,"axe":2}.get(in_hand(),0)
+	if w!=wpn:
+		wpn=w; if act_kind in ["reload","bolt","swing"]: act_kind=""
+		busy=0.35; act_kind="draw"
+	if vm.size(): show_weapon()
+	if World.hud and mine: World.hud.bag_changed()
+func select(i:int)->void:
+	if act_kind=="reload" or busy>0.5: return
+	set_build(-1); if i==sel: return
+	sel=i; bag_changed(); Sfx.ui("pickup",-16); World.hud.show_name(Bag.title(in_hand()) if in_hand()!="" else "")
+## Legt in den Rucksack; was nicht passt, faellt als Beutel zu Boden
+func put(id:String,n:int,want:=-1)->void:
+	var r:=Bag.add(bag,id,n,want,Bag.HOT)
+	if r>0: World.c_drop.rpc_id(1,id,r,drop_pos()); World.hud.msg("Der Rucksack ist voll. Der Rest liegt vor dir.",3)
+	bag_changed()
+func drop_pos()->Vector3:
+	var o:=position+Vector3(0,1.0,0); var f:=Vector3(0,0,-1).rotated(Vector3.UP,yaw); var w:=ray(o,f,1.1,1); var q:=o+f*(maxf(0.2,o.distance_to(w.position)-0.35) if w else 1.0); var r:=ray(q,Vector3.DOWN,3.0,1)
+	return r.position if r else position
+## Zieht Kleidung aus einem Fach an, das bisher Getragene kommt an dessen Stelle
+func wear(i:int)->bool:
+	var w:=Bag.wear(bag[i].get("id","")); if w.is_empty(): return false
+	var old:int=cloth[w[0]]; cloth[w[0]]=w[1]; bag[i]={"id":"%s%d"%[w[0],old],"n":1} if old>0 else {}
+	bag_changed(); Sfx.ui("pickup",-8); return true
+func take_off(s:String,to:int)->void:
+	if cloth[s]<1 or not bag[to].is_empty(): return
+	bag[to]={"id":"%s%d"%[s,cloth[s]],"n":1}; cloth[s]=0; bag_changed(); Sfx.ui("pickup",-8)
 func show_weapon()->void: for k in vm: vm[k].visible=(k==wpn and build_i<0)
 func insul()->float:
 	var s:=0.0
 	for k in cloth:
 		s+=Game.INSUL[k][cloth[k]]
 	return s
-func data()->Dictionary: return {"inv":inv,"cloth":cloth,"hp":hp,"body":body,"wet":wet,"mag":mag,"pos":position}
+func data()->Dictionary: return {"bag":bag,"sel":sel,"cloth":cloth,"hp":hp,"body":body,"wet":wet,"mag":mag,"pos":position}
 func load_data(d:Dictionary)->void:
-	for k in d.get("inv",{}): inv[k]=d.inv[k]
+	if d.has("bag"): bag=Bag.clean(d.bag,Bag.SIZE); sel=clampi(d.get("sel",0),0,Bag.HOT-1)
+	elif d.has("inv"):
+		# Spielstand aus 0.2: Mengen in Faecher einsortieren, Waffen dazulegen
+		bag=start_bag(); for i in range(2,Bag.SIZE): bag[i]={}
+		for k in ["bandage","food","wood","ammo","scrap","cloth"]: Bag.add(bag,k,int(d.inv.get(k,0)),-1,2 if k in ["bandage","food"] else Bag.HOT)
+	wpn={"rifle":1,"axe":2}.get(in_hand(),0); show_weapon()
 	cloth.merge(d.get("cloth",{}),true); hp=maxf(30,d.get("hp",100)); body=maxf(35.5,d.get("body",36.9)); wet=d.get("wet",0.0); mag=d.get("mag",5); if d.has("pos"): position=d.pos+Vector3(0,0.3,0)
 
 func _process(d:float)->void:
@@ -135,9 +175,8 @@ func _unhandled_input(e:InputEvent)->void:
 		elif e.button_index==MOUSE_BUTTON_RIGHT:
 			set_build(-1)
 		return
-	if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]: switch(3-wpn)
-	if e.is_action_pressed("w1"): switch(1)
-	if e.is_action_pressed("w2"): switch(2)
+	if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]: select(posmod(sel+(-1 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1),Bag.HOT))
+	for i in Bag.HOT: if e.is_action_pressed("slot%d"%i): select(i)
 	if e.is_action_pressed("reload"): reload()
 	if e.is_action_pressed("light"): torch=not torch; light.visible=torch; Sfx.ui("empty",-12)
 	if e.is_action_pressed("build"): set_build(-1 if build_i>=0 else 0)
@@ -146,9 +185,7 @@ func _unhandled_input(e:InputEvent)->void:
 	if e.is_action_pressed("eat"): eat()
 	if e.is_action_pressed("demolish") and build_i>=0: demolish()
 func switch(w:int)->void:
-	if act_kind=="reload" or busy>0.3: return
-	set_build(-1); if wpn!=w: wpn=w; busy=0.35; act_kind="draw"; Sfx.ui("pickup",-10)
-	show_weapon()
+	for i in Bag.HOT: if bag[i].get("id","")==("rifle" if w==1 else "axe"): select(i); return
 func _physics_process(d:float)->void:
 	if not mine: return
 	spawn_grace-=d; var mv:=Vector2.ZERO; var cold:=clampf((35.2-body)/3.0,0,1)
@@ -182,7 +219,7 @@ func _step_up(_d:float)->void:
 func ray(o:Vector3,dir:Vector3,l:float,mask:int)->Dictionary:
 	var q:=PhysicsRayQueryParameters3D.create(o,o+dir*l,mask,[get_rid()]); return get_world_3d().direct_space_state.intersect_ray(q)
 func footstep(v:float)->void:
-	var r:=ray(position+Vector3(0,0.3,0),Vector3.DOWN,0.8,1); var wood:bool=not r.is_empty() and r.collider.name!="Ground"; Sfx.at("%s%d"%["wood" if wood else "snow",randi()%(3 if wood else 4)],position,linear_to_db(v)-7.0,18.0)
+	var r:=ray(position+Vector3(0,0.3,0),Vector3.DOWN,0.8,1); var wood:bool=not r.is_empty() and r.collider.name!="Ground"; Sfx.at("%s%d"%["wood" if wood else "snow",randi()%(3 if wood else 4)],position,linear_to_db(v)-11.0,12.0)
 
 func _vitals(d:float)->void:
 	env_t-=d
@@ -224,28 +261,29 @@ func damage(a:float)->void:
 func revive()->void: if downed: downed=false; hp=35; body=maxf(body,34.5); spawn_grace=2.0; World.hud.msg("Du bist wieder auf den Beinen.",3)
 func respawn()->void:
 	downed=false; hp=70; body=36.5; wet=0; spawn_grace=4.0; velocity=Vector3.ZERO
-	for k in ["wood","scrap","cloth","ammo"]: inv[k]=int(ceil(inv[k]*0.5))
+	for k in ["wood","scrap","cloth","ammo"]: Bag.take(bag,k,count(k)/2)
+	bag_changed()
 	position=World.spawn_pos(); World.hud.msg("Du wachst in der Hütte auf. Die Hälfte deiner Vorräte ist verloren.",6)
-func heal()->void: if inv.bandage>0 and hp<98: inv.bandage-=1; hp=minf(100,hp+45); Sfx.ui("pickup"); World.hud.msg("Verband angelegt",2)
-func eat()->void: if inv.food>0: inv.food-=1; hp=minf(100,hp+15); body=minf(37.0,body+0.7); stamina=100; Sfx.ui("empty",-6); World.hud.msg("Konserve gegessen: +0,7 °C",2)
+func heal()->void: if count("bandage")>0 and hp<98: Bag.take(bag,"bandage",1); bag_changed(); hp=minf(100,hp+45); Sfx.ui("pickup"); World.hud.msg("Verband angelegt",2)
+func eat()->void: if count("food")>0: Bag.take(bag,"food",1); bag_changed(); hp=minf(100,hp+15); body=minf(37.0,body+0.7); stamina=100; Sfx.ui("empty",-6); World.hud.msg("Konserve gegessen: +0,7 °C",2)
 func give(it:Dictionary)->void:
 	var a:=PackedStringArray()
 	for k in it:
-		if k=="parka":
-			if cloth.body<3: cloth.body=3; a.append("Polar-Parka")
-			else: inv.cloth+=6; a.append("+6 Stoff")
-		else: inv[k]=inv.get(k,0)+it[k]; a.append("+%d %s"%[it[k],Game.ITEMS[k]])
+		if not Game.INFO.has(k): continue
+		put(k,it[k]); a.append("+%d %s"%[it[k],Bag.title(k)])
 	if a.size(): World.hud.toast(", ".join(a)); Sfx.ui("pickup",-4)
 func has(c:Dictionary)->bool:
 	for k in c:
-		if inv.get(k,0)<c[k]:
+		if count(k)<c[k]:
 			return false
 	return true
-func pay(c:Dictionary)->void: for k in c: inv[k]-=c[k]
+func pay(c:Dictionary)->void:
+	for k in c: Bag.take(bag,k,c[k])
+	bag_changed()
 func add_fuel(s:Structure)->void:
-	if inv.wood<1: World.hud.msg("Kein Holz. Mit der Axt (2) Bäume fällen.",3); return
+	if count("wood")<1: World.hud.msg("Kein Holz. Mit der Axt Bäume fällen.",3); return
 	if s.fuel>540: World.hud.msg("Mehr passt nicht hinein.",2); return
-	inv.wood-=1; World.c_fuel.rpc_id(1,s.id); Sfx.ui("wood1",-6)
+	pay({"wood":1}); World.c_fuel.rpc_id(1,s.id); Sfx.ui("wood1",-6)
 
 func _interact(d:float)->void:
 	if lock or downed: target=null; release(); World.hud.prompt("",0); return
@@ -304,19 +342,27 @@ func _view(d:float)->void:
 		if act_kind=="bolt": var k:=sin(clampf((0.95-busy)/0.95,0,1)*PI); rot.z-=k*0.22; rot.x-=k*0.05; p+=Vector3(-0.01,-0.03,0.05)*k
 		if act_kind=="reload": var k:=smoothstep(0,0.25,2.3-busy)*smoothstep(0,0.3,busy); rot+=Vector3(0.35,0.35,-0.55)*k; p+=Vector3(-0.05,-0.06+sin(t*7)*0.008,0.05)*k
 		if fs>WALK+0.6 and aim<0.1: rot+=Vector3(-0.16,0.42,0.12); p+=Vector3(-0.03,-0.06,0.02)
-	else:
+	elif wpn==2:
 		if act_kind=="swing":
 			var q:=1.0-busy/0.72; var wind_up:=smoothstep(0.0,0.30,q)*(1.0-smoothstep(0.30,0.46,q)); var hit:=smoothstep(0.30,0.46,q)*(1.0-smoothstep(0.55,1.0,q))
 			rot+=Vector3(0.62,-0.20,-0.30)*wind_up+Vector3(-1.05,0.35,0.40)*hit; p+=Vector3(0.05,0.12,0.10)*wind_up+Vector3(-0.17,-0.05,-0.14)*hit
 			if q>0.40 and not swing_hit: swing_hit=true; _axe_hit()
 	if act_kind=="draw": p.y-=0.35*busy/0.35
 	rot.x-=wall_near*0.75; p+=Vector3(0,-0.05,0.16)*wall_near
-	var h:Node3D=vm[wpn]; h.position=h.position.lerp(p,minf(1,d*18)); h.rotation=h.rotation.lerp(rot,minf(1,d*18)); muzzle.light_energy=lerpf(muzzle.light_energy,0,minf(1,d*22))
+	muzzle.light_energy=lerpf(muzzle.light_energy,0,minf(1,d*22)); if wpn==0: return
+	var h:Node3D=vm[wpn]; h.position=h.position.lerp(p,minf(1,d*18)); h.rotation=h.rotation.lerp(rot,minf(1,d*18))
 func attack()->void:
 	if wpn==1:
 		if mag>0: shoot()
-		elif inv.ammo>0: reload()
+		elif count("ammo")>0: reload()
 		else: busy=0.4; Sfx.ui("empty"); World.hud.msg("Keine Patronen mehr",2)
+	elif wpn==0:
+		busy=0.5
+		match in_hand():
+			"food": eat()
+			"bandage": heal()
+			"wood","scrap","cloth": World.hud.msg("Bauen mit B",2)
+			_: if in_hand()!="": wear(sel)
 	elif stamina>5:
 		busy=0.72; act_kind="swing"; swing_hit=false; stamina-=7; Sfx.ui("swing",-6); World.p_anim.rpc("swing")
 func shoot()->void:
@@ -336,9 +382,9 @@ func _axe_hit()->void:
 		if r.collider.has_meta("tree"): World.c_chop.rpc_id(1,r.collider.get_meta("tree"),f)
 		World.p_impact.rpc(r.position,r.normal,"chop%d"%(randi()%3) if r.collider.has_meta("tree") or r.collider.has_meta("st") else "hit")
 func reload()->void:
-	if wpn!=1 or mag>=GUN_MAG or inv.ammo<=0 or busy>0: return
+	if wpn!=1 or mag>=GUN_MAG or count("ammo")<=0 or busy>0: return
 	busy=2.3; act_kind="reload"; Sfx.ui("reload",-5)
-func _reloaded()->void: var n:=mini(GUN_MAG-mag,inv.ammo); mag+=n; inv.ammo-=n
+func _reloaded()->void: var n:=Bag.take(bag,"ammo",GUN_MAG-mag); mag+=n; bag_changed()
 
 # ---------- Bauen ----------
 func set_build(i:int)->void:

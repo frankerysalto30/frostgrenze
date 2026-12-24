@@ -1,13 +1,19 @@
+import sys
 import numpy as np
 from scipy.signal import butter,sosfilt,fftconvolve
 from scipy.io import wavfile
-SR=32000; rng=np.random.default_rng(7); O="/home/user/game/assets/sfx/"
+SR=32000; rng=np.random.default_rng(7); O=sys.argv[1]+"/assets/sfx/"
 def n(t): return rng.standard_normal(int(SR*t))
 def f(x,k,c,o=2): return sosfilt(butter(o,c,k,fs=SR,output='sos'),x)
 def bp(x,a,b,o=2): return f(x,'band',[a,b],o)
 def T(t): return np.arange(int(SR*t))/SR
 def ex(t,tau): return np.exp(-T(t)/tau)
+# Obergrenze der Hoehen je Geraeusch (Hz) und sanftes Einschwingen, damit nichts schrill oder stechend klingt
+CUT=dict(shot=3200,bolt=2600,reload=2600,empty=2200,swing=1100,hit=900,treefall=1800,crank=1500,breaker=1500,alarm=1100,power=1200,pickup=1300,build=1300,shiver=1500,fire=2600,wind=900,storm=1100,scream=1500,hurt=1200,die=1300,door=900)
 def save(name,x,peak=.8):
+    c=CUT.get(name) or CUT.get(name.rstrip("0123456789")) or {"snow":1100,"chop":900,"wood":700,"growl":1400}.get(name.rstrip("0123456789"),2000)
+    x=sosfilt(butter(3,c,'low',fs=SR,output='sos'),np.asarray(x,float))
+    if name not in("wind","storm","fire"): k=int(SR*.004); x[:k]*=np.linspace(0,1,k)
     x=np.asarray(x,float); x=x/np.abs(x).max()*peak; wavfile.write(O+name+".wav",SR,(x*32767).astype(np.int16))
 def loop(x,fade=1.0):
     k=int(SR*fade); a=x[:-k].copy(); w=np.linspace(0,1,k); a[:k]=x[:k]*np.sqrt(w)+x[-k:]*np.sqrt(1-w); return a
@@ -33,20 +39,19 @@ def seq(t,ev):
     for at,y,g in ev: i=int(at*SR); y=y[:len(x)-i]; x[i:i+len(y)]+=y*g
     return x
 c1=click([(2100,1),(3300,.7),(5100,.4)]); c2=click([(1500,1),(2700,.8)]); sl=bp(n(.12),1500,6000)*np.hanning(int(SR*.12))*.5
-save("bolt",seq(.75,[(.02,c1,1),(.10,sl,1),(.24,c2,1.2),(.42,sl,1),(.55,c2,1),(.62,c1,1.2)]),.5)
-save("reload",seq(2.0,[(.1,c1,1),(.2,sl,1),(.5,c2,.7),(.8,c2,.8),(1.1,c2,.7),(1.4,c2,.8),(1.7,sl,1),(1.85,c1,1.3)]),.5)
-save("empty",click([(2600,1),(4100,.6)]),.4)
+save("bolt",seq(.75,[(.02,c1,1),(.10,sl,1),(.24,c2,1.2),(.42,sl,1),(.55,c2,1),(.62,c1,1.2)]),.3)
+save("reload",seq(2.0,[(.1,c1,1),(.2,sl,1),(.5,c2,.7),(.8,c2,.8),(1.1,c2,.7),(1.4,c2,.8),(1.7,sl,1),(1.85,c1,1.3)]),.3)
+save("empty",click([(2600,1),(4100,.6)]),.25)
 save("swing",bp(n(.32),500,2200)*np.hanning(int(SR*.32))**2,.35)
 for i in range(3):
     save(f"chop{i}",np.tanh((bp(n(.35),250,1800)*ex(.35,.03)*2+np.sin(2*np.pi*(170+20*i)*T(.35))*ex(.35,.05)*1.5+f(n(.35),'high',3000)*ex(.35,.01))),.7)
 save("hit",f(n(.3),'low',900)*ex(.3,.04)*2+np.sin(2*np.pi*80*T(.3))*ex(.3,.06),.8)
 cr=seq(3,[(t,f(n(.08),'band',[400,4500])*ex(.08,.015),g) for t,g in zip(np.sort(rng.uniform(0,1.4,40)),rng.uniform(.2,1,40))]); cr+=seq(3,[(1.6,f(n(1.2),'low',500)*ex(1.2,.18),3.5),(1.6,bp(n(1.2),500,4000)*ex(1.2,.25),.8)])
 save("treefall",cr,.8)
+# Schritt im Schnee: weiches, dumpfes Eindruecken mit feinem Knirschen darunter
 for i in range(4):
-    x=np.zeros(int(SR*.42)); 
-    for _ in range(150):
-        p=int(np.clip(rng.normal(.13+.11*(rng.random()<.5),.05),0.005,.38)*SR); L=rng.integers(60,420); L=min(L,len(x)-p); x[p:p+L]+=rng.uniform(.1,1)*bp(n(.05),700,rng.uniform(2500,6000))[:L]*np.exp(-np.arange(L)/(L/4))
-    save(f"snow{i}",x+f(n(.42),'low',250)*np.hanning(len(x))*.5,.45)
+    t=T(.38); press=np.interp(t,[0,.05,.14,.24,.38],[0,1,.55,.35,0])**1.5; g=np.repeat(rng.uniform(.35,1,len(t)//180+1),180)[:len(t)]; g=f(g,'low',90)
+    save(f"snow{i}",bp(n(.38),160,520)*press*1.0+bp(n(.38),450,1000)*press*g*.55,.35)
 for i in range(3): save(f"wood{i}",f(n(.25),'low',500+80*i)*ex(.25,.03)*2+np.sin(2*np.pi*(95+12*i)*T(.25))*ex(.25,.05)+click([(700,.2)],.25,.01)*.1,.5)
 def growl(t,f0,sh):
     env=np.interp(T(t),[0,t*.15,t*.6,t],[0,1,.7,0]); fr=f0*(1+sh*np.sin(2*np.pi*T(t)/t*1.3))*(1+.05*slow(t,18,-1,1)); ph=np.cumsum(fr)/SR

@@ -82,7 +82,7 @@ func setup(ter:Terrain)->void:
 		var sm2:=MeshInstance3D.new(); var bx:=BoxMesh.new(); bx.size=Vector3(1.3,0.06,0.14); sm2.mesh=bx; sm2.position=p; sm2.material_override=Mats.get_m("lamp_off"); add_child(sm2); strips.append(sm2)
 		var ol:=OmniLight3D.new(); ol.position=p-Vector3(0,0.25,0); ol.light_color=Color(0.86,0.94,1.0); ol.light_energy=1.7; ol.omni_range=7.5; ol.shadow_enabled=true; ol.visible=false; add_child(ol); lights.append(ol)
 	alarm=OmniLight3D.new(); alarm.light_color=Color(1,0.12,0.06); alarm.omni_range=9; alarm.light_energy=0.9; alarm.position=Vector3(0,2.7,1.5); alarm.shadow_enabled=true; add_child(alarm)
-	gate_snd=AudioStreamPlayer3D.new(); gate_snd.stream=Sfx.loop("door"); gate_snd.unit_size=6; gate_snd.position=Vector3(0,1.5,5); add_child(gate_snd)
+	gate_snd=AudioStreamPlayer3D.new(); gate_snd.stream=Sfx.loop("door"); gate_snd.unit_size=6; gate_snd.max_db=-3.0; gate_snd.bus="Effekte"; gate_snd.position=Vector3(0,1.5,5); add_child(gate_snd)
 	refresh()
 func door_leaf(w:float,h:float)->Node3D:
 	var g:=Geo.new(); g.box("rust_in",Vector3(0,h/2,0),Vector3(w,h,0.16)); g.box("rust",Vector3(0,h/2,0.085),Vector3(w-0.05,h-0.05,0.02),Vector3.ZERO,false)

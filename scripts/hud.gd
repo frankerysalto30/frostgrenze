@@ -27,8 +27,7 @@ var toast_t:=0.0
 var hm_t:=0.0
 var hm_head:=false
 var mode:=""
-var chest_id:=0
-var bench:=false
+var inv:InvUI
 const DIM:=Color(0.80,0.82,0.82,0.92)
 static func style(c:Color,pad:=0)->StyleBoxFlat: var s:=StyleBoxFlat.new(); s.bg_color=c; s.set_content_margin_all(pad); s.set_corner_radius_all(2); return s
 func lab(sz:int,col:=DIM)->Label: var l:=Label.new(); l.add_theme_font_size_override("font_size",sz); l.add_theme_color_override("font_color",col); l.add_theme_color_override("font_shadow_color",Color(0,0,0,0.75)); l.add_theme_constant_override("shadow_offset_x",1); l.add_theme_constant_override("shadow_offset_y",1); l.add_theme_constant_override("shadow_outline_size",4); l.mouse_filter=Control.MOUSE_FILTER_IGNORE; return l
@@ -44,10 +43,11 @@ func _ready()->void:
 	l_ammo=lab(34); l_ammo.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT; place(l_ammo,Control.PRESET_BOTTOM_RIGHT,Rect2(-340,-110,304,44)); l_inv=lab(15); l_inv.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT; place(l_inv,Control.PRESET_BOTTOM_RIGHT,Rect2(-640,-60,604,24))
 	l_clock=lab(15); place(l_clock,Control.PRESET_TOP_LEFT,Rect2(36,28,420,24)); l_goal=lab(15); place(l_goal,Control.PRESET_TOP_LEFT,Rect2(36,56,420,120))
 	l_prompt=lab(19,Color(0.95,0.95,0.92)); l_prompt.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; place(l_prompt,Control.PRESET_CENTER,Rect2(-320,62,640,28)); p_bar=bar(Color(0.9,0.9,0.85)); place(p_bar,Control.PRESET_CENTER,Rect2(-90,96,180,5)); p_bar.max_value=1; p_bar.step=0.001
-	l_msg=lab(24,Color(0.95,0.93,0.88)); l_msg.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; l_msg.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; place(l_msg,Control.PRESET_CENTER_TOP,Rect2(-440,120,880,70)); l_toast=lab(18,Color(0.86,0.90,0.78)); l_toast.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; place(l_toast,Control.PRESET_CENTER_BOTTOM,Rect2(-400,-170,800,26))
-	l_build=lab(18); l_build.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; place(l_build,Control.PRESET_CENTER_BOTTOM,Rect2(-480,-132,960,100)); l_build.visible=false
+	l_msg=lab(24,Color(0.95,0.93,0.88)); l_msg.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; l_msg.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; place(l_msg,Control.PRESET_CENTER_TOP,Rect2(-440,120,880,70)); l_toast=lab(18,Color(0.86,0.90,0.78)); l_toast.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; place(l_toast,Control.PRESET_CENTER_BOTTOM,Rect2(-400,-152,800,26))
+	l_build=lab(18); l_build.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; place(l_build,Control.PRESET_CENTER_BOTTOM,Rect2(-480,-262,960,100)); l_build.visible=false
 	cross=Control.new(); cross.mouse_filter=Control.MOUSE_FILTER_IGNORE; place(cross,Control.PRESET_CENTER,Rect2(0,0,0,0)); cross.draw.connect(_draw_cross); compass=Control.new(); compass.mouse_filter=Control.MOUSE_FILTER_IGNORE; compass.clip_contents=true; place(compass,Control.PRESET_CENTER_TOP,Rect2(-260,22,520,40)); compass.draw.connect(_draw_compass)
 	panel=PanelContainer.new(); panel.add_theme_stylebox_override("panel",style(Color(0.045,0.052,0.058,0.94),26)); root.add_child(panel); panel.visible=false; pbox=VBoxContainer.new(); pbox.add_theme_constant_override("separation",8); panel.add_child(pbox)
+	inv=InvUI.new(self); root.add_child(inv); root.move_child(inv,panel.get_index())
 	Game.net_info.connect(func(_i:String)->void: if mode=="menu": open_menu())
 func _draw_cross()->void:
 	var p:=World.local; if p==null or mode!="": return
@@ -83,9 +83,10 @@ func _process(d:float)->void:
 	l_temp.text=("%.1f °C %s"%[p.body,tr]).replace(".",","); l_temp.add_theme_color_override("font_color",Color(0.90,0.90,0.87) if p.body>35.5 else (Color(0.62,0.80,1.0) if p.body>33 else Color(0.45,0.62,1.0)))
 	l_feel.text="Gefühlt %d °C   Außen %d °C%s"%[roundi(p.feels),roundi(World.wx.temp),"   Windgeschützt" if p.shelter>0.8 else ("   Sturm!" if World.wx.storm>0.5 else "")]
 	b_body.value=p.body; b_hp.value=p.hp; b_st.value=p.stamina; b_wet.value=p.wet
-	l_ammo.text="%d / %d"%[p.mag,p.inv.ammo] if p.wpn==1 else "Axt"; l_inv.text="Holz %d   Schrott %d   Stoff %d   Konserven %d [G]   Verbände %d [H]"%[p.inv.wood,p.inv.scrap,p.inv.cloth,p.inv.food,p.inv.bandage]
+	l_ammo.text="%d / %d"%[p.mag,p.count("ammo")] if p.wpn==1 else ""; l_inv.visible=p.build_i>=0; if l_inv.visible: l_inv.text="Holz %d   Schrott %d"%[p.count("wood"),p.count("scrap")]
 	l_clock.text="Tag %d   %02d:%02d Uhr"%[World.day,int(World.wx.hour),int(fmod(World.wx.hour,1.0)*60)]; l_goal.text=_goals(p)
 	post.set_shader_parameter("frost",clampf((36.0-p.body)/4.0,0,1)); post.set_shader_parameter("hurt",maxf(p.hurt_fx,clampf((30-p.hp)/60.0,0,0.5))); post.set_shader_parameter("grey",clampf((35-p.hp)/50.0,0,0.6) if not p.downed else 0.9)
+	if p.downed and mode=="inv": close()
 	if p.downed: l_prompt.text="Am Boden. Erwachen in der Hütte in %d s"%ceili(p.down_t); p_bar.visible=false
 	if p.build_i>=0:
 		var t:String=Build.ORDER[p.build_i]; var df=Build.DEFS[t]; l_build.text="◄  %s  ►\n%s   |   %s\nLinksklick bauen   Mausrad wechseln   Q drehen   X abreißen   B schließen%s"%[df.name,Build.cost_text(df.cost),df.info,"\n"+p.ghost_msg if p.ghost_msg!="" else ""]; l_build.add_theme_color_override("font_color",DIM if p.ghost_ok else Color(1.0,0.6,0.5))
@@ -102,14 +103,16 @@ func _unhandled_input(e:InputEvent)->void:
 	if e.is_action_pressed("menu"):
 		if mode!="": close()
 		else: open_menu()
+	elif e.is_action_pressed("use") and mode=="inv": close()
 	elif e.is_action_pressed("inv"):
 		if mode!="": close()
 		else: open_inv(false)
 	else: return
 	get_viewport().set_input_as_handled()
-func close()->void: mode=""; panel.visible=false; World.local.lock=false; Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+func close()->void: mode=""; inv.shut(); panel.visible=false; World.local.lock=false; Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+func _lock(m:String)->void: mode=m; World.local.lock=true; World.local.release(); Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 func _open(m:String,title:String)->void:
-	mode=m; World.local.lock=true; World.local.release(); Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+	_lock(m); inv.shut()
 	for c in pbox.get_children(): pbox.remove_child(c); c.queue_free()
 	var t:=lab(26); t.text=title; pbox.add_child(t); panel.visible=true; _center.call_deferred()
 func _center()->void: panel.reset_size(); panel.position=(root.size-panel.size)/2
@@ -125,28 +128,18 @@ func row(a:Array)->HBoxContainer:
 		else:
 			h.add_child(x)
 	pbox.add_child(h); return h
-func craft(c:Dictionary,f:Callable)->void: var p:=World.local; if p.has(c): p.pay(c); f.call(); Sfx.ui("build",-8); open_inv(bench)
-func open_inv(b:bool)->void:
-	bench=b; _open("inv","Werkbank" if b else "Ausrüstung"); var p:=World.local
-	for s in Game.SLOTS:
-		var lv:int=p.cloth[s]; var a:Array=["%s: %s"%[Game.SLOTS[s],Game.CLOTHES[s][lv]]]
-		if lv<Game.CRAFT_CLOTH[s].size(): var c:Dictionary=Game.CRAFT_CLOTH[s][lv]; a.append(btn("%s nähen (%s)"%[Game.CLOTHES[s][lv+1],Build.cost_text(c)],func()->void: craft(c,func()->void: p.cloth[s]+=1),b and p.has(c)))
-		row(a)
-	row(["Wärmeschutz gesamt: "+("%.1f"%p.insul()).replace(".",",")])
-	row(["6 Patronen",btn("Herstellen (3 Schrott)",func()->void: craft({"scrap":3},func()->void: p.inv.ammo+=6),b and p.has({"scrap":3}))]); row(["1 Verband",btn("Herstellen (2 Stoff)",func()->void: craft({"cloth":2},func()->void: p.inv.bandage+=1),p.has({"cloth":2}))])
-	if not b: row(["Kleidung und Patronen gehen nur an der Werkbank (B, dann Werkbank)."])
-	pbox.add_child(btn("Schließen (Tab)",close))
-func open_chest(s:Structure)->void:
-	chest_id=s.id; _open("chest","Truhe"); var p:=World.local
-	for k in Game.ITEMS:
-		var c:int=s.items.get(k,0); var h:int=p.inv.get(k,0)
-		row(["%s: %d dabei, %d in der Truhe"%[Game.ITEMS[k],h,c],btn("5 hinein",func()->void: _put(k,mini(5,h)),h>0),btn("Alles hinein",func()->void: _put(k,h),h>0),btn("5 heraus",func()->void: World.c_chest.rpc_id(1,chest_id,k,-5),c>0),btn("Alles heraus",func()->void: World.c_chest.rpc_id(1,chest_id,k,-c),c>0)])
-	pbox.add_child(btn("Schließen (Tab)",close))
-func _put(k:String,n:int)->void: if n>0: World.local.inv[k]-=n; World.c_chest.rpc_id(1,chest_id,k,n)
-func chest_changed(id:int)->void: if mode=="chest" and id==chest_id: open_chest(World.structs[id])
+func open_inv(b:bool)->void: _window(); inv.show_open("",b)
+func open_box(k:String)->void: if mode in ["","inv"]: _window(); inv.show_open(k,false)
+func _window()->void: _lock("inv"); panel.visible=false
+func box_changed(k:String)->void:
+	if mode!="inv" or inv.box!=k: return
+	if World.box(k).is_empty(): close()
+	else: inv.refresh()
+func bag_changed()->void: if inv: inv.refresh()
+func show_name(t:String)->void: inv.show_name(t)
 func open_menu()->void:
 	_open("menu","Pause (das Spiel läuft weiter)")
 	if multiplayer.is_server():
 		var l:=lab(16); l.text="Mitspieler im selben Netzwerk/VPN geben ein: %s\n%s"%["  oder  ".join(Game.local_ips()),"Über das Internet: "+Game.ext_ip if Game.ext_ip!="" else "Internet: Port %d (UDP) nicht automatisch geöffnet, siehe Anleitung"%Game.PORT]; pbox.add_child(l)
-	Settings.add(pbox); var k:=lab(15,Color(0.7,0.73,0.73)); k.text="WASD laufen   Umschalt rennen   Leertaste springen   E benutzen   Linksklick angreifen   Rechtsklick zielen\nR nachladen   1/2 Waffe   F Lampe   B bauen   Tab Ausrüstung   G essen   H verbinden"; pbox.add_child(k)
+	Settings.add(pbox); var k:=lab(15,Color(0.7,0.73,0.73)); k.text="WASD laufen   Umschalt rennen   Leertaste springen   E benutzen   Linksklick angreifen   Rechtsklick zielen\nR nachladen   Mausrad oder 1 bis 0 Schnellleiste   F Lampe   B bauen   Tab Inventar   G essen   H verbinden"; pbox.add_child(k)
 	pbox.add_child(btn("Weiter (Esc)",close)); pbox.add_child(btn("Speichern und zum Hauptmenü" if multiplayer.is_server() else "Zum Hauptmenü",func()->void: World.c_save_me.rpc_id(1,World.local.data()); await get_tree().create_timer(0.2).timeout; Game.leave()))

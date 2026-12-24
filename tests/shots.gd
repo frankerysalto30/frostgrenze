@@ -40,8 +40,9 @@ func run()->void:
 				var q:=Player.new(); q.pid=50+i; q.pname="Test"; w.add_child(q); q.position=w.ter.at(9.2-i*1.3,40.5); q.net_pos=q.position; q.wpn=1+i; q.net_speed=0.0; q.cloth={"head":1+i,"body":2+i,"hands":1,"feet":1}; q.hum.player_look(q.cloth,q.color)
 			c.fov=48; c.look_at_from_position(w.ter.at(12,35.8,1.65),w.ter.at(12.3,40.5,1.0)); c.current=true
 		elif n=="hud1": w.hud.visible=true; p.vmr.visible=true; p.cam.current=true; w.wx.hour=13; w.wx.storm=0.9; w.wx.storm_t=1.0; p.position=w.ter.at(8,36,0.1); p.yaw=0.5; p.pitch=0.0; p.body=33.2; p.set_physics_process(true); w.hud.msg("Der Wind dreht. Ein Schneesturm zieht auf, sucht Schutz!",99)
-		elif n=="hud2": w.hud.visible=true; p.cam.current=true; w.wx.storm=0; w.wx.storm_t=0; w.wx.hour=11; p.body=36.8; p.inv.cloth=12; p.inv.wood=40; w.hud.open_inv(true)
-		elif n=="hud3": w.hud.visible=true; w.hud.close(); p.cam.current=true; p.vmr.visible=true; w.wx.hour=11; p.position=w.ter.at(12,40,0.1); p.yaw=PI*0.9; p.pitch=-0.35; p.set_physics_process(true); p.inv.wood=40; p.set_build(1)
+		elif n=="hud2": w.hud.visible=true; p.cam.current=true; w.wx.storm=0; w.wx.storm_t=0; w.wx.hour=11; p.body=36.8; p.put("cloth",12); p.put("wood",40); p.put("body2",1); w.hud.open_inv(true)
+		elif n=="hud3": w.hud.visible=true; w.hud.close(); p.cam.current=true; p.vmr.visible=true; w.wx.hour=11; p.position=w.ter.at(12,40,0.1); p.yaw=PI*0.9; p.pitch=-0.35; p.set_physics_process(true); p.put("wood",40); p.set_build(1)
+		elif n=="inv": w.hud.visible=true; p.cam.current=true; p.cloth={"head":1,"body":1,"hands":0,"feet":2}; p.put("scrap",23); p.put("ammo",70); p.put("cloth",12); p.put("body2",1); p.put("hands2",1); w.open_box("l3")
 		elif n=="hud4": w.hud.visible=true; p.set_build(-1); w.hud.open_menu()
 		await fr(int(Game.args.get("fr","14"))); await snap(n)
 	get_tree().quit()

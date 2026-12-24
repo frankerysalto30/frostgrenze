@@ -39,10 +39,18 @@ ZUSAMMEN SPIELEN
 STEUERUNG
   WASD laufen            Umschalt rennen        Leertaste springen
   Linksklick angreifen   Rechtsklick zielen     R nachladen
-  1 Gewehr   2 Axt       F Lampe                E benutzen (oft halten)
-  G essen                H verbinden            Tab Ausrüstung
+  Mausrad oder 1 bis 0   Fach der Schnellleiste wählen
+  F Lampe                E benutzen (oft halten)
+  G essen                H verbinden            Tab Inventar
   B bauen: Mausrad wählt das Teil, Q dreht, Linksklick baut, X reißt ab
   Esc Menü (das Spiel läuft dabei weiter)
+
+  Im Inventar: Gegenstände ziehen oder anklicken und wieder ablegen.
+  Rechtsklick nimmt die halbe Menge oder zieht Kleidung an. Umschalt+Klick
+  schiebt schnell hinüber, zum Beispiel aus der Kiste in den Rucksack. Eine
+  Zahl legt den Gegenstand unter der Maus in dieses Schnellfach. Außerhalb des
+  Fensters abgelegt fällt er als Beutel zu Boden, auch für Mitspieler.
+  Essen und Verbände könnt ihr auch in die Hand nehmen und per Linksklick nutzen.
 
 
 SO ÜBERLEBT IHR

@@ -49,11 +49,11 @@ func run()->void:
 	if part in ["all","fight"]:
 		p.hp=100; p.position=w.ter.at(9,40,0.2); p.set_build(-1); await wait(1); w.spawn_enemy(w.ter.at(9,55)); await wait(0.2); var e:Enemy=w.enemies.values()[-1]; e.alert(p.position,99); p.spawn_grace=0; var t=0.0
 		while p.hp>80 and t<25: await wait(0.2); t+=0.2
-		ok(p.hp<=87,"Gegner findet und trifft Spieler (HP %d nach %.0f s)"%[p.hp,t]); p.hp=100; p.wpn=1; p.mag=5; p.busy=0; p.aim=1.0
+		ok(p.hp<=87,"Gegner findet und trifft Spieler (HP %d nach %.0f s)"%[p.hp,t]); p.hp=100; p.switch(1); p.mag=5; p.busy=0; p.aim=1.0
 		for k in 5:
 			if e.dead: break
 			var o=p.cam.global_position; var v=(e.global_position+Vector3(0,1.25,0))-o; p.yaw=atan2(-v.x,-v.z); p.pitch=atan2(v.y,Vector2(v.x,v.z).length()); await wait(0.05); p.busy=0; p.velocity=Vector3.ZERO; p.recoil=0; p._view(0.0); p.shoot(); await wait(1.0)
-		ok(e.dead,"Gewehr tötet Gegner"); w.spawn_enemy(p.position+Vector3(0,0,3)); await wait(0.1); e=w.enemies.values()[-1]
+		ok(e.dead,"Gewehr tötet Gegner"); await wait(1.5); p.switch(2); ok(p.wpn==2 and p.sel==1,"Axt über Schnellleiste"); w.spawn_enemy(p.position+Vector3(0,0,3)); await wait(0.1); e=w.enemies.values()[-1]
 		for k in 6:
 			if e.dead: break
 			var v=e.global_position-p.position; p.yaw=atan2(-v.x,-v.z); p.pitch=-0.2; p.hp=100; p.position=p.position.lerp(e.global_position-v.normalized()*1.3,1.0); await wait(0.1); p._axe_hit(); await wait(0.4)
@@ -61,4 +61,33 @@ func run()->void:
 		# Struktur blockiert, wird angegriffen
 		var gy=w.ter.at(-20,60); w._add_struct("wall",Transform3D(Basis(),gy)); w.hurt_struct(w.structs.keys()[-1],9999); await wait(0.1); ok(not w.structs.values().any(func(s:Structure)->bool: return s.type=="wall"),"Wand zerstörbar")
 		w.storm_in=1.0; await wait(1.5); ok(w.wx.storm_t==1.0,"Sturm beginnt nach Zeitplan"); w.storm_left=0.5; await wait(1.0); ok(w.wx.storm_t==0.0,"Sturm endet wieder"); w.wx.hour=23.98; var d0=w.day; await wait(4); ok(w.day==d0+1,"Neuer Tag zählt hoch")
+	if part in ["all","inv"]: await inventory(w)
+	if part=="old":
+		# Spielstand aus 0.2 (Mengen statt Faecher, Truhen als Mengenliste)
+		ok(p.count("rifle")==1 and p.count("axe")==1 and p.in_hand()=="rifle","Waffen nach Umstellung da"); ok(p.count("wood")>0 and p.count("ammo")>0,"Vorräte übernommen: %s"%Bag.totals(p.bag)); ok(p.cloth.body==3,"Parka noch an"); ok(w.structs.values().any(func(x:Structure)->bool: return x.type=="chest" and Bag.count(x.items,"scrap")==4),"Truheninhalt übernommen"); ok(w.looted.has(0) and w.box_empty("l0"),"Geöffnetes Schließfach bleibt leer")
 	print("RESULT ",part," fails=",fails); get_tree().quit(fails)
+
+func ev(pos:Vector2,down:bool,b:=MOUSE_BUTTON_LEFT,shift:=false)->void: var e:=InputEventMouseButton.new(); e.button_index=b; e.pressed=down; e.position=pos; e.shift_pressed=shift; World.hud.inv._input(e)
+func mid(src:String,i:int,key:="")->Vector2:
+	for s in World.hud.inv.slots: if s.src==src and s.i==i and s.key==key: return s.get_global_rect().get_center()
+	ok(false,"Fach fehlt: %s %d"%[src,i]); return Vector2.ZERO
+func drag(a:Vector2,b:Vector2,btn:=MOUSE_BUTTON_LEFT)->void: ev(a,true,btn); ev(b,false,btn); await wait(0.3)
+func at(i:int)->String: return "%s%d"%[p.bag[i].get("id","-"),p.bag[i].get("n",0)]
+func inventory(w:Node)->void:
+	get_tree().root.size=Vector2i(1600,900); await wait(0.3); var u:InvUI=w.hud.inv; p.position=w.ter.at(9,40,0.2); p.bag=Player.start_bag(); p.sel=0; p.bag_changed(); await wait(1.0)
+	ok(at(0)=="rifle1" and at(1)=="axe1" and p.wpn==1,"Startausrüstung in der Schnellleiste"); p.select(1); await wait(0.6); ok(p.wpn==2,"Fach 2: Axt in der Hand"); p.select(5); await wait(0.6); ok(p.wpn==0,"Leeres Fach: leere Hand"); p.select(3); await wait(0.6); p.body=35; p.attack(); ok(p.count("food")==0 and p.body>35.5,"Konserve aus der Hand gegessen")
+	w.hud.open_inv(false); await wait(0.5); ok(p.lock and u.panel.visible,"Tab öffnet das Inventar"); var full:=Rect2(Vector2.ZERO,u.size); ok(full.encloses(u.panel.get_global_rect()) and not u.panel.get_global_rect().intersects(u.hotbar.get_global_rect()),"Fenster passt auf den Bildschirm %s"%u.panel.get_global_rect())
+	await drag(mid("bag",10),mid("bag",20)); ok(at(10)=="-0" and at(20)=="wood6","Ziehen verschiebt"); await drag(mid("bag",20),mid("bag",21),MOUSE_BUTTON_RIGHT); ok(at(20)=="wood3" and at(21)=="wood3","Rechts ziehen teilt")
+	ev(mid("bag",21),true); ev(mid("bag",21),false); ok(not u.held.is_empty(),"Anklicken nimmt auf"); ev(mid("bag",20),true); ev(mid("bag",20),false); ok(at(20)=="wood6" and at(21)=="-0" and u.held.is_empty(),"Zweiter Klick legt ab und stapelt")
+	await drag(mid("bag",20),mid("bag",11)); ok(at(20)=="ammo10" and at(11)=="wood6","Verschiedenes tauscht"); ev(mid("bag",11),true,MOUSE_BUTTON_LEFT,true); ok(at(3)=="wood6","Umschalt-Klick in die Schnellleiste")
+	await drag(mid("bag",0),mid("bag",7)); ok(at(7)=="rifle1" and p.bag[0].is_empty(),"Waffe in anderes Schnellfach")
+	p.put("body2",1,25); await drag(mid("bag",25),mid("eq",0,"body")); ok(p.cloth.body==2 and at(25)=="-0","Jacke angezogen"); p.put("body1",1,25); ev(mid("bag",25),true,MOUSE_BUTTON_RIGHT); ok(p.cloth.body==1 and at(25)=="body21","Rechtsklick tauscht Jacken"); await drag(mid("eq",0,"body"),mid("bag",30)); ok(p.cloth.body==0 and at(30)=="body11","Ausgezogen")
+	await drag(mid("bag",30),Vector2(3,300)); await wait(0.5); var sk:Array=w.structs.values().filter(func(x:Structure)->bool: return x.type=="sack"); ok(sk.size()==1 and at(30)=="-0","Fallen lassen legt einen Beutel ab"); w.hud.close(); ok(not p.lock and not u.open,"Schließen")
+	var a:Act=sk[0].find_children("*","Act",true,false)[0]; ok(a.label.call()=="Beutel öffnen","Beutel bedienbar"); a.use.call(); await wait(0.4); ok(u.box=="s%d"%sk[0].id,"Beutel öffnet"); ev(mid("box",0),true,MOUSE_BUTTON_LEFT,true); await wait(0.5); ok(p.count("body1")==1 and not u.open,"Umschalt-Klick nimmt heraus, leerer Beutel schließt")
+	w.open_box("l1"); await wait(0.4); ok(u.box=="l1" and not w.box_empty("l1"),"Kiste geöffnet"); ok(full.encloses(u.panel.get_global_rect()),"Kistenfenster passt"); var t0:=Bag.totals(p.bag); var t1:=Bag.totals(w.box("l1")); var i0:int=0; await drag(mid("bag",20),mid("box",0)); ok(w.box("l1")[0].get("id","")=="ammo" and p.bag[20].get("id","") in ["food","cloth"],"Tausch mit Kiste"); await drag(mid("box",0),mid("bag",33)); ok(p.bag[33].get("id","")=="ammo","Zurück ins gewünschte Fach"); u.take_all(); await wait(0.4)
+	var t2:=Bag.totals(p.bag); var good:=true; for k in t1: good=good and t2.get(k,0)==t0.get(k,0)+t1[k]
+	ok(good and t2.ammo==t0.ammo,"Nichts verloren oder verdoppelt"); ok(u.open and w.box_empty("l1"),"Kiste leer, Fenster bleibt offen"); u._sort(); ok(Bag.totals(p.bag)==t2,"Sortieren erhält alles"); w.hud.close()
+	p.put("scrap",3); p.put("cloth",9); w.hud.open_inv(true); await wait(0.3); var bs:=u.right.find_children("*","Button",true,false); var am:int=p.count("ammo"); bs[0].pressed.emit(); await wait(0.2); ok(p.cloth.head==1,"Mütze an der Werkbank genäht"); bs=u.right.find_children("*","Button",true,false); bs[4].pressed.emit(); ok(p.count("ammo")==am+6,"Patronen hergestellt"); w.hud.close()
+	for i in 45: p.put("scrap",50)
+	await wait(0.4); ok(w.structs.values().any(func(x:Structure)->bool: return x.type=="sack" and Bag.count(x.items,"scrap")>0),"Voller Rucksack: Rest fällt zu Boden"); var all:int=p.count("scrap"); for x in w.structs.values(): if x.type=="sack": all+=Bag.count(x.items,"scrap")
+	ok(all>=2250,"Dabei geht nichts verloren (%d)"%all)

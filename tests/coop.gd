@@ -24,9 +24,9 @@ func run()->void:
 	else: p.position=w.ter.at(23,34,0.2)
 	p.yaw=1.0; ok(await until(func()->bool: return other.position.distance_to(w.ter.at(23 if host else 20,34))<0.8),"Position des Mitspielers kommt an"); ok(await until(func()->bool: return absf(other.yaw-1.0)<0.1),"Blickrichtung kommt an")
 	# Baum faellen
-	var t0:=0; var wood:int=p.inv.wood
+	var t0:=0; var wood:int=p.count("wood")
 	if host: for i in 6: w.c_chop.rpc_id(1,t0,Vector3.RIGHT); await wait(0.05)
-	ok(await until(func()->bool: return w.forest.gone.has(t0)),"Gefällter Baum bei beiden weg"); if host: ok(p.inv.wood>wood,"Holz erhalten")
+	ok(await until(func()->bool: return w.forest.gone.has(t0)),"Gefällter Baum bei beiden weg"); if host: ok(p.count("wood")>wood,"Holz erhalten")
 	# Bauen (Mitspieler baut, Host prueft)
 	var B:=Vector3(24,0,44); var fx:Array=w.snap("foundation",w.ter.at(B.x,B.z),0.0,{})
 	if not host:
@@ -44,13 +44,24 @@ func run()->void:
 	if host: w.c_door.rpc_id(1,door.id)
 	ok(await until(func()->bool: return door.open),"Tür bei beiden offen")
 	# Truhe
-	if host: p.inv.scrap=9; w.hud._open("chest","x"); w.hud.chest_id=chest.id; w.hud._put("scrap",9); w.hud.close()
-	ok(await until(func()->bool: return chest.items.get("scrap",0)>=9),"Truhe synchron")
-	if not host: var s0:int=p.inv.scrap; w.c_chest.rpc_id(1,chest.id,"scrap",-5); ok(await until(func()->bool: return p.inv.scrap==s0+5),"Mitspieler nimmt aus der Truhe")
-	ok(await until(func()->bool: return chest.items.get("scrap",0)==4),"Rest in der Truhe stimmt")
+	var ck:="s%d"%chest.id; var a_scrap:=func()->int: return Bag.count(chest.items,"scrap")
+	if host: p.put("scrap",9,12); p.put("cloth",60); w.open_box(ck); ok(await until(func()->bool: return w.hud.inv.open and w.hud.inv.box==ck),"Truhe öffnet als Fenster"); w.hud.inv._to_box(12,9,3)
+	ok(await until(func()->bool: return a_scrap.call()==9 and chest.items[3].get("n",0)==9),"Truhe synchron, im richtigen Fach")
+	if not host:
+		var s0:int=p.count("scrap"); w.c_take.rpc_id(1,ck,3,"scrap",5,20); ok(await until(func()->bool: return p.count("scrap")==s0+5 and p.bag[20].get("n",0)==5),"Mitspieler nimmt einen Teil ins gewünschte Fach")
+		p.put("cloth",7,21); var g:=Bag.take_at(p.bag,21,7); w.c_put.rpc_id(1,ck,3,"cloth",g,21); ok(await until(func()->bool: return p.bag[21].get("id","")=="scrap" and p.bag[21].n==4),"Tausch: Fremdes kommt ins Rucksackfach zurück")
+		w.c_put.rpc_id(1,ck,3,"quatsch",5,21); w.c_take.rpc_id(1,ck,99,"cloth",5,21)
+	ok(await until(func()->bool: return a_scrap.call()==0 and chest.items[3].get("id","")=="cloth" and chest.items[3].n==7),"Truhe nach Tausch gleich")
+	if host: w.hud.close()
+	# Beutel am Boden
+	await wait(0.6)
+	if not host: var c0:int=p.count("wood"); var g:=Bag.take(p.bag,"wood",3); w.c_drop.rpc_id(1,"wood",g,p.drop_pos()); ok(c0==p.count("wood")+3,"Holz weggelegt")
+	ok(await until(func()->bool: return w.structs.values().any(func(x:Structure)->bool: return x.type=="sack")),"Beutel liegt bei beiden"); await wait(0.6)
+	if host: var h0:int=p.count("wood"); var sk2:Structure=w.structs.values().filter(func(x:Structure)->bool: return x.type=="sack")[0]; w.c_take.rpc_id(1,"s%d"%sk2.id,0,"wood",50,-1); ok(await until(func()->bool: return p.count("wood")==h0+3),"Anderer Spieler hebt ihn auf")
+	ok(await until(func()->bool: return not w.structs.values().any(func(x:Structure)->bool: return x.type=="sack")),"Leerer Beutel verschwindet")
 	# Beute
-	if not host: var a0:int=p.inv.ammo; w.c_loot.rpc_id(1,0); ok(await until(func()->bool: return p.inv.ammo==a0+8),"Schließfach gibt Beute")
-	ok(await until(func()->bool: return w.looted.has(0)),"Schließfach bei beiden leer")
+	if not host: var a0:int=p.count("ammo"); w.open_box("l0"); ok(await until(func()->bool: return w.hud.inv.box=="l0" and not w.box_empty("l0")),"Schließfach öffnet mit Inhalt"); ok(p.count("ammo")==a0,"Nichts wird ungefragt eingesteckt"); w.hud.inv.take_all(); ok(await until(func()->bool: return p.count("ammo")==a0+8 and w.box_empty("l0")),"Alles nehmen"); w.hud.close()
+	ok(await until(func()->bool: return w.looted.has(0) and w.box_empty("l0")),"Schließfach bei beiden leer")
 	# Gegner
 	if host: w.spawn_enemy(w.ter.at(27,40)); await wait(0.1)
 	ok(await until(func()->bool: return w.enemies.size()>=1),"Gegner bei beiden")
@@ -58,7 +69,7 @@ func run()->void:
 	ok(await until(func()->bool: return e.position.distance_to(he)>1.5 or (e.hp<100),15),"Gegner bewegt sich"); await until(func()->bool: return p.hp<hp0-5 or other==null,8); print("INFO ",("[H]" if host else "[C]")," HP ",p.hp)
 	if not host: for i in 3: w.c_hit.rpc_id(1,e.id,58.0,Vector3.FORWARD); await wait(0.1)
 	ok(await until(func()->bool: return e.dead),"Gegner bei beiden tot"); await wait(0.3)
-	if host: w.c_corpse.rpc_id(1,e.id)
+	if host: w.open_box("e%d"%e.id); await until(func()->bool: return w.hud.inv.open); w.hud.inv.take_all(); await wait(0.3); w.hud.close()
 	ok(await until(func()->bool: return e.corpse==null),"Leiche geplündert"); p.hp=100
 	# Aufhelfen
 	if not host: p.spawn_grace=0; p.damage(200); ok(p.downed,"Zu Boden gegangen")
@@ -77,9 +88,14 @@ func run()->void:
 		for i in 6: if ((pt^w.pz.brk)>>i)&1: w.c_breaker.rpc_id(1,i); await wait(0.25)
 		w.c_main.rpc_id(1)
 	ok(await until(func()->bool: return w.pz.powered,12),"Strom an"); await wait(2.5); ok(w.st.vault.position.y<-1.5,"Lager offen")
-	if host: for i in w.loot_acts.size(): if w.loot_acts[i].get_meta("tab")=="parka": w.c_loot.rpc_id(1,i)
+	if host: for i in w.loot_acts.size(): if w.loot_acts[i].get_meta("tab")=="parka": w.open_box("l%d"%i)
+	var pk:=func()->String:
+		for k in w.boxes: if k.begins_with("l") and Bag.count(w.boxes[k],"body3")>0: return k
+		return ""
+	await until(func()->bool: return pk.call()!=""); await wait(0.2 if host else 0.8); var bk:String=pk.call(); ok(bk!="","Parka-Kiste hat für jeden eine")
+	for i in w.box(bk).size(): if w.box(bk)[i].get("id","")=="body3": w.hud.inv.want_wear="body3"; w.c_take.rpc_id(1,bk,i,"body3",1,-1); break
 	ok(await until(func()->bool: return p.cloth.body==3),"Polar-Parka für beide")
-	ok(await until(func()->bool: return other.cloth.body==3),"Kleidung des Mitspielers sichtbar")
+	ok(await until(func()->bool: return other.cloth.body==3),"Kleidung des Mitspielers sichtbar"); w.hud.close()
 	# Sturm
 	if host: w.wx.storm_t=1.0
 	ok(await until(func()->bool: return w.wx.storm>0.2,10),"Sturm bei beiden"); await wait(1.0); w.c_save_me.rpc_id(1,p.data()); await wait(0.6)

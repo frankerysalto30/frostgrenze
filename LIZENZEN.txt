@@ -15,7 +15,7 @@ ambientCG (CC0): Bark007, Bricks066, Concrete012, Concrete044D,
   Yni-Viar/scp-continued-path.
 
 Für dieses Projekt neu erstellt: Axt, Kleidung, Bäume, Felsen, Gebäude, Gelände,
-Zweig-, Gras-, Frost- und Schneetexturen, alle Geräusche, alle Shader, der Code.
+Zweig-, Gras-, Frost- und Schneetexturen, alle Geräusche, Gegenstandsbilder, alle Shader, der Code.
 
 Godot Engine 4.8 (MIT-Lizenz):
 Copyright (c) 2014-present Godot Engine contributors (see AUTHORS.md).
