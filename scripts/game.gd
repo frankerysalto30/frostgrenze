@@ -15,12 +15,13 @@ const SLOTS:={"head":"Mütze","body":"Jacke","hands":"Handschuhe","feet":"Stiefe
 const CLOTHES:={"head":["Keine","Wollmütze","Fellmütze"],"body":["Dünne Jacke","Gefütterte Jacke","Winterparka","Polar-Parka"],"hands":["Fingerlose","Wollhandschuhe","Fellfäustlinge"],"feet":["Lederstiefel","Gefütterte Stiefel","Schneestiefel"]}
 const INSUL:={"head":[0.0,1.2,2.2],"body":[1.5,3.2,4.8,7.0],"hands":[0.3,1.0,1.8],"feet":[0.5,1.4,2.3]}
 const CRAFT_CLOTH:={"head":[{"cloth":2},{"cloth":5}],"body":[{"cloth":4},{"cloth":9,"scrap":2}],"hands":[{"cloth":2},{"cloth":4}],"feet":[{"cloth":3},{"cloth":5,"scrap":2}]}
-var cfg:={"name":"","quality":1,"sens":1.0,"vol":0.8,"ip":"","fov":75.0,"full":false}
+var cfg:={"name":"","quality":1,"sens":1.0,"vol":0.8,"ip":"","fov":75.0,"full":false,"vsync":true,"limit":0,"fps":false}
 var args:={}
 var status:=""
 var started:=false
 signal net_info(t:String)
 func _ready()->void:
+	Ui.install()
 	for a in OS.get_cmdline_user_args(): var p:=a.trim_prefix("--").split("=",true,1); args[p[0]]=p[1] if p.size()>1 else "1"
 	var f:=FileAccess.open(cfg_path(),FileAccess.READ)
 	if f: var d=f.get_var(); if d is Dictionary: cfg.merge(d,true)
@@ -28,10 +29,10 @@ func _ready()->void:
 	if args.has("q"): cfg.quality=int(args.q)
 	if cfg.name=="": cfg.name="Überlebender %d"%randi_range(10,99)
 	apply()
-	var keys:={"fwd":KEY_W,"back":KEY_S,"left":KEY_A,"right":KEY_D,"jump":KEY_SPACE,"sprint":KEY_SHIFT,"use":KEY_E,"reload":KEY_R,"light":KEY_F,"inv":KEY_TAB,"build":KEY_B,"heal":KEY_H,"eat":KEY_G,"demolish":KEY_X,"menu":KEY_ESCAPE,"rotate":KEY_Q,"journal":KEY_J}
+	var keys:={"fwd":KEY_W,"back":KEY_S,"left":KEY_A,"right":KEY_D,"jump":KEY_SPACE,"sprint":KEY_SHIFT,"use":KEY_E,"reload":KEY_R,"light":KEY_F,"inv":KEY_TAB,"build":KEY_B,"heal":KEY_H,"eat":KEY_G,"demolish":KEY_X,"menu":KEY_ESCAPE,"rotate":KEY_Q,"stash":KEY_V,"journal":KEY_J}
 	for k in keys: InputMap.add_action(k); var e:=InputEventKey.new(); e.physical_keycode=keys[k]; InputMap.action_add_event(k,e)
 	for i in 10: InputMap.add_action("slot%d"%i); var e:=InputEventKey.new(); e.physical_keycode=KEY_0+(i+1)%10; InputMap.action_add_event("slot%d"%i,e)
-	for k in [["fire",MOUSE_BUTTON_LEFT],["aim",MOUSE_BUTTON_RIGHT]]: InputMap.add_action(k[0]); var e:=InputEventMouseButton.new(); e.button_index=k[1]; InputMap.action_add_event(k[0],e)
+	for k in [["fire",MOUSE_BUTTON_LEFT],["aim",MOUSE_BUTTON_RIGHT],["mark",MOUSE_BUTTON_MIDDLE]]: InputMap.add_action(k[0]); var e:=InputEventMouseButton.new(); e.button_index=k[1]; InputMap.action_add_event(k[0],e)
 	multiplayer.connected_to_server.connect(func()->void: World.c_hello.rpc_id(1,cfg.name,ProjectSettings.get_setting("application/config/version")))
 	multiplayer.connection_failed.connect(func()->void: fail("Verbindung fehlgeschlagen. Läuft das Spiel beim Host, stimmt die Adresse und ist UDP-Port %d offen?"%PORT))
 	multiplayer.server_disconnected.connect(func()->void: fail("Der Host hat das Spiel beendet."))
@@ -42,6 +43,7 @@ func save_cfg()->void: var f:=FileAccess.open(cfg_path(),FileAccess.WRITE); f.st
 func apply()->void:
 	AudioServer.set_bus_volume_db(0,linear_to_db(maxf(0.001,cfg.vol)))
 	if DisplayServer.get_name()!="headless" and not args.has("test"): DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if cfg.full else DisplayServer.WINDOW_MODE_WINDOWED)
+	if DisplayServer.get_name()!="headless": DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if cfg.vsync else DisplayServer.VSYNC_DISABLED); Engine.max_fps=[0,60,90,120,144][clampi(cfg.limit,0,4)]
 	var vp:=get_viewport(); vp.msaa_3d=Viewport.MSAA_DISABLED; vp.use_taa=cfg.quality>=2; vp.screen_space_aa=Viewport.SCREEN_SPACE_AA_FXAA if cfg.quality<2 else Viewport.SCREEN_SPACE_AA_DISABLED; vp.scaling_3d_scale=[0.77,1.0,1.0][cfg.quality]
 	if World.wx: World.wx.apply_quality()
 func fail(t:String)->void: status=t; leave()

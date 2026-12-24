@@ -4,14 +4,14 @@ extends RefCounted
 const G:=3.0
 const WH:=2.85
 const DEFS:={
-	"campfire":{"name":"Lagerfeuer","cost":{"wood":4},"hp":60,"info":"Wärmt im Umkreis von 7 m. Mit Holz nachlegen."},
+	"campfire":{"name":"Lagerfeuer","cost":{"wood":4},"hp":60,"info":"Wärmt im Umkreis von 7 m. Ein Holz brennt 2,5 Minuten."},
 	"foundation":{"name":"Fundament","cost":{"wood":4},"hp":400,"info":"Grundfläche 3 × 3 m. Weitere rasten daneben ein."},
 	"wall":{"name":"Wand","cost":{"wood":4},"hp":300,"info":"Hält Wind ab."},
 	"window":{"name":"Fensterwand","cost":{"wood":4,"scrap":1},"hp":240,"info":"Sicht nach draußen, trotzdem windgeschützt."},
 	"door":{"name":"Türwand","cost":{"wood":5,"scrap":1},"hp":260,"info":"Mit E öffnen und schließen."},
 	"roof":{"name":"Dach / Decke","cost":{"wood":5},"hp":300,"info":"Hält Schnee ab. Darauf kann man weiterbauen."},
-	"stove":{"name":"Ofen","cost":{"scrap":6},"hp":300,"info":"Heizt stärker und länger als ein Lagerfeuer."},
-	"chest":{"name":"Truhe","cost":{"wood":6},"hp":200,"info":"Gemeinsames Lager für alle."},
+	"stove":{"name":"Ofen","cost":{"scrap":6},"hp":300,"info":"Heizt stärker als ein Lagerfeuer. Ein Holz brennt 4 Minuten."},
+	"chest":{"name":"Truhe","cost":{"wood":6},"hp":200,"info":"Gemeinsames Lager. Material daraus zählt beim Bauen mit."},
 	"bench":{"name":"Werkbank","cost":{"wood":6,"scrap":4},"hp":200,"info":"Nötig für Kleidung und Munition."},
 	"spikes":{"name":"Barrikade","cost":{"wood":3},"hp":350,"info":"Bremst Angreifer aus."},
 	"lantern":{"name":"Laterne","cost":{"scrap":2},"hp":60,"info":"Licht für die Basis."},
@@ -104,9 +104,14 @@ static func cost_text(c:Dictionary)->String:
 	var a:=PackedStringArray()
 	for k in c: a.append("%d %s"%[c[k],Game.ITEMS[k]])
 	return ", ".join(a)
+## Kosten mit dem, was da ist (Rucksack und nahe Truhen): "Holz 4 (12)"
+static func cost_have(c:Dictionary,p:Player)->String:
+	var a:=PackedStringArray()
+	for k in c: a.append("%s %d (%d da)"%[Bag.title(k),c[k],p.have(k)])
+	return ", ".join(a)
 static func fire_fx(power:float)->Node3D:
 	var n:=Node3D.new(); n.name="Fire"
-	var l:=OmniLight3D.new(); l.name="L"; l.light_color=Color(1.0,0.55,0.24); l.light_energy=2.6*power; l.omni_range=11.0*power; l.omni_attenuation=1.3; l.shadow_enabled=true; l.position.y=0.55; l.light_volumetric_fog_energy=1.5; n.add_child(l)
+	var l:=OmniLight3D.new(); l.name="L"; l.light_color=Color(1.0,0.55,0.24); l.light_energy=2.6*power; l.omni_range=11.0*power; l.omni_attenuation=1.3; l.shadow_enabled=true; l.distance_fade_enabled=true; l.distance_fade_begin=80; l.distance_fade_shadow=24; l.position.y=0.55; l.light_volumetric_fog_energy=1.5; n.add_child(l)
 	for k in 2:
 		var p:=GPUParticles3D.new(); var pm:=ParticleProcessMaterial.new(); var q:=QuadMesh.new(); var m:=StandardMaterial3D.new()
 		m.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED if k==0 else BaseMaterial3D.SHADING_MODE_PER_VERTEX; m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_texture=load("res://assets/tex/puff.png"); m.vertex_color_use_as_albedo=true; m.billboard_mode=BaseMaterial3D.BILLBOARD_PARTICLES; m.billboard_keep_scale=true

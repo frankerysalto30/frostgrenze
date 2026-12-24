@@ -212,10 +212,12 @@ func flat(c:Vector2,r:float,size:float)->Vector2:
 			var sc:=hi-lo+q.distance_to(c)*0.015; if sc<bs: bs=sc; best=q
 	return best
 ## Baeume wegnehmen, ohne ihre Nummern zu aendern (Spielstaende merken sich die Nummern)
+var cleared:={}	## hier waechst nichts nach
 func clear_trees(c:Vector2,r:float)->void:
-	var f:=World.forest
+	var f:=World.forest; f.clear_deco(c,r+0.5)
 	for i in f.trees.size():
-		var p:Vector3=f.trees[i][0]; if f.gone.has(i) or Vector2(p.x,p.z).distance_to(c)>r: continue
+		var p:Vector3=f.trees[i][0]; if Vector2(p.x,p.z).distance_to(c)>r: continue
+		cleared[i]=true; if f.gone.has(i): continue
 		f.gone[i]=true; for s in f.slot[i]: s[0].set_instance_transform(s[1],Transform3D(Basis().scaled(Vector3.ONE*0.0001),p-s[2]-Vector3(0,30,0)))
 		f.bodies[i].queue_free(); f.bodies.erase(i)
 func act(size:Vector3,p:Vector3,l:Callable,u:Callable,h:=0.0)->Act: var a:=Act.make(size,p,l,u,h); acts.add_child(a); return a

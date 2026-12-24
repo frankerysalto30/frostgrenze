@@ -1,12 +1,14 @@
 class_name Forest
 extends Node3D
 ## Baeume (faellbar), Felsen und Graeser. Position haengt nur vom Seed ab, Index = Netzwerk-ID
-const CH:=64.0
+const CH:=40.0
 var trees:=[]      # [pos, rot, scale, variant]
 var bodies:={}
 var slot:={}       # id -> [[MultiMesh, index], ...]
 var meshes:=[]     # [nah, fern]
 var gone:={}
+var stumps:={}
+var cap:=CylinderShape3D.new()
 var ter:Terrain
 var rng:=RandomNumberGenerator.new()
 
@@ -84,7 +86,7 @@ func generate(t:Terrain,low:bool)->void:
 		var tr=trees[i]; var key:=Vector3i(floori(tr[0].x/CH),floori(tr[0].z/CH),tr[3])
 		if not groups.has(key): groups[key]=[]
 		groups[key].append(i); slot[i]=[]
-	var near_d:=38.0 if low else 62.0
+	var near_d:float=[16.0,24.0,40.0][Game.cfg.quality]
 	for key in groups:
 		var ids:Array=groups[key]; var cen:=Vector3((key.x+0.5)*CH,0,(key.y+0.5)*CH); cen.y=ter.height(cen.x,cen.z)
 		for lod in 2:
@@ -94,9 +96,8 @@ func generate(t:Terrain,low:bool)->void:
 			if lod==0: mi.visibility_range_end=near_d+CH*0.5
 			else:
 				mi.visibility_range_begin=near_d+CH*0.5; mi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	var cap:=CylinderShape3D.new(); cap.radius=0.24; cap.height=6.0
-	for i in trees.size():
-		var b:=StaticBody3D.new(); b.collision_layer=1; b.collision_mask=0; b.set_meta("tree",i); var cs:=CollisionShape3D.new(); cs.shape=cap; cs.position.y=2.9; b.add_child(cs); b.position=trees[i][0]; add_child(b); bodies[i]=b
+	_mounds()
+	cap.radius=0.24; cap.height=6.0; for i in trees.size(): _body(i)
 	# Felsen
 	for vr in 4:
 		var m:=rock_mesh(50+vr); var cv:=m.create_convex_shape(true,true); var xs:=[]
@@ -123,13 +124,65 @@ func generate(t:Terrain,low:bool)->void:
 		for i in gg[k].size(): mm.set_instance_transform(i,Transform3D(Basis(),-cen)*gg[k][i])
 		var mi:=MultiMeshInstance3D.new(); mi.multimesh=mm; mi.position=cen; mi.visibility_range_end=75.0; mi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
 
+	_undergrowth(low)
+## Schneehuegel um jeden Stamm: verdeckt die harte Kante zum Boden
+func _mounds()->void:
+	var s:=SurfaceTool.new(); s.begin(Mesh.PRIMITIVE_TRIANGLES); var pr:=[[0.0,0.31],[0.10,0.30],[0.32,0.27],[0.62,0.16],[1.0,0.03],[1.45,-0.22]]; var sg:=12
+	for i in pr.size()-1:
+		for k in sg:
+			var a:=TAU*k/sg; var b:=TAU*(k+1)/sg; var q:=[Vector3(cos(a)*pr[i][0],pr[i][1],sin(a)*pr[i][0]),Vector3(cos(b)*pr[i][0],pr[i][1],sin(b)*pr[i][0]),Vector3(cos(b)*pr[i+1][0],pr[i+1][1],sin(b)*pr[i+1][0]),Vector3(cos(a)*pr[i+1][0],pr[i+1][1],sin(a)*pr[i+1][0])]
+			for e in [q[0],q[2],q[1],q[0],q[3],q[2]]: s.set_smooth_group(0); s.add_vertex(e)
+	s.index(); s.generate_normals(); var m:=s.commit(); m.surface_set_material(0,Mats.get_m("snowroof")); var gr:={}
+	for i in trees.size(): var p:Vector3=trees[i][0]; var c:=Vector2i(floori(p.x/CH),floori(p.z/CH)); if not gr.has(c): gr[c]=[]
+	for i in trees.size():
+		var p:Vector3=trees[i][0]; var n:=ter.normal(p.x,p.z); var sc:float=trees[i][2]*[1.0,0.8,1.2,0.6,0.7,0.85][trees[i][3]]
+		var b:=Basis(Quaternion(Vector3.UP,n))*Basis(Vector3.UP,trees[i][1]); gr[Vector2i(floori(p.x/CH),floori(p.z/CH))].append(Transform3D(b.scaled_local(Vector3(sc*1.05,sc*0.9,sc*0.9)),p+Vector3(0,0.06,0)))
+	for c in gr: _scatter(m,gr[c],Vector3((c.x+0.5)*CH,0,(c.y+0.5)*CH),[45.0,65.0,95.0][Game.cfg.quality],false)
+## Unterholz und Schneehuegel an einem Ort entfernen
+var deco:=[]
+func clear_deco(c:Vector2,r:float)->void:
+	for e in deco: if Vector2(e[2].x,e[2].z).distance_to(c)<r: e[0].set_instance_transform(e[1],Transform3D(Basis().scaled(Vector3.ONE*0.0001),Vector3(0,-30,0)))
+func _scatter(m:Mesh,xs:Array,cen:Vector3,far:float,shadow:bool)->void:
+	cen.y=ter.height(cen.x,cen.z); var mm:=MultiMesh.new(); mm.transform_format=MultiMesh.TRANSFORM_3D; mm.mesh=m; mm.instance_count=xs.size()
+	for i in xs.size(): mm.set_instance_transform(i,Transform3D(Basis(),-cen)*xs[i]); deco.append([mm,i,xs[i].origin])
+	var mi:=MultiMeshInstance3D.new(); mi.multimesh=mm; mi.position=cen; mi.visibility_range_end=far; mi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
+## Reine Dekoration ohne Kollision, mit eigenem Zufall: Jungfichten, Straeucher, umgestuerzte Staemme, Steine, Schneebuckel
+func _undergrowth(low:bool)->void:
+	var r:=RandomNumberGenerator.new(); r.seed=2024; var ms:=[]
+	ms.append(spruce(71,2.0,0.85,true)); ms.append(spruce(72,1.3,0.75,true))
+	var tw:=SurfaceTool.new(); tw.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 16: var a:=r.randf()*TAU; var d:=Vector3(cos(a)*0.7,1.0,sin(a)*0.7).normalized(); var l:=r.randf_range(0.5,1.15); trunk(tw,l,0.013,0.004,0.06,3,2,Vector3(cos(a)*0.06,-0.05,sin(a)*0.06),d); trunk(tw,l*0.5,0.007,0.002,0.03,3,2,d*l*0.5,(d+Vector3(r.randf_range(-.8,.8),0.2,r.randf_range(-.8,.8))).normalized())
+	var bush:=tw.commit(); bush.surface_set_material(0,Mats.get_m("bark")); ms.append(bush)
+	var lg:=Geo.new(9); lg.cyl("bark",Vector3(0,0.17,0),0.13,0.21,5.2,Vector3(PI/2,0,0.0),false,10); for i in 7: lg.cyl("bark",Vector3(r.randf_range(-.1,.1),0.35,-1.9+i*0.62),0.012,0.03,0.5,Vector3(r.randf_range(-.6,.6),0,r.randf_range(-1.1,1.1)),false,5)
+	lg.blob("snowroof",Vector3(0,0.24,0.3),Vector3(0.40,0.34,4.6)); lg.blob("snowroof",Vector3(0.05,-0.02,-0.4),Vector3(1.2,0.3,4.4)); ms.append(lg.mesh())
+	ms.append(rock_mesh(61)); var hp:=Geo.new(3); hp.blob("snowroof",Vector3.ZERO,Vector3(1,1,1)); ms.append(hp.mesh())
+	var cnt:=[520,520,650,90,420,520]; var gr:={}
+	for t in ms.size():
+		for i in (cnt[t]/2 if low else cnt[t]):
+			var p:=Vector2(r.randf_range(-175,175),r.randf_range(-175,175)); var ro:=r.randf()*TAU; var s:=r.randf_range(0.6,1.35)
+			if not free_spot(p,-1.0) or ter.normal(p.x,p.y).y<0.82 or p.distance_to(Vector2(0,20))<11.0: continue
+			var sz:=Vector3.ONE*s; var dy:=-0.05
+			if t==4: sz*=r.randf_range(0.12,0.32)
+			elif t==5: sz=Vector3(r.randf_range(1.0,3.0),r.randf_range(0.25,0.6),r.randf_range(0.8,2.2))
+			var b:=Basis(Quaternion(Vector3.UP,ter.normal(p.x,p.y)) if t>=3 else Quaternion.IDENTITY)*Basis(Vector3.UP,ro); var k:=Vector3i(floori(p.x/CH/2),floori(p.y/CH/2),t)
+			if not gr.has(k): gr[k]=[]
+			gr[k].append(Transform3D(b.scaled_local(sz),ter.at(p.x,p.y,dy)))
+	for k in gr: _scatter(ms[k.z],gr[k],Vector3((k.x+0.5)*CH*2,0,(k.y+0.5)*CH*2),[70.0,95.0,130.0][Game.cfg.quality],k.z in [0,1,3])
+
 func xf(i:int)->Transform3D: var t=trees[i]; return Transform3D(Basis(Vector3.UP,t[1]).scaled(Vector3.ONE*t[2]),t[0])
+func _body(i:int)->void: var b:=StaticBody3D.new(); b.collision_layer=1; b.collision_mask=0; b.set_meta("tree",i); var cs:=CollisionShape3D.new(); cs.shape=cap; cs.position.y=2.9; b.add_child(cs); b.position=trees[i][0]; add_child(b); bodies[i]=b
+## Gefaellter Baum waechst nach
+func grow(i:int)->void:
+	if not gone.has(i): return
+	gone.erase(i); if stumps.has(i): stumps[i].queue_free(); stumps.erase(i)
+	for s in slot[i]: s[0].set_instance_transform(s[1],Transform3D(Basis(),-s[2])*xf(i))
+	_body(i)
 func fell(i:int,dir:Vector3,anim:=true)->void:
 	if gone.has(i): return
 	gone[i]=true
 	for s in slot[i]: s[0].set_instance_transform(s[1],Transform3D(Basis().scaled(Vector3.ONE*0.0001),trees[i][0]-s[2]-Vector3(0,30,0)))
 	bodies[i].queue_free(); bodies.erase(i)
-	var st:=MeshInstance3D.new(); var c:=CylinderMesh.new(); c.top_radius=0.2*trees[i][2]; c.bottom_radius=0.27*trees[i][2]; c.height=0.7; st.mesh=c; st.material_override=Mats.get_m("bark"); st.position=trees[i][0]+Vector3(0,0.15,0); add_child(st)
+	var st:=MeshInstance3D.new(); stumps[i]=st; var c:=CylinderMesh.new(); c.top_radius=0.2*trees[i][2]; c.bottom_radius=0.27*trees[i][2]; c.height=0.7; st.mesh=c; st.material_override=Mats.get_m("bark"); st.position=trees[i][0]+Vector3(0,0.15,0); add_child(st)
 	if not anim: return
 	var piv:=Node3D.new(); piv.position=trees[i][0]+Vector3(0,0.5,0); add_child(piv); var mi:=MeshInstance3D.new(); mi.mesh=meshes[trees[i][3]][0]; mi.transform=Transform3D(Basis(Vector3.UP,trees[i][1]).scaled(Vector3.ONE*trees[i][2]),Vector3(0,-0.5,0)); piv.add_child(mi)
 	dir.y=0; if dir.length()<0.1: dir=Vector3.FORWARD

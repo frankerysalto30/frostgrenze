@@ -13,7 +13,7 @@ var digits:=[0,0,0,0]
 var note_id:=""
 func _init(h:Hud)->void: hud=h; layer=6
 func _ready()->void:
-	panel=PanelContainer.new(); panel.add_theme_stylebox_override("panel",Hud.style(Color(0.045,0.052,0.058,0.96),28)); panel.visible=false; add_child(panel); box=VBoxContainer.new(); box.add_theme_constant_override("separation",12); panel.add_child(box)
+	panel=PanelContainer.new(); panel.add_theme_stylebox_override("panel",Ui.window(26)); panel.visible=false; add_child(panel); box=VBoxContainer.new(); box.add_theme_constant_override("separation",12); panel.add_child(box)
 	sub=PanelContainer.new(); sub.add_theme_stylebox_override("panel",Hud.style(Color(0.03,0.035,0.04,0.72),14)); sub.visible=false; sub.mouse_filter=Control.MOUSE_FILTER_IGNORE; add_child(sub)
 	sub_l=hud.lab(20,Color(0.88,0.91,0.84)); sub_l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; sub_l.custom_minimum_size.x=820; sub_l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; sub.add_child(sub_l)
 ## Funkspruch: jede Zeile bleibt so lange stehen, wie man zum Lesen braucht
@@ -36,7 +36,7 @@ func _unhandled_input(e:InputEvent)->void:
 func _start(mode:String,title:String)->void:
 	if hud.mode!="" : hud.close()
 	hud._lock(mode); for c in box.get_children(): box.remove_child(c); c.queue_free()
-	var t:=hud.lab(26); t.text=title; box.add_child(t); panel.visible=true; _center.call_deferred()
+	var t:=hud.lab(30); t.add_theme_font_override("font",Ui.head); t.text=title; box.add_child(t); panel.visible=true; _center.call_deferred()
 func _center()->void: panel.reset_size(); panel.position=(get_viewport().get_visible_rect().size-panel.size)/2
 func _text(t:String,sz:=17,w:=620,c:=Hud.DIM)->Label: var l:=hud.lab(sz,c); l.text=t; l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size.x=w; return l
 func open()->void:
@@ -54,7 +54,7 @@ func note(title:String,t:String)->void: _start("note",title); box.add_child(_tex
 func code(title:String)->void:
 	_start("code",title); var h:=HBoxContainer.new(); h.alignment=BoxContainer.ALIGNMENT_CENTER; h.add_theme_constant_override("separation",14); box.add_child(h)
 	for i in 4:
-		var v:=VBoxContainer.new(); h.add_child(v); var l:=hud.lab(46,Color(0.95,0.93,0.88)); l.text=str(digits[i]); l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; l.custom_minimum_size.x=64
+		var v:=VBoxContainer.new(); h.add_child(v); var l:=hud.lab(46,Color(0.95,0.93,0.88)); l.add_theme_font_override("font",Ui.head); l.text=str(digits[i]); l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; l.custom_minimum_size.x=64
 		for st in [1,-1]:
 			var b:=hud.btn("▲" if st>0 else "▼",func()->void: digits[i]=posmod(digits[i]+st,10); l.text=str(digits[i]); Sfx.ui("empty",-16))
 			if st<0: v.add_child(l)

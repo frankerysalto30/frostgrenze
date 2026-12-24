@@ -12,7 +12,8 @@ STARTEN
            und startet sich neu. Ihr startet immer dieselbe Frostgrenze.exe.
            Frostgrenze.exe und Frostgrenze.pck müssen im selben Ordner bleiben.
            Ohne Internet startet einfach die vorhandene Version.
-  Ruckelt es: im Menü "Grafik" auf Niedrig stellen.
+  Ruckelt es: im Menü "Grafik" auf Niedrig stellen. Dort lässt sich auch die
+  Bildrate anzeigen und begrenzen.
 
 
 ZUSAMMEN SPIELEN
@@ -44,6 +45,8 @@ STEUERUNG
   G essen                H verbinden            Tab Inventar
   J Tagebuch (Ziele, Funksprüche, Zettel, offene Schlösser)
   B bauen: Mausrad wählt das Teil, Q dreht, Linksklick baut, X reißt ab
+  V Gleiches in nahe Truhen einlagern
+  Mausrad drücken: Stelle für alle markieren
   Esc Menü (das Spiel läuft dabei weiter)
 
   Im Inventar: Gegenstände ziehen oder anklicken und wieder ablegen.
@@ -53,13 +56,19 @@ STEUERUNG
   Fensters abgelegt fällt er als Beutel zu Boden, auch für Mitspieler.
   Essen und Verbände könnt ihr auch in die Hand nehmen und per Linksklick nutzen.
 
+  Truhen: Oben im Fenster könnt ihr sie beschriften, "Sortieren" räumt auf.
+  Mit V wandert alles aus dem Rucksack, wovon in einer Truhe im Umkreis von 20 m
+  schon etwas liegt, dorthin. Schnellleiste und Patronen bleiben bei euch.
+  Bauen, Herstellen und Heizen nehmen fehlendes Material aus nahen Truhen.
+
 
 SO ÜBERLEBT IHR
   - Unten links steht eure Körpertemperatur. Wind, Nässe, Nacht und Sturm kühlen
     euch aus. Wände und Dach halten Wind ab, Feuer und Ofen wärmen und trocknen.
   - Mit der Startkleidung wird es im Freien nach etwa 10 Minuten gefährlich, im
     Sturm nach etwa 5. Mit guter Kleidung haltet ihr dort dreimal so lange durch.
-  - Holz: mit der Axt Bäume fällen. Stoff, Schrott, Patronen und Konserven liegen
+  - Ein Holz brennt im Lagerfeuer 2,5 Minuten, im Ofen 4 Minuten.
+  - Holz: mit der Axt Bäume fällen. Abseits eurer Basis wachsen sie nach. Stoff, Schrott, Patronen und Konserven liegen
     in Kisten in der Hütte, im Lager, auf dem Hof und am Steg.
   - Lagerfeuer, Wände, Dach, Ofen, Truhe und Werkbank baut ihr mit B. An der
     Werkbank näht ihr Kleidung und stellt Patronen her.
@@ -70,7 +79,10 @@ SO ÜBERLEBT IHR
   - Kolosse tragen einen Eispanzer. Zielt auf den Kopf oder werft Brandflaschen.
   - Ein Bett mit Wänden und Dach ist euer Aufwachort. Liegen nachts alle im
     Bett, vergeht die Nacht.
+  - Fundkisten füllen sich über Nacht oft wieder, außer ihr lagert dort etwas.
   - Geht jemand zu Boden: hingehen und E halten.
+  - Wer stirbt, wacht in der Hütte auf. Die Hälfte von Holz, Schrott, Stoff und
+    Patronen liegt als Beutel am Todesort, der Kompass zeigt ihn an.
 
 
 DAS ZIEL: DER LETZTE EISBRECHER

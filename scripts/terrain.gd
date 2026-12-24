@@ -66,6 +66,7 @@ func height(x:float,z:float)->float:
 	return d+(c-d)*(1-fx)+(b-d)*(1-fz)
 func normal(x:float,z:float)->Vector3:
 	return Vector3(height(x-1,z)-height(x+1,z),2.0,height(x,z-1)-height(x,z+1)).normalized()
+func is_ice(x:float,z:float)->bool: return Vector2(x,z).distance_to(LAKE)<LAKE_R+4 and col[clampi(roundi((z+HALF)/STEP),0,N-1)*N+clampi(roundi((x+HALF)/STEP),0,N-1)].g>0.45
 func at(x:float,z:float,o:=0.0)->Vector3: return Vector3(x,height(x,z)+o,z)
 
 func _build()->void:
@@ -84,7 +85,7 @@ func _build()->void:
 					var a:int=j*(C+1)+i; ix.append_array([a,a+1,a+C+1,a+1,a+C+2,a+C+1])
 			var arr:=[]; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX]=v; arr[Mesh.ARRAY_NORMAL]=n; arr[Mesh.ARRAY_COLOR]=c; arr[Mesh.ARRAY_INDEX]=ix
 			var am:=ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr); am.surface_set_material(0,m)
-			var mi:=MeshInstance3D.new(); mi.mesh=am; add_child(mi)
+			var mi:=MeshInstance3D.new(); mi.mesh=am; mi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
 	var b:=StaticBody3D.new(); b.collision_layer=1; b.collision_mask=0; b.name="Ground"; var cs:=CollisionShape3D.new(); var hs:=HeightMapShape3D.new(); hs.map_width=N; hs.map_depth=N
 	var half:=PackedFloat32Array(); half.resize(N*N)
 	for i in N*N: half[i]=H[i]/STEP
