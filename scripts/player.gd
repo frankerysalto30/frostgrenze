@@ -88,7 +88,7 @@ func _ready()->void:
 	else:
 		_setup_other()
 func _setup_own()->void:
-	cam=Camera3D.new(); cam.fov=Game.cfg.fov; cam.near=0.04; cam.far=700; cam.position.y=1.68; add_child(cam); cam.current=true; cam.add_child(light); light.position=Vector3(0.22,-0.18,0.1); light.rotation_degrees=Vector3(-1.5,1,0)
+	cam=Camera3D.new(); cam.fov=Game.cfg.fov; cam.near=0.04; cam.far=1500; cam.position.y=1.68; add_child(cam); cam.current=true; cam.add_child(light); light.position=Vector3(0.22,-0.18,0.1); light.rotation_degrees=Vector3(-1.5,1,0)
 	vmr=Node3D.new(); cam.add_child(vmr)
 	for k in [[1,"fp_rifle"],[2,"fp_axe"]]:
 		var n:Node3D=(load("res://assets/models/%s.glb"%k[1]) as PackedScene).instantiate(); n.rotation.y=PI; var h:=Node3D.new(); h.add_child(n); vmr.add_child(h); vm[k[0]]=h; dress(n)
@@ -202,7 +202,8 @@ func _unhandled_input(e:InputEvent)->void:
 		return
 	if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]: select(posmod(sel+(-1 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1),Bag.HOT))
 	for i in Bag.HOT: if e.is_action_pressed("slot%d"%i): select(i)
-	if e.is_action_pressed("reload"): reload()
+	if e.is_action_pressed("reload"): if build_i>=0: repair()
+	if e.is_action_pressed("reload") and build_i<0: reload()
 	if e.is_action_pressed("stash"): stash()
 	if e.is_action_pressed("mark"): mark()
 	if e.is_action_pressed("light"): torch=not torch; light.visible=torch; Sfx.ui("empty",-12)
@@ -216,6 +217,7 @@ func switch(w:int)->void:
 func _physics_process(d:float)->void:
 	if not mine: return
 	if seat>=0: spawn_grace-=d; stamina=minf(100,stamina+9.0*d); return
+	if climb_t>0: _climb(d); return
 	spawn_grace-=d; var mv:=Vector2.ZERO; var cold:=clampf((35.2-body)/3.0,0,1)
 	if not lock and not downed: mv=Input.get_vector("left","right","fwd","back")
 	if sleeping and mv.length()>0.3: wake_up()
@@ -235,6 +237,18 @@ func _physics_process(d:float)->void:
 	if is_on_floor() and fs>0.6:
 		step_d+=fs*d; bob+=fs*d*2.1
 		if step_d>(1.9 if run else 1.45): step_d=0; footstep(1.0 if run else 0.6)
+## Leiter: erst senkrecht, dann auf die Plattform (oder umgekehrt)
+var climb_t:=0.0
+var climb_a:=Vector3.ZERO
+var climb_b:=Vector3.ZERO
+func climb(to:Vector3)->void:
+	if climb_t>0 or downed: return
+	climb_a=position; climb_b=to; climb_t=1.0; set_build(-1); step_d=0
+func _climb(d:float)->void:
+	var o:=climb_t; climb_t=maxf(0,climb_t-d/2.6); var k:=1.0-climb_t; var up:=climb_b.y>climb_a.y; var h:=smoothstep(0.80,1.0,k) if up else smoothstep(0.0,0.20,k); var v:=clampf(k/0.85,0,1) if up else clampf((k-0.15)/0.85,0,1)
+	position=Vector3(lerpf(climb_a.x,climb_b.x,h),lerpf(climb_a.y,climb_b.y,v),lerpf(climb_a.z,climb_b.z,h)); velocity=Vector3.ZERO; spawn_grace=maxf(spawn_grace,0.3)
+	if int(o*7.0)!=int(climb_t*7.0): Sfx.at("wood%d"%(randi()%3),position,-14,10)
+	if climb_t<=0: position=climb_b
 func _step_up(_d:float)->void:
 	# kleine Stufen (Fundament, Schwelle) hochsteigen
 	var h:=Vector3(velocity.x,0,velocity.z); if not is_on_floor() or h.length()<0.5: return
@@ -308,7 +322,7 @@ func lie_down(s:Structure)->void:
 	if not roofed or shelter<0.7: World.hud.msg("Hier zieht es. Ein Bett braucht Wände und ein Dach.",3); return
 	bed=s.position; sleeping=false
 	if World.wx.dayl>0.3: World.hud.msg("Hier wachst du künftig auf. Schlafen geht erst nachts.",4); return
-	for e in World.enemies.values(): if not e.dead and not e.sleep and e.position.distance_to(position)<25.0: World.hud.msg("Hier wachst du künftig auf. Aber draußen bewegt sich etwas, schlafen geht jetzt nicht.",4); return
+	for e in World.enemies.values(): if not e.dead and not e.sleep and e.kind!="ren" and e.position.distance_to(position)<25.0: World.hud.msg("Hier wachst du künftig auf. Aber draußen bewegt sich etwas, schlafen geht jetzt nicht.",4); return
 	sleeping=true; World.hud.msg("Du schläfst. Bewegen zum Aufstehen.",4); World.c_sleep.rpc_id(1,true)
 func wake_up()->void:
 	if not sleeping: return
@@ -317,9 +331,10 @@ func wake_up()->void:
 func heal()->void: if count("bandage")>0 and hp<98: Bag.take(bag,"bandage",1); bag_changed(); hp=minf(100,hp+45); Sfx.ui("pickup"); World.hud.msg("Verband angelegt",2)
 func eat()->void: if count("food")>0: Bag.take(bag,"food",1); bag_changed(); hp=minf(100,hp+15); body=minf(37.0,body+0.7); stamina=100; Sfx.ui("empty",-6); World.hud.msg("Konserve gegessen: +0,7 °C",2)
 func eat_meat(cooked:bool)->void:
-	Bag.take(bag,"meal" if cooked else "meat",1); bag_changed(); Sfx.ui("empty",-6)
-	if cooked: hp=minf(100,hp+30); body=minf(37.2,body+1.2); stamina=100; full_t=300.0; World.hud.msg("Warme Mahlzeit: +1,2 °C, und 5 Minuten lang frierst du weniger",4)
-	else: hp=maxf(5,hp-12); World.hud.msg("Rohes Fleisch bekommt dir nicht. Brate es am Feuer.",3)
+	Bag.take(bag,"meal" if cooked else in_hand(),1); bag_changed(); Sfx.ui("empty",-6)
+	if cooked: hp=minf(100,hp+30); body=minf(37.2,body+1.2); stamina=100; full_t=480.0 if World.structs.values().any(func(s:Structure)->bool: return s.type=="table" and s.position.distance_to(position)<3.0) else 300.0; World.hud.msg("Warme Mahlzeit: +1,2 °C, und %d Minuten lang frierst du weniger"%roundi(full_t/60.0),4)
+	else: hp=maxf(5,hp-12); World.hud.msg("Roh bekommt dir das nicht. Brate es am Feuer.",3)
+func drink()->void: bag[sel]={"id":"thermos0","n":1}; bag_changed(); Sfx.ui("empty",-6); body=minf(37.2,body+1.5); full_t=maxf(full_t,240.0); World.hud.msg("Heißer Tee: +1,5 °C. Am Feuer kannst du die Kanne neu füllen.",3)
 func throw()->void:
 	var id:=in_hand(); if Bag.take(bag,id,1)<1: return
 	var o:=cam.global_position; var f:=-cam.global_basis.z; var at:=o+f*0.6 if ray(o,f,0.8,1).is_empty() else o
@@ -350,10 +365,12 @@ func stash()->void:
 ## Markierung fuer alle an die Stelle setzen, auf die man schaut
 func mark()->void:
 	var r:=ray(cam.global_position,-cam.global_basis.z,260,1|4|8); if r.is_empty(): return
-	World.p_mark.rpc(r.position,r.collider is Enemy and not r.collider.dead)
+	World.p_mark.rpc(r.position,r.collider is Enemy and not r.collider.dead and r.collider.kind!="ren")
 func add_fuel(s:Structure)->void:
-	if s.fuel>0 and in_hand()=="meat":
-		Bag.take(bag,"meat",1); put("meal",1); Sfx.ui("empty",-8); return
+	if s.fuel>0 and s.type!="torch" and in_hand() in ["meat","fish"]:
+		Bag.take(bag,in_hand(),1); put("meal",1); Sfx.ui("empty",-8); return
+	if s.fuel>0 and s.type!="torch" and in_hand()=="thermos0":
+		bag[sel]={"id":"thermos","n":1}; bag_changed(); Sfx.ui("empty",-8); World.hud.msg("Der Tee dampft. Er bleibt heiß, bis du ihn trinkst.",3); return
 	if have("wood")<1: World.hud.msg("Kein Holz. Mit der Axt Bäume fällen.",3); return
 	if s.fuel>World.FUEL_MAX-60: World.hud.msg("Mehr passt nicht hinein.",2); return
 	pay({"wood":1}); World.c_fuel.rpc_id(1,s.id); Sfx.ui("wood1",-6)
@@ -408,7 +425,7 @@ func _view(d:float)->void:
 	cam.rotation=Vector3(pitch+recoil*0.9+shake.x,shake.y,sin(bob*0.5)*0.004*mvk); cam.position=Vector3(sin(bob*0.5)*0.022*mvk*(1-aim),1.68+absf(sin(bob*0.5))*0.035*mvk*(1-aim*0.8),0)
 	if downed: cam.position.y=0.45; cam.rotation.z=0.5
 	var can:=not lock and not downed and build_i<0 and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED or Game.args.has("bot")
-	var want:=1.0 if can and wpn==1 and Input.is_action_pressed("aim") and act_kind!="reload" else 0.0; aim=move_toward(aim,want,d*5.0); cam.fov=lerpf(Game.cfg.fov,Game.cfg.fov*(0.66 if in_hand()!="rifle2" else 0.30),smoothstep(0,1,aim))
+	var glas:=in_hand()=="binoc"; var want:=1.0 if can and (wpn==1 or glas) and Input.is_action_pressed("aim") and act_kind!="reload" else 0.0; aim=move_toward(aim,want,d*5.0); cam.fov=lerpf(Game.cfg.fov,Game.cfg.fov*(0.16 if glas else (0.66 if in_hand()!="rifle2" else 0.30)),smoothstep(0,1,aim))
 	var w:=ray(cam.global_position,-cam.global_basis.z,1.15,1); wall_near=lerpf(wall_near,1.0-cam.global_position.distance_to(w.position)/1.15 if w else 0.0,minf(1,d*9))
 	busy=maxf(0,busy-d); if busy<=0 and act_kind!="": if act_kind=="reload": _reloaded()
 	if busy<=0: act_kind=""
@@ -440,7 +457,10 @@ func attack()->void:
 		match in_hand():
 			"food": eat()
 			"bandage": heal()
-			"meat": eat_meat(false)
+			"meat","fish": eat_meat(false)
+			"thermos": drink()
+			"thermos0": World.hud.msg("Leer. Mit der Kanne in der Hand am Feuer neu füllen.",2)
+			"binoc": pass
 			"meal": eat_meat(true)
 			"molotov","flare": throw()
 			"wood","scrap","cloth","steel": World.hud.msg("Bauen mit B",2)
@@ -484,6 +504,14 @@ func _building(_d:float)->void:
 	var res:=World.snap(ty,p,yaw+ghost_rot,r); ghost_xf=res[0]; ghost_msg=res[1]; ghost_ok=ghost_msg=="" and has(Build.DEFS[ty].cost)
 	if ghost_msg=="" and not ghost_ok: ghost_msg="Es fehlt Material: "+Build.cost_have(Build.DEFS[ty].cost,self)
 	ghost.visible=true; ghost.global_transform=ghost_xf; ghost.scale=Vector3.ONE*1.005; ghost.material_override=Mats.get_m("ghost_ok" if ghost_ok else "ghost_bad")
+## Bauteil, auf das man schaut
+func looked()->Structure:
+	var r:=ray(cam.global_position,-cam.global_basis.z,5.0,1|16); return World.structs.get(r.collider.get_meta("st")) if r and r.collider.has_meta("st") else null
+func repair()->void:
+	var s:=looked(); if s==null or s.type=="sack": World.hud.msg("Zum Ausbessern ein gebautes Teil anschauen",2); return
+	if s.hp>=Build.DEFS[s.type].hp: World.hud.msg("%s ist unbeschädigt."%Build.DEFS[s.type].name,2); return
+	if not has({"wood":1}): World.hud.msg("Kein Holz",2); return
+	pay({"wood":1}); World.c_repair.rpc_id(1,s.id)
 func place()->void:
 	if not ghost_ok: World.hud.msg(ghost_msg,2); Sfx.ui("empty",-6); return
 	var ty:String=Build.ORDER[build_i]; pay(Build.DEFS[ty].cost); World.c_build.rpc_id(1,ty,ghost_xf)

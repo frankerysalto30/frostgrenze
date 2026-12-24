@@ -8,7 +8,7 @@ func fr(n:int)->void: for i in n: await get_tree().process_frame
 func snap(n:String)->void: await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("/tmp/r/s_%s.png"%n); print("SHOT ",n," prims ",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)," draws ",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 func run()->void:
 	while not World.running: await get_tree().process_frame
-	var w:=World; await fr(3); var c:=Camera3D.new(); c.fov=70; c.near=0.05; c.far=700; w.add_child(c); w.hud.visible=Game.args.has("hud"); var p:=w.local; w.storm_in=9999
+	var w:=World; await fr(3); var c:=Camera3D.new(); c.fov=70; c.near=0.05; c.far=1500; w.add_child(c); w.hud.visible=Game.args.has("hud"); var p:=w.local; w.storm_in=9999
 	for n in Game.args.shots.split(","):
 		var s=L.get(n)
 		if s:
@@ -39,6 +39,8 @@ func run()->void:
 			for i in 2:
 				var q:=Player.new(); q.pid=50+i; q.pname="Test"; w.add_child(q); q.position=w.ter.at(9.2-i*1.3,40.5); q.net_pos=q.position; q.wpn=1+i; q.net_speed=0.0; q.cloth={"head":1+i,"body":2+i,"hands":1,"feet":1}; q.hum.player_look(q.cloth,q.color)
 			c.fov=48; c.look_at_from_position(w.ter.at(12,35.8,1.65),w.ter.at(12.3,40.5,1.0)); c.current=true
+		elif n.begins_with("o_"):
+			await _ort(n,c,p)
 		elif n.begins_with("y_"):
 			await _story(n,c,p)
 		elif n=="hud1": w.hud.visible=true; p.vmr.visible=true; p.cam.current=true; w.wx.hour=13; w.wx.storm=0.9; w.wx.storm_t=1.0; p.position=w.ter.at(8,36,0.1); p.yaw=0.5; p.pitch=0.0; p.body=33.2; p.set_physics_process(true); w.hud.msg("Der Wind dreht. Ein Schneesturm zieht auf, sucht Schutz!",99)
@@ -99,3 +101,34 @@ func _story(n:String,c:Camera3D,p:Player)->void:
 			else: S.state.npc=[2,2,2]; S.refresh(); _cam(c,p,Vector3(1.9,w.ter.pad_y.cabin+1.9,18.2),Vector3(-1.2,w.ter.pad_y.cabin+1.0,21.6)); p.yaw=0.4; S.state.npc=[2,0,2]; S.rescue.ch=1
 		"y_code": w.hud.visible=true; p.cam.current=true; S.journal.code("Tresor")
 		"y_hud": w.hud.close(); w.hud.visible=true; S.state.heard=1; p.cam.current=true; p.vmr.visible=true; w.wx.hour=11; p.position=w.ter.at(9,33,0.1); p.yaw=0.62; p.pitch=0; p.bag[2]={"id":"molotov","n":3}; p.sel=2; p.bag_changed(); S.journal.say(S._radio(0))
+
+func _ort(n:String,c:Camera3D,p:Player)->void:
+	var w:=World; var O:=w.orte; var q:=O.pos
+	match n:
+		"o_tower": _cam(c,p,q.tower+Vector3(11,2.2,13),q.tower+Vector3(0,4.4,0))
+		"o_tower2": _cam(c,p,q.tower+Vector3(0.6,Orte.TOP+1.7,1.2),q.tower+Vector3(-3.5,Orte.TOP+0.9,-6))
+		"o_mill": _cam(c,p,q.mill+Vector3(7,2.6,12.5),q.mill+Vector3(-0.5,1.6,0))
+		"o_mill2": _cam(c,p,q.mill+Vector3(-3.0,1.9,3.0),q.mill+Vector3(1.2,1.0,-1.2))
+		"o_plane": _cam(c,p,q.plane+Vector3(9,3.2,9.5),q.plane+Vector3(-0.5,1.0,-0.5))
+		"o_plane2": _cam(c,p,q.plane+Vector3(3.2,1.9,3.4),q.plane+Vector3(-0.6,0.8,-0.8))
+		"o_chapel": _cam(c,p,q.chapel+Basis(Vector3.UP,2.4)*Vector3(-7,2.4,13),q.chapel+Vector3(0,3.0,0))
+		"o_chapel2": _cam(c,p,q.chapel+Basis(Vector3.UP,2.4)*Vector3(0.4,1.75,3.4),q.chapel+Basis(Vector3.UP,2.4)*Vector3(0,1.0,-3)); O.state.candles=0b011011; O.refresh()
+		"o_crypt": O.state.crypt=true; O.state.candles=63; O.refresh(); _cam(c,p,q.chapel+Basis(Vector3.UP,2.4)*Vector3(-0.8,1.75,-0.6),q.chapel+Basis(Vector3.UP,2.4)*Vector3(0.2,0.5,-3))
+		"o_ren":
+			for i in 3: var e:=w.spawn_enemy(w.ter.at(30+i*2.2,-60+i*1.6),Vector3.ZERO,"ren"); e.set_physics_process(false); e.rotation.y=[1.2,2.4,0.3][i]; if i==1: e.hum.play("z_walk"); e.set_process(false)
+			_cam(c,p,w.ter.at(33.5,-54.5,1.6),w.ter.at(32,-58.5,1.0))
+		"o_far": _cam(c,p,q.tower+Vector3(0.0,Orte.TOP+1.9,-1.3),q.tower+Vector3(8,Orte.TOP+7,-60))
+		"o_far2": _cam(c,p,w.ter.at(-70,45,1.7),w.ter.at(-160,30,22),14.6)
+		"o_far3": _cam(c,p,w.ter.at(9,36,1.7),w.ter.at(40,100,26),12.5)
+		"o_dawn": _cam(c,p,q.tower+Vector3(0.0,Orte.TOP+1.9,1.0),q.tower+Vector3(-50,-3,40),8.3)
+		"o_ice": _cam(c,p,O.holes[0]+Vector3(2.4,1.7,2.2),O.holes[0]+Vector3(0.2,0.2,0))
+		"o_map": O.state.seen=Orte.NAMES.keys(); w.hud.visible=true; w.wx.hour=11; p.position=w.ter.at(30,-20,0.1); p.yaw=0.8; w.p_way(w.ter.at(-60,-30),true); w.hud.karte.toggle()
+		"o_build":
+			w.hud.close(); w.hud.visible=false; var o:=Transform3D(Basis(Vector3.UP,0.3),w.ter.at(-9,37)); o.origin.y+=0.6
+			for x in 2:
+				for z in 2: w._add_struct("foundation",o*Transform3D(Basis(),Vector3(x*3,0,z*3))); w._add_struct("slope",o*Transform3D(Basis(Vector3.UP,PI if z==0 else 0.0),Vector3(x*3,3,z*3)))
+			for e in [[0,0,2,"wall"],[0,0,3,"window"],[1,0,2,"wall"],[1,0,1,"wall"],[0,1,3,"wall"],[0,1,0,"door"],[1,1,0,"window"],[1,1,1,"wall"]]: w._add_struct(e[3],o*Transform3D(Basis(),Vector3(e[0]*3,0,e[1]*3))*Transform3D(Basis(Vector3.UP,e[2]*PI/2),Basis(Vector3.UP,e[2]*PI/2)*Vector3(0,0,1.5)))
+			w._add_struct("foundation",o*Transform3D(Basis(),Vector3(-3,0,3))); w._add_struct("stairs",o*Transform3D(Basis(),Vector3(-3,0,3)))
+			for k in 4: var u:=o*Transform3D(Basis(),Vector3(-6+k*3.0,0,8.5)); u.origin.y=w.ter.height(u.origin.x,u.origin.z); w._add_struct("gate" if k==1 else "palisade",u)
+			for k in 2: var u:=o*Vector3(-4.8+k*3.6,0,9.3); w._add_struct("torch",Transform3D(Basis(),w.ter.at(u.x,u.z)),{"fuel":600.0})
+			w.slopes(); w._add_struct("table",Transform3D(Basis(Vector3.UP,0.8),w.ter.at((o*Vector3(4.5,0,10.5)).x,(o*Vector3(4.5,0,10.5)).z))); _cam(c,p,o*Vector3(-6.5,2.8,14.5),o*Vector3(0.5,1.4,3.5),15.4)

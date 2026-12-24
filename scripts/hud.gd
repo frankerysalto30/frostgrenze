@@ -28,6 +28,7 @@ var hm_t:=0.0
 var hm_head:=false
 var mode:=""
 var inv:InvUI
+var karte:Karte
 ## Markierungen auf Kompass und Bildschirm: Schluessel -> {"pos":Vector3,"color":Color,"text":String}, mit "left" (Sekunden) verschwinden sie von selbst
 var marks:={}
 var screen:Control
@@ -62,7 +63,7 @@ func _ready()->void:
 	l_build=lab(18); l_build.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; place(l_build,Control.PRESET_CENTER_BOTTOM,Rect2(-480,-262,960,100)); l_build.visible=false
 	cross=Control.new(); cross.mouse_filter=Control.MOUSE_FILTER_IGNORE; place(cross,Control.PRESET_CENTER,Rect2(0,0,0,0)); cross.draw.connect(_draw_cross); compass=Control.new(); compass.mouse_filter=Control.MOUSE_FILTER_IGNORE; compass.clip_contents=true; place(compass,Control.PRESET_CENTER_TOP,Rect2(-260,22,520,40)); compass.draw.connect(_draw_compass)
 	panel=PanelContainer.new(); panel.add_theme_stylebox_override("panel",Ui.window(26)); root.add_child(panel); panel.visible=false; pbox=VBoxContainer.new(); pbox.add_theme_constant_override("separation",8); panel.add_child(pbox)
-	inv=InvUI.new(self); root.add_child(inv); root.move_child(inv,panel.get_index())
+	inv=InvUI.new(self); root.add_child(inv); root.move_child(inv,panel.get_index()); karte=Karte.new(self); root.add_child(karte)
 	Game.net_info.connect(func(_i:String)->void: if mode=="menu": open_menu())
 ## Pfeile am Rand der Bildmitte zeigen, woher ein Treffer kam
 func hit_from(from:Vector3)->void: if from!=Vector3.ZERO: hits.append([from,1.4])
@@ -146,7 +147,7 @@ func _process(d:float)->void:
 	if p.downed and mode=="inv": close()
 	if p.downed: l_prompt.text="Am Boden. Du kommst in %d s wieder zu dir"%ceili(p.down_t); p_bar.visible=false
 	if p.build_i>=0:
-		var t:String=Build.ORDER[p.build_i]; var df=Build.DEFS[t]; l_build.text="◄  %s  ►\n%s   |   %s\nLinksklick bauen   Mausrad wechseln   Q drehen   X abreißen   B schließen%s"%[df.name,Build.cost_text(df.cost),df.info,"\n"+p.ghost_msg if p.ghost_msg!="" else ""]; l_build.add_theme_color_override("font_color",DIM if p.ghost_ok else Color(1.0,0.6,0.5))
+		var t:String=Build.ORDER[p.build_i]; var df=Build.DEFS[t]; l_build.text="◄  %s  ►\n%s   |   %s\nLinksklick bauen   Mausrad wechseln   Q drehen   R ausbessern   X abreißen   B schließen%s"%[df.name,Build.cost_text(df.cost),df.info,"\n"+p.ghost_msg if p.ghost_msg!="" else ""]; var ls:=p.looked(); if ls and ls.type!="sack" and ls.hp<Build.DEFS[ls.type].hp: l_build.text+="\n%s beschädigt: %d %%"%[Build.DEFS[ls.type].name,roundi(100.0*ls.hp/Build.DEFS[ls.type].hp)]; l_build.add_theme_color_override("font_color",DIM if p.ghost_ok else Color(1.0,0.6,0.5))
 func _goals(p:Player)->String:
 	var has_f:=false; var o:=""; for s in World.structs.values(): if s.type=="foundation": has_f=true
 	var g:=World.story.goals(); if World.story.trip.away(): for x in g: o+=("✓ " if x[1] else "○ ")+x[0]+"\n"
@@ -161,7 +162,10 @@ func _unhandled_input(e:InputEvent)->void:
 	if e.is_action_pressed("menu"):
 		if mode!="": close()
 		else: open_menu()
-	elif e.is_action_pressed("use") and mode=="inv": close()
+	elif e.is_action_pressed("use") and mode in ["inv","map"]: close()
+	elif e.is_action_pressed("map"):
+		var tr=World.story.get("trip"); if mode in ["","map"]: if tr and tr.away(): msg("Die Karte zeigt nur das Tal.",3)
+		else: karte.toggle()
 	elif e.is_action_pressed("inv"):
 		if mode!="": close()
 		else: open_inv(false)
@@ -199,5 +203,5 @@ func open_menu()->void:
 	_open("menu","Pause (das Spiel läuft weiter)")
 	if multiplayer.is_server():
 		var l:=lab(16); l.text="Mitspieler im selben Netzwerk/VPN geben ein: %s\n%s"%["  oder  ".join(Game.local_ips()),"Über das Internet: "+Game.ext_ip if Game.ext_ip!="" else "Internet: Port %d (UDP) nicht automatisch geöffnet, siehe Anleitung"%Game.PORT]; pbox.add_child(l)
-	Settings.add(pbox); var k:=lab(15,Color(0.7,0.73,0.73)); k.text="WASD laufen   Umschalt rennen   Leertaste springen   E benutzen   Linksklick angreifen   Rechtsklick zielen\nR nachladen   Mausrad oder 1 bis 0 Schnellleiste   F Lampe   B bauen   Tab Inventar   J Tagebuch   G essen   H verbinden\nV in nahe Truhen einlagern   Mausrad drücken: Stelle für alle markieren"; pbox.add_child(k)
+	Settings.add(pbox); var k:=lab(15,Color(0.7,0.73,0.73)); k.text="WASD laufen   Umschalt rennen   Leertaste springen   E benutzen   Linksklick angreifen   Rechtsklick zielen\nR nachladen   Mausrad oder 1 bis 0 Schnellleiste   F Lampe   B bauen   Tab Inventar   J Tagebuch   M Karte   G essen   H verbinden\nV in nahe Truhen einlagern   Mausrad drücken: Stelle für alle markieren"; pbox.add_child(k)
 	pbox.add_child(btn("Weiter (Esc)",close)); pbox.add_child(btn("Speichern und zum Hauptmenü" if multiplayer.is_server() else "Zum Hauptmenü",func()->void: World.c_save_me.rpc_id(1,World.local.data()); await get_tree().create_timer(0.2).timeout; Game.leave()))

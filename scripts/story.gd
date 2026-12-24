@@ -103,7 +103,7 @@ func goals(all:=false)->Array:
 			if s.hp<=0: g.append(["Raupe flicken",false])
 			if s.ev.has("gate") and not s.gate: g.append(["Hafentor aufkurbeln oder rammen",false])
 		else:
-			g.append(["Kai halten, bis der Kessel Dampf hat: %d:%02d"%[int(s.hold)/60,int(s.hold)%60],s.hold<=0])
+			g.append(["Am Kai bleiben und ihn halten, bis der Kessel Dampf hat: %d:%02d"%[int(s.hold)/60,int(s.hold)%60],s.hold<=0])
 			if s.hold<=0: g.append(["Leinen loseisen (%d/2)"%s.lines.count(true),not s.lines.has(false)]); if not s.lines.has(false): g.append(["Alle an Bord (%d/%d)"%[s.aboard.size(),World.players.size()],false])
 	elif s.heard>2: g.append(["Ladefläche füllen: Patronen, Holz, Verbände, Schrott",false]); g.append(["Alle einsteigen und losfahren",false])
 	if all: return g

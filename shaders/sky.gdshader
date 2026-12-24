@@ -6,6 +6,7 @@ uniform float energy=1.0;
 uniform float cover=0.6;
 uniform float night=0.0;
 uniform float aurora=0.0;
+uniform float halo=0.0;
 uniform sampler2D t_noise : filter_linear_mipmap, repeat_enable;
 void sky(){
 	vec3 d=EYEDIR; float h=clamp(d.y,0.0,1.0);
@@ -24,6 +25,12 @@ void sky(){
 	}
 	// Sonne oder Mond
 	c+=(night>0.5?vec3(0.55,0.62,0.75)*1.6:glow*22.0)*smoothstep(0.99972,0.99988,s)*(1.0-shade*0.93)*(1.0-smoothstep(0.7,1.0,cover));
+	// Halo und Nebensonnen: Eisnebel an klaren, kalten Tagen, 22 Grad um die Sonne
+	if(halo>0.001&&LIGHT0_ENABLED){
+		float an=acos(clamp(dot(d,LIGHT0_DIRECTION),-1.0,1.0)); float x=(an-0.384)/0.020; float ring=x<0.0?exp(-x*x*3.0):exp(-x*0.55);
+		float side=exp(-pow((d.y-LIGHT0_DIRECTION.y)/0.035,2.0)); vec3 tint=mix(vec3(1.25,0.72,0.45),vec3(0.85,0.95,1.1),smoothstep(-0.8,1.2,x));
+		c+=glow*tint*halo*ring*(0.055+side*0.42)*(1.0-shade*0.8)*smoothstep(0.0,0.06,d.y);
+	}
 	// Nordlicht: senkrecht verschmierte Baender im Norden
 	if(aurora>0.001&&d.y>0.02){
 		vec2 a=vec2(atan(d.x,-d.z)*0.55,d.y); float w=texture(t_noise,vec2(a.x*0.35+TIME*0.0016,0.3)).r; float band=0.16+w*0.42;

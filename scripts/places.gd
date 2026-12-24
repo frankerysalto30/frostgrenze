@@ -27,7 +27,7 @@ static func gable(g:Geo,m:String,w:float,d:float,h:float,rise:float,snow:=true)-
 		var n:=int(w/0.2)
 		for i in n:
 			var x:=-w/2+(i+0.5)*w/n; var hh:=rise*(1.0-absf(x)/(w/2)); if hh<0.06: continue
-			g.box(m,Vector3(x,h+hh/2-0.03,z),Vector3(w/n-0.012,hh,0.04),Vector3.ZERO,false)
+			g.box(m,Vector3(x,h+hh/2-0.03,z),Vector3(w/n-0.012,hh,0.04),Vector3.ZERO,false); g.box(m,Vector3(x+w/n*0.5,h+hh/2-0.05,z-signf(z)*0.04),Vector3(w/n+0.01,maxf(0.05,hh-0.08),0.03),Vector3.ZERO,false)
 		g.solid(Vector3(0,h+rise*0.3,z),Vector3(w*0.6,rise*0.6,0.1))
 	for z in [-d/2+0.6,0.0,d/2-0.6]: g.box("beam",Vector3(0,h-0.08,z),Vector3(w,0.14,0.14),Vector3.ZERO,false)
 static func crate(g:Geo,p:Vector3,s:float,r:float,m:="planks_in")->void:

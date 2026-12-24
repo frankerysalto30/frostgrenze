@@ -82,7 +82,7 @@ func tick(d:float)->void:
 		var p:Player=World.players.get(s.nfol[i]); var v:=Vector3.ZERO
 		if p and not p.downed:
 			v=p.position-b.position; v.y=0; var l:=v.length(); if l<2.4 or l>34.0: v=Vector3.ZERO
-			if World.enemies.values().any(func(e:Enemy)->bool: return not e.dead and not e.sleep and e.position.distance_to(b.position)<6.0): v=Vector3.ZERO	# duckt sich weg
+			if World.enemies.values().any(func(e:Enemy)->bool: return not e.dead and not e.sleep and e.kind!="ren" and e.position.distance_to(b.position)<6.0): v=Vector3.ZERO	# duckt sich weg
 			v=v.normalized()*(4.4 if l>7.0 else 3.2)
 		if v!=Vector3.ZERO: v=_avoid(b,v)
 		b.velocity=Vector3(v.x,(b.velocity.y-13.0*d) if not b.is_on_floor() else 0.0,v.z)

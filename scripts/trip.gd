@@ -5,7 +5,7 @@ extends Node3D
 const VMAX:=7.5
 const HOLD:=270.0		## so lange braucht der Kessel der NORDSTERN
 const HOLD_SOLO:=200.0
-const WAVE:=45.0
+const WAVE:=36.0
 const AVA_V:=7.0
 const SEATS:=[Vector3(-0.5,0.62,-0.15),Vector3(0.5,0.62,-0.15),Vector3(-0.85,1.12,0.85),Vector3(0.85,1.12,0.85)]
 const FRESH:={"trip":0,"hp":100.0,"rp":[],"cargo":0,"log":[false,false,false],"ice":0,"heat":0.0,"ava":0,"dig":0,"gate":false,"lines":[false,false],"hold":0.0,"wave":0,"ev":{},"seats":{},"aboard":[],"t":0.0,"kills":0,"downs":0}
@@ -229,10 +229,12 @@ func _stations(d:float,foes:bool)->void:
 	if z<Passage.PORT_Z:
 		s.trip=2; s.hold=HOLD if World.players.size()>1 else HOLD_SOLO; s.wave=0; ev.full=s.hold; for i in 3: s.log[i]=true
 		World.s_build.rpc({"id":World.next_id,"type":"chest","xf":Transform3D(Basis(Vector3.UP,PI/2),pas.at_.hall),"items":{"ammo":30,"wood":24,"scrap":12,"bandage":3,"food":3,"molotov":3,"flare":2},"label":"Für euch. NORDSTERN"}); S.push("port",null)
+## Der Kessel heizt nur, solange jemand am Kai steht: weglaufen und abwarten zaehlt nicht
+func at_quay(p:Player)->bool: return absf(p.position.x-Passage.OX)<70.0 and p.position.z<Passage.PORT_Z+30.0 and p.position.z>Passage.QUAY-45.0
 func _port(d:float)->void:
 	var s:=st()
 	if s.hold>0:
-		if World.players.values().any(func(p:Player)->bool: return not p.downed and p.position.z<Passage.PORT_Z+30.0): s.hold-=d
+		if World.players.values().any(func(p:Player)->bool: return not p.downed and at_quay(p)): s.hold-=d
 		if int((s.ev.get("full",HOLD)-s.hold)/WAVE)>=s.wave and s.hold>12.0: s.wave+=1; _wave(WAVES[mini(s.wave-1,WAVES.size()-1)]+_extra("husk"))
 		if s.hold<=0: s.hold=0.0; S.push("steam",null); _wave(["wolf","husk","husk"]+_extra("husk")); idle_t=40.0
 	else:
@@ -284,6 +286,7 @@ func _next_winter()->void:
 	s.safe=true; s.silo=true; s.map=true; s.boss=2; S.rescue.choose()
 	World.pz={"gate":0.0,"gate_open":false,"cr":[false,false],"pattern":0,"brk":0,"show":false,"powered":false,"alarm":0.0}; World.new_pattern(); World._pz()
 	for i in World.looted.keys(): if not World.kept.has(i): World.s_looted.rpc(i,false)
+	World.orte.next_winter()
 	World.day+=1; World._new_day(); World.wx.hour=8.6; World.storm_in=540.0; World.storm_left=0.0; World.warned=false; World.night_wave=false; World.wx.storm_t=0.0; World.s_time.rpc(8.6,0.0,-14.0,World.day)
 	S.push("home",null); var o:=S.ter.at(0.6,24.6,0.05)
 	if not Bag.is_empty(keep): World._sack(keep,o+Vector3(1.2,0,0),"Ladefläche")

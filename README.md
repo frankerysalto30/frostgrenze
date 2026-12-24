@@ -13,6 +13,7 @@ Godot 4.8, GDScript. Projektordner in Godot öffnen und starten.
 - `scripts/build.gd` Bauteile, `station.gd` Rätsel, `weather.gd` Wetter, `player.gd` und `enemy.gd` Figuren, `places.gd` Orte und Beute, `game.gd` Gegenstände, Einstellungen, Verbindung
 - `scripts/bag.gd` Fächer und Stapel, `inv_ui.gd` Schnellleiste und Inventarfenster
 - `scripts/story.gd` Geschichte (alle Texte oben), Orte, Schlösser; `journal.gd` Tagebuch und Funk; `raupe.gd` Schneefahrzeug; `wolf.gd` Wolf; `thrown.gd` Wurfgegenstände; `trip.gd` Finale (Fahrt, Hafen, nächster Winter), `rescue.gd` Rettung im zweiten Winter (Peilgerät, Begleiter), `passage.gd` zweite Karte mit Pass, Hafen und Schiff
+- `scripts/orte.gd` Wachturm, Sägewerk, Flugzeugwrack, Kapelle, Eislöcher; `karte.gd` Karte
 - `scripts/hud.gd` Anzeige und Markierungen, `ui.gd` Schrift und Aussehen der Bedienelemente, `tracks.gd` Fußspuren, `forest.gd` Wald und Unterholz
 - `tools/`: Blender- und Python-Skripte für Modelle, Texturen und Geräusche (Pfade darin zeigen auf den ursprünglichen Bauordner)
 
@@ -20,6 +21,7 @@ Godot 4.8, GDScript. Projektordner in Godot öffnen und starten.
 Argumente nach `--path . --headless --`:
 - zu zweit: `--host --test=coop --name=Anna --nospawn --profile=ctA`, gleichzeitig `--join=127.0.0.1 --test=coop --name=Ben --profile=ctB`
 - Finale zu zweit: wie oben, beide zusätzlich mit `--part=trip`
-- einzeln: `--host --test=solo --part=walk|reach|cold|fight|inv|story|foes|trip|rescue|chest --nospawn --bot`
+- einzeln: `--host --test=solo --part=walk|reach|cold|fight|inv|story|foes|trip|rescue|chest|orte --nospawn --bot`
+- Balancing messen: `--host --test=solo --part=bal --day=3 --skill=0.5 --sight=20 --nospawn --bot` (Bot gegen die Nachtwelle), `--part=eco` (Beute hochrechnen), `--part=hafen --story --winter=0 --skill=0.5` (Bot hält den Hafen)
 
 Lizenzen der verwendeten Grafiken: [LIZENZEN.txt](LIZENZEN.txt)

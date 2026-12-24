@@ -17,9 +17,15 @@ const DEFS:={
 	"lantern":{"name":"Laterne","cost":{"scrap":2},"hp":60,"info":"Licht für die Basis."},
 	"bed":{"name":"Bett","cost":{"wood":6,"cloth":4},"hp":150,"info":"Hier wachst du auf. Nachts schlafen. Braucht Wände und Dach."},
 	"trap":{"name":"Fangeisen","cost":{"scrap":5},"hp":120,"info":"Verletzt den ersten Angreifer und hält ihn fest. Danach neu spannen."},
+	"stairs":{"name":"Treppe","cost":{"wood":6},"hp":250,"info":"Führt auf die nächste Decke. Darüber die Decke weglassen."},
+	"slope":{"name":"Dachschräge","cost":{"wood":5},"hp":300,"info":"Zwei gegenüber ergeben ein Spitzdach. Mit Q drehen."},
+	"palisade":{"name":"Palisade","cost":{"wood":5},"hp":450,"info":"Zaun aus Stämmen, ohne Fundament. Rastet am nächsten Stück ein."},
+	"gate":{"name":"Palisadentor","cost":{"wood":6,"scrap":2},"hp":350,"info":"Tor für den Palisadenzaun. Mit E öffnen."},
+	"torch":{"name":"Fackel","cost":{"wood":1,"cloth":1},"hp":50,"info":"Hält Wölfe auf Abstand. Ein Holz brennt 10 Minuten."},
+	"table":{"name":"Tisch","cost":{"wood":5},"hp":150,"info":"Wer hier warm isst, bleibt 8 statt 5 Minuten satt."},
 	"sack":{"name":"Beutel","cost":{},"hp":100,"info":""},
 }
-const ORDER:=["campfire","foundation","wall","window","door","roof","stove","chest","bench","spikes","lantern","bed","trap"]
+const ORDER:=["campfire","foundation","wall","window","door","roof","stove","chest","bench","spikes","lantern","bed","trap","stairs","slope","palisade","gate","torch","table"]
 static var cache:={}
 
 static func geo(t:String)->Geo:
@@ -93,6 +99,38 @@ static func geo(t:String)->Geo:
 			for i in 13:
 				var a:=PI*i/12.0; var q:=Vector3(sin(a)*0.40,0,cos(a)*0.42); g.box("rust",q,Vector3(0.115,0.035,0.022),Vector3(0,a+PI/2+PI/2*0,0),false)
 				if i%2==0 and i>0 and i<12: g.cyl("steel",q+Vector3(0,0.05,0),0.002,0.016,0.09)
+		"stairs":
+			for i in 10: g.box("newwood_h",Vector3(0,0.27+i*0.3,1.35-i*0.3),Vector3(1.5,0.06,0.36),Vector3.ZERO,false)
+			for x in [-0.78,0.78]: g.box("beam",Vector3(x,1.42,0.0),Vector3(0.09,0.26,4.2),Vector3(PI/4,0,0),false); g.box("beam",Vector3(x,2.30,0.0),Vector3(0.06,0.07,4.1),Vector3(PI/4,0,0),false); for k in 4: g.box("beam",Vector3(x,1.05+k*0.8,1.1-k*0.8),Vector3(0.06,0.95,0.06),Vector3.ZERO,false)
+			for x in [-0.7,0.7]: g.box("beam",Vector3(x,1.35,-1.3),Vector3(0.1,2.7,0.1),Vector3.ZERO,false)
+			g.solid(Vector3(0,1.44,0.0)+Vector3(0,-0.07,-0.07),Vector3(1.6,0.12,4.26),Vector3(PI/4,0,0)); g.solid(Vector3(0,0.6,-1.0),Vector3(1.5,1.2,0.9))
+		"slope":
+			var an:=atan2(1.5,3.0); var ln:=3.36
+			g.planks("newwood_h",Transform3D(Basis(Vector3.RIGHT,an-PI/2),Vector3(0,-0.02,1.52)),G,ln+0.28,true,0.25,0.05); for x in [-1.42,0.0,1.42]: g.box("beam",Vector3(x,0.66,0),Vector3(0.12,0.12,ln),Vector3(an,0,0),false)
+			g.box("snowroof",Vector3(0,0.86,0.03),Vector3(G+0.02,0.13,ln+0.30),Vector3(an,0,0),false); g.solid(Vector3(0,0.72,0),Vector3(G,0.14,ln+0.2),Vector3(an,0,0))
+		"slopeside":
+			for i in 13: var z:=1.5-(i+0.5)*3.0/13.0; var hh:=(1.5-z)*0.5-0.03; if hh>0.05: g.box("newwood",Vector3(0,hh/2-0.02,z),Vector3(0.05,hh,0.225),Vector3.ZERO,false)
+			g.solid(Vector3(0,0.35,-0.7),Vector3(0.08,0.7,1.6)); g.solid(Vector3(0,0.95,-1.2),Vector3(0.08,0.6,0.6))
+		"palisade":
+			for i in 11: var x:=-1.36+i*0.272; var hh:float=[2.55,2.75,2.48,2.66,2.80,2.52,2.70,2.58,2.78,2.50,2.68][i]; g.cyl("bark",Vector3(x,hh/2-0.6,0.02*(i%3)),0.115,0.13,hh+1.2,Vector3(0.012*(i%4-1.5),i*1.3,0.01*(i%3-1)),false,9); g.cyl("newwood",Vector3(x,hh+0.16,0.02*(i%3)),0.008,0.112,0.36,Vector3(0,i,0),false,9)
+			for y in [0.7,1.9]: g.cyl("bark",Vector3(0,y,-0.16),0.055,0.06,2.95,Vector3(0,0.0,PI/2)); for x in [-0.95,0.14,1.0]: g.cyl("cloth",Vector3(x,y,-0.08),0.075,0.075,0.05,Vector3(0,0,PI/2))
+			g.solid(Vector3(0,1.1,0),Vector3(G,3.4,0.3)); g.blob("snowroof",Vector3(0,-0.02,0.25),Vector3(3.0,0.34,0.8))
+		"gate":
+			for x in [-1.38,1.38]: g.cyl("bark",Vector3(x,1.1,0),0.15,0.17,4.4,Vector3(0,x,0),false,10); g.cyl("newwood",Vector3(x,3.42,0),0.01,0.147,0.3,Vector3.ZERO,false,10); g.solid(Vector3(x,1.2,0),Vector3(0.28,3.6,0.3))
+			g.cyl("bark",Vector3(0,3.05,0),0.09,0.10,3.0,Vector3(0,0,PI/2)); g.solid(Vector3(0,3.05,0),Vector3(3.0,0.2,0.2))
+		"gateleaf":
+			for i in 9: var x:=0.14+i*0.272; g.cyl("bark",Vector3(x,1.32,0),0.10,0.115,2.5,Vector3(0,i*1.1,0),false,9); g.cyl("newwood",Vector3(x,2.68,0),0.008,0.098,0.24,Vector3(0,i,0),false,9)
+			for y in [0.6,2.0]: g.box("beam",Vector3(1.23,y,0.12),Vector3(2.4,0.15,0.06),Vector3.ZERO,false)
+			g.box("beam",Vector3(1.23,1.3,0.12),Vector3(2.6,0.12,0.05),Vector3(0,0,0.55),false); for y in [0.6,2.0]: g.box("rust",Vector3(0.18,y,0.16),Vector3(0.4,0.07,0.03),Vector3.ZERO,false)
+			g.solid(Vector3(1.23,1.4,0),Vector3(2.44,2.7,0.2))
+		"torch":
+			g.cyl("bark",Vector3(0,0.75,0),0.03,0.045,1.7,Vector3(0.02,0,0.03),false,8); g.cyl("cloth",Vector3(-0.03,1.62,0.02),0.06,0.045,0.24); g.cyl("rust",Vector3(-0.03,1.52,0.02),0.052,0.052,0.03); g.solid(Vector3(0,0.75,0),Vector3(0.12,1.5,0.12)); g.blob("snowroof",Vector3(0,-0.02,0),Vector3(0.4,0.18,0.4))
+		"table":
+			g.planks("newwood_h",Transform3D(Basis(Vector3.RIGHT,-PI/2),Vector3(0,0.76,0.42)),1.6,0.84,false,0.21,0.05)
+			for x in [-0.68,0.68]: for z in [-0.32,0.32]: g.box("beam",Vector3(x,0.37,z),Vector3(0.09,0.74,0.09),Vector3.ZERO,false)
+			g.box("beam",Vector3(0,0.68,0),Vector3(1.4,0.08,0.05),Vector3.ZERO,false); for z in [-0.72,0.72]: g.box("newwood_h",Vector3(0,0.44,z),Vector3(1.4,0.05,0.26)); for x in [-0.55,0.55]: g.box("beam",Vector3(x,0.21,z),Vector3(0.07,0.42,0.22),Vector3.ZERO,false)
+			g.cyl("darksteel",Vector3(0.45,0.80,0.05),0.05,0.045,0.09); g.cyl("darksteel",Vector3(-0.35,0.785,0.1),0.13,0.09,0.03); g.cyl("darksteel",Vector3(0.05,0.80,-0.12),0.05,0.06,0.02); g.cyl("lamp_warm",Vector3(0.05,0.87,-0.12),0.022,0.026,0.13)
+			g.solid(Vector3(0,0.4,0),Vector3(1.6,0.8,0.84))
 		"lantern":
 			g.cyl("beam",Vector3(0,0.75,0),0.035,0.05,1.5); g.box("beam",Vector3(0.12,1.46,0),Vector3(0.34,0.05,0.05),Vector3.ZERO,false); g.cyl("darksteel",Vector3(0.24,1.36,0),0.03,0.06,0.05); g.cyl("darksteel",Vector3(0.24,1.14,0),0.065,0.07,0.04); g.cyl("lamp_warm",Vector3(0.24,1.23,0),0.035,0.04,0.12); g.solid(Vector3(0,0.75,0),Vector3(0.12,1.5,0.12))
 	return g

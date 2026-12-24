@@ -91,7 +91,27 @@ func _build()->void:
 			var arr:=[]; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX]=v; arr[Mesh.ARRAY_NORMAL]=n; arr[Mesh.ARRAY_COLOR]=c; arr[Mesh.ARRAY_INDEX]=ix
 			var am:=ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr); am.surface_set_material(0,m)
 			var mi:=MeshInstance3D.new(); mi.mesh=am; mi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
+	_ring(m)
 	var b:=StaticBody3D.new(); b.collision_layer=1; b.collision_mask=0; b.name="Ground"; var cs:=CollisionShape3D.new(); var hs:=HeightMapShape3D.new(); hs.map_width=N; hs.map_depth=N
 	var half:=PackedFloat32Array(); half.resize(N*N)
 	for i in N*N: half[i]=H[i]/STEP
 	hs.map_data=half; cs.shape=hs; cs.scale=Vector3.ONE*STEP; b.add_child(cs); add_child(b)
+
+## Hohe Berge rund um das Tal, nur Kulisse. Haengt an festen Koordinaten, beruehrt das begehbare Gelaende nicht.
+func _ring(m:Material)->void:
+	const S:=11.0; const K:=64; var W:=K*2+1; var nr:=FastNoiseLite.new(); nr.seed=77; nr.frequency=0.0052; nr.fractal_type=FastNoiseLite.FRACTAL_RIDGED; nr.fractal_octaves=5; nr.fractal_gain=0.40
+	var h:=PackedFloat32Array(); h.resize(W*W)
+	for j in W:
+		for i in W:
+			var x:=(i-K)*S; var z:=(j-K)*S; var q:=maxf(absf(x),absf(z))-HALF; var e:=height(x,z); var r:=Vector2(x,z).length()
+			if q<0.0: h[j*W+i]=e-9.0; continue
+			var k:=smoothstep(0.0,190.0,q); var rid:=clampf(nr.get_noise_2d(x,z)*0.5+0.5,0,1); var big:=_n1.get_noise_2d(x*0.35+300,z*0.35)*0.5+0.5
+			h[j*W+i]=e-3.0*(1.0-k)+k*(40.0+pow(rid,1.6)*(135.0+big*115.0))-smoothstep(560.0,700.0,r)*60.0
+	var st:=[PackedVector3Array(),PackedVector3Array(),PackedColorArray(),PackedInt32Array()]
+	for j in W: for i in W: var a:int=clampi(i,1,W-2); var b:int=clampi(j,1,W-2); st[0].append(Vector3((i-K)*S,h[j*W+i],(j-K)*S)); st[1].append(Vector3(h[b*W+a-1]-h[b*W+a+1],2*S,h[(b-1)*W+a]-h[(b+1)*W+a]).normalized()); st[2].append(Color(0,0,0,1))
+	for j in W-1:
+		for i in W-1:
+			var mx:=maxf(maxf(absf((i-K)*S),absf((i+1-K)*S)),maxf(absf((j-K)*S),absf((j+1-K)*S))); if mx<HALF-1.0: continue
+			var a:int=j*W+i; st[3].append_array([a,a+1,a+W,a+1,a+W+1,a+W])
+	var arr:=[]; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX]=st[0]; arr[Mesh.ARRAY_NORMAL]=st[1]; arr[Mesh.ARRAY_COLOR]=st[2]; arr[Mesh.ARRAY_INDEX]=st[3]
+	var am:=ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr); am.surface_set_material(0,m); var mi:=MeshInstance3D.new(); mi.mesh=am; mi.name="Bergkette"; mi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
