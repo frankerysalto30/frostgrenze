@@ -18,6 +18,7 @@ var bag:=start_bag()	## 40 Faecher, die ersten 10 sind die Schnellleiste
 var sel:=0			## gewaehltes Fach der Schnellleiste
 var cloth:={"head":0,"body":0,"hands":0,"feet":0}
 var mag:=5
+var skill:=Skills.new(self)	## Fertigkeiten, siehe skills.gd
 var downed:=false
 var down_t:=0.0
 # Umgebung
@@ -179,8 +180,9 @@ func insul()->float:
 	for k in cloth:
 		s+=Game.INSUL[k][cloth[k]]
 	return s
-func data()->Dictionary: return {"bag":bag,"sel":sel,"cloth":cloth,"hp":hp,"body":body,"wet":wet,"mag":mag,"pos":position,"full":full_t,"bed":bed,"fix":fixed.keys()}
+func data()->Dictionary: return {"bag":bag,"sel":sel,"cloth":cloth,"hp":hp,"body":body,"wet":wet,"mag":mag,"pos":position,"full":full_t,"bed":bed,"fix":fixed.keys(),"skill":skill.xp}
 func load_data(d:Dictionary)->void:
+	skill.load_from(d.get("skill",{}))
 	if d.has("bag"): bag=Bag.clean(d.bag,Bag.SIZE); sel=clampi(d.get("sel",0),0,Bag.HOT-1)
 	elif d.has("inv"):
 		# Spielstand aus 0.2: Mengen in Faecher einsortieren, Waffen dazulegen
@@ -246,8 +248,9 @@ func _physics_process(d:float)->void:
 	if sleeping and mv.length()>0.3: wake_up()
 	var run:=(Input.is_action_pressed("sprint") if not Game.cfg.run_toggle else run_on) and mv.y<-0.1 and stamina>1.0 and aim<0.3 and not lock and not downed
 	var sp:=(RUN if run else WALK)*(1.0-0.38*cold)*lerpf(1.0,0.55,aim); var dir:=Vector3(mv.x,0,mv.y).rotated(Vector3.UP,yaw)
-	stamina=clampf(stamina+(-11.0 if run and mv.length()>0.1 else 9.0*(1.0-0.5*cold))*d,0,100)
+	stamina=clampf(stamina+(-11.0*(1.0-skill.f("lauf")) if run and mv.length()>0.1 else 9.0*(1.0-0.5*cold))*d,0,100)
 	if run: wet=minf(100,wet+d*0.10)
+	if run and mv.length()>0.1 and is_on_floor(): skill.up("lauf",Vector2(velocity.x,velocity.z).length()*d/30.0)
 	var acc:=11.0 if is_on_floor() else 2.5; velocity.x=lerpf(velocity.x,dir.x*sp,minf(1,acc*d)); velocity.z=lerpf(velocity.z,dir.z*sp,minf(1,acc*d))
 	if is_on_floor():
 		if Input.is_action_just_pressed("jump") and not lock and not downed and stamina>8: velocity.y=4.7; stamina-=6
@@ -294,7 +297,7 @@ func _vitals(d:float)->void:
 	feels=eff+heat
 	full_t=maxf(0,full_t-d); var comfort:=9.0-insul()*2.45+wet*0.13-(5.0 if full_t>0 else 0.0); var dl:=feels-comfort
 	if not downed:
-		if dl<0: body-=minf(0.028,-dl*0.00046)*World.lv().cold*d
+		if dl<0: body-=minf(0.028,-dl*0.00046)*World.lv().cold*(1.0-skill.f("frost"))*d; if body<36.4: skill.up("frost",d/20.0)
 		else:
 			body=move_toward(body,37.0,minf(0.06,dl*0.0036)*d)
 	body=clampf(body,24.0,37.2); cool=lerpf(cool,minf(0.0,dl*0.00046*World.lv().cold) if body<37.0 or dl<0 else 0.0,minf(1,d*1.5)); vit_t-=d; if vit_t<=0: vit_t=0.5; World.p_vitals.rpc(hp,body)
@@ -354,7 +357,7 @@ func wake_up()->void:
 	if not sleeping: return
 	sleeping=false; World.c_sleep.rpc_id(1,false)
 	if World.wx.dayl>0.05: hp=minf(100,hp+40); stamina=100; World.hud.msg("Guten Morgen. Tag %d."%World.day,4)
-func heal()->void: if count("bandage")>0 and hp<98: Bag.take(bag,"bandage",1); bag_changed(); hp=minf(100,hp+45); Sfx.ui("pickup"); World.hud.msg("Verband angelegt",2)
+func heal()->void: if count("bandage")>0 and hp<98: Bag.take(bag,"bandage",1); bag_changed(); hp=minf(100,hp+45*(1.0+skill.f("heil"))); Sfx.ui("pickup"); World.hud.msg("Verband angelegt",2); skill.up("heil",5)
 func eat()->void: if count("food")>0: Bag.take(bag,"food",1); bag_changed(); hp=minf(100,hp+15); body=minf(37.0,body+0.7); stamina=100; Sfx.ui("empty",-6); World.hud.msg("Konserve gegessen: +0,7 °C",2)
 func eat_meat(cooked:bool)->void:
 	Bag.take(bag,"meal" if cooked else in_hand(),1); bag_changed(); Sfx.ui("empty",-6)
@@ -426,7 +429,7 @@ func _interact(d:float)->void:
 	for p in World.players.values():
 		if p!=self and p.downed and p.position.distance_to(position)<2.3 and f.dot((p.position+Vector3(0,0.5,0)-o).normalized())>0.6:
 			World.hud.prompt("[E] halten: %s aufhelfen"%p.pname,revive_t/3.0)
-			if Input.is_action_pressed("use"): revive_t+=d*3; if revive_t>=3.0: revive_t=0; World.c_revive.rpc_id(1,p.pid)
+			if Input.is_action_pressed("use"): revive_t+=d*(2.0+1.0*(1.0+skill.f("heil"))); if revive_t>=3.0: revive_t=0; skill.up("heil",8); World.c_revive.rpc_id(1,p.pid)
 			return
 	target=find_target(o,f)
 	if holding and (holding!=target or not Input.is_action_pressed("use")): release()
@@ -470,7 +473,7 @@ func _view(d:float)->void:
 	var glas:=in_hand()=="binoc"; var want:=1.0 if can and (wpn==1 or glas) and (Input.is_action_pressed("aim") if not Game.cfg.aim_toggle else aim_on) and act_kind!="reload" else 0.0; aim=move_toward(aim,want,d*5.0); cam.fov=lerpf(Game.cfg.fov,Game.cfg.fov*(0.16 if glas else (0.66 if in_hand()!="rifle2" else 0.30)),smoothstep(0,1,aim))
 	var w:=ray(cam.global_position,-cam.global_basis.z,1.15,1); wall_near=lerpf(wall_near,1.0-cam.global_position.distance_to(w.position)/1.15 if w else 0.0,minf(1,d*9))
 	if aim_on and not (wpn==1 or glas): aim_on=false
-	busy=maxf(0,busy-d); if busy<=0 and act_kind!="": if act_kind=="reload": _reloaded()
+	busy=maxf(0,busy-d*(1.0+skill.f("schuss") if act_kind in ["reload","bolt"] else 1.0)); if busy<=0 and act_kind!="": if act_kind=="reload": _reloaded()
 	if busy<=0: act_kind=""
 	if can and busy<=0 and Input.is_action_pressed("fire") and not Game.args.has("bot") and not seat in [0,1]: attack()
 	# Haltung der Waffe
@@ -509,25 +512,26 @@ func attack()->void:
 			"wood","scrap","cloth","steel": World.hud.msg("Bauen mit {build}",2)
 			_: if in_hand()!="": wear(sel)
 	elif stamina>5:
-		busy=0.72; act_kind="swing"; swing_hit=false; stamina-=7; Sfx.ui("swing",-6); World.p_anim.rpc("swing")
+		busy=0.72; act_kind="swing"; swing_hit=false; stamina-=7*(1.0-skill.f("axt")); Sfx.ui("swing",-6); World.p_anim.rpc("swing")
 func shoot()->void:
 	mag-=1; busy=0.95; act_kind="bolt"; recoil=0.085; muzzle.light_energy=9
 	get_tree().create_timer(0.28).timeout.connect(func()->void: if World.running: Sfx.ui("bolt",-9))
-	var sp:=lerpf(0.034,0.0012,aim)+clampf(velocity.length()/RUN,0,1)*0.02; var f:=(-cam.global_basis.z+cam.global_basis.x*randf_range(-sp,sp)+cam.global_basis.y*randf_range(-sp,sp)).normalized(); var o:=cam.global_position
+	var sp:=lerpf(0.034,0.0012,aim)+clampf(velocity.length()/RUN,0,1)*0.02; sp*=1.0-skill.f("schuss"); var f:=(-cam.global_basis.z+cam.global_basis.x*randf_range(-sp,sp)+cam.global_basis.y*randf_range(-sp,sp)).normalized(); var o:=cam.global_position
 	var r:=ray(o,f,260,1|4); var e:Vector3=r.position if r else o+f*260; World.p_shot.rpc(o+cam.global_basis*Vector3(0.12,-0.08,-1.1),e,r.normal if r else Vector3.UP,not r.is_empty() and not r.collider is Enemy)
 	if r and r.collider is Enemy:
 		var z:int=r.collider.zone(r.position); var hd:=z==2; var k:float=r.collider.armor(z)
-		World.c_hit.rpc_id(1,r.collider.id,(150.0 if hd else 58.0)*(1.45 if in_hand()=="rifle2" else 1.0)*k,f); World.hud.hitmark(hd)
+		World.c_hit.rpc_id(1,r.collider.id,(150.0 if hd else 58.0)*(1.45 if in_hand()=="rifle2" else 1.0)*(1.0+skill.f("schuss")*0.5)*k,f); skill.up("schuss",2.0 if hd else 1.0); World.hud.hitmark(hd)
 		if k<0.5: World.p_impact.rpc(r.position,r.normal,"chop1"); World.hud.toast("Der Eispanzer hält. Ziel auf den Kopf oder nimm Feuer.")
 func _axe_hit()->void:
 	var o:=cam.global_position; var f:=-cam.global_basis.z; var best:Enemy=null; var bd:=2.5
 	for e in World.enemies.values():
 		var v:Vector3=e.global_position+Vector3(0,1.2,0)-o; if v.length()<bd and f.dot(v.normalized())>0.72 and not e.dead: best=e; bd=v.length()
-	if best: World.c_hit.rpc_id(1,best.id,(38.0 if in_hand()!="axe2" else 62.0)*best.armor(1),f); World.hud.hitmark(false); recoil=0.02; return
+	if best: World.c_hit.rpc_id(1,best.id,(38.0 if in_hand()!="axe2" else 62.0)*(1.0+skill.f("axt"))*best.armor(1),f); skill.up("axt",1.5); World.hud.hitmark(false); recoil=0.02; return
 	var r:=ray(o,f,2.5,1)
 	if r:
 		recoil=0.025
-		if r.collider.has_meta("tree"): for i in (2 if in_hand()=="axe2" else 1): World.c_chop.rpc_id(1,r.collider.get_meta("tree"),f)
+		if r.collider.has_meta("tree"): for i in (2 if in_hand()=="axe2" else 1)*(2 if randf()<skill.f("holz") else 1): World.c_chop.rpc_id(1,r.collider.get_meta("tree"),f)
+		if r.collider.has_meta("tree"): skill.up("holz",0.4)
 		World.p_impact.rpc(r.position,r.normal,"chop%d"%(randi()%3) if r.collider.has_meta("tree") or r.collider.has_meta("st") else "hit")
 func reload()->void:
 	if wpn!=1 or mag>=mag_size() or count("ammo")<=0 or busy>0: return
@@ -555,19 +559,19 @@ func repair()->void:
 	var s:=looked(); if s==null or s.type=="sack": World.hud.msg("Zum Ausbessern ein gebautes Teil anschauen",2); return
 	if s.hp>=Build.DEFS[s.type].hp: World.hud.msg("%s ist unbeschädigt."%Build.DEFS[s.type].name,2); return
 	if not has({"wood":1}): World.hud.msg("Kein Holz",2); return
-	pay({"wood":1}); World.c_repair.rpc_id(1,s.id)
+	pay({"wood":1}); World.c_repair.rpc_id(1,s.id); skill.up("hand",0.5)
 func repair_all()->void:
 	var a:=World.damaged(position); if a.is_empty(): World.hud.msg("Im Umkreis ist nichts beschädigt.",2); return
 	var n:=0; for s in a: n+=Build.repair_cost(s)
 	var w:=mini(n,have("wood")); if w<1: World.hud.msg("Kein Holz",2); return
-	pay({"wood":w}); World.c_repair_all.rpc_id(1,position,w); World.hud.toast("%d Bauteile ausgebessert, %d Holz%s"%[a.size(),w,"" if w==n else ". Für den Rest fehlt Holz"])
+	pay({"wood":w}); World.c_repair_all.rpc_id(1,position,w); skill.up("hand",0.5*w); World.hud.toast("%d Bauteile ausgebessert, %d Holz%s"%[a.size(),w,"" if w==n else ". Für den Rest fehlt Holz"])
 ## Angeschautes Bauteil uebernehmen, mitsamt Drehung
 func copy_part()->void:
 	var s:=looked(); if s==null or not Build.ORDER.has(s.type): World.hud.msg("Zum Übernehmen ein gebautes Teil anschauen",2); return
 	ghost_rot=s.rotation.y-yaw; set_build(Build.ORDER.find(s.type)); Sfx.ui("pickup",-14)
 func place()->void:
 	if not ghost_ok: World.hud.msg(ghost_msg,2); Sfx.ui("empty",-6); return
-	var ty:String=Build.ORDER[build_i]; pay(Build.DEFS[ty].cost); World.c_build.rpc_id(1,ty,ghost_xf)
+	var ty:String=Build.ORDER[build_i]; pay(Build.DEFS[ty].cost); World.c_build.rpc_id(1,ty,ghost_xf); skill.up("hand",0.5)
 func demolish()->void:
 	var r:=ray(cam.global_position,-cam.global_basis.z,5.0,16)
 	if r and r.collider.has_meta("st"): World.c_demolish.rpc_id(1,r.collider.get_meta("st"))

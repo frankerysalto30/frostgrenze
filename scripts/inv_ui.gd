@@ -119,7 +119,11 @@ func craft(i:int,n:int)->int:
 	if i<0 or i>=recipes.size(): return 0
 	var p:=World.local; var r:Array=recipes[i]; var done:=0; if r[3] and not bench: return 0
 	if Bag.wear(r[0]): n=1
-	while done<n and p.has(r[2]): p.pay(r[2]); r[4].call(); done+=1
+	var more:=0
+	while done<n and p.has(r[2]):
+		p.pay(r[2]); r[4].call(); done+=1; p.skill.up("hand",1.0)
+		if r[0] in ["ammo","bandage","flare","molotov"] and randf()<p.skill.f("hand"): more+=2 if r[0]=="ammo" else 1
+	if more>0: p.put(r[0],more); hud.toast("Geschickt gearbeitet: %d mehr"%more)
 	if done>0: Sfx.ui("build",-12)
 	return done
 func _box_title()->String:

@@ -50,7 +50,17 @@ func open()->void:
 	var b:=VBoxContainer.new(); b.add_theme_constant_override("separation",8); h.add_child(b); b.add_child(_text("Gefunden und gehört",20,560)); var sc:=ScrollContainer.new(); sc.custom_minimum_size=Vector2(590,470); sc.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; b.add_child(sc); var v:=VBoxContainer.new(); v.add_theme_constant_override("separation",14); sc.add_child(v)
 	var ns:=s.entries(); if ns.is_empty(): v.add_child(_text("Noch nichts. In der Hütte rauscht ein Funkgerät.",16,560))
 	for n in ns: v.add_child(_text(n[0],17,560,Color(0.95,0.80,0.52))); v.add_child(_text(n[1],15,560))
-	box.add_child(hud.btn("Schließen (J)",hud.close))
+	var r:=HBoxContainer.new(); r.add_theme_constant_override("separation",12); box.add_child(r); r.add_child(hud.btn("Fertigkeiten",skills)); r.add_child(hud.btn("Schließen (J)",hud.close))
+## Zweite Seite: was man schon gut kann
+func skills()->void:
+	_start("journal","Fertigkeiten"); var sk:=World.local.skill; box.add_child(_text("Was ihr oft tut, geht euch leichter von der Hand. Jeder hat seine eigenen Stufen, und sie bleiben auch nach dem Tod.",15,760))
+	for k in Skills.DEFS:
+		var l:=sk.lvl(k); var h:=HBoxContainer.new(); h.add_theme_constant_override("separation",18); box.add_child(h)
+		var a:=VBoxContainer.new(); a.add_theme_constant_override("separation",0); h.add_child(a); a.add_child(_text(Skills.DEFS[k][0],19,230,Color(0.93,0.91,0.86))); a.add_child(_text(Skills.DEFS[k][1],13,230,Color(0.58,0.64,0.60)))
+		var n:=_text(str(l),26,34,Color(0.95,0.80,0.52)); n.add_theme_font_override("font",Ui.head); n.size_flags_vertical=Control.SIZE_SHRINK_CENTER; h.add_child(n)
+		var b:=hud.bar(Color(0.95,0.80,0.52)); b.min_value=0; b.max_value=1; b.step=0.001; b.value=sk.part(k); b.custom_minimum_size.x=150; h.add_child(b)
+		var e:=_text(Skills.effect(k,l) if l>0 else "Noch keine Übung",14,340); e.size_flags_vertical=Control.SIZE_SHRINK_CENTER; h.add_child(e)
+	var r:=HBoxContainer.new(); r.add_theme_constant_override("separation",12); box.add_child(r); r.add_child(hud.btn("Zurück zum Tagebuch",open)); r.add_child(hud.btn("Schließen (J)",hud.close))
 func note(title:String,t:String)->void: _start("note",title); box.add_child(_text(t,18)); box.add_child(hud.btn("Weglegen (E)",hud.close)); Sfx.ui("pickup",-12)
 func code(title:String)->void:
 	_start("code",title); var h:=HBoxContainer.new(); h.alignment=BoxContainer.ALIGNMENT_CENTER; h.add_theme_constant_override("separation",14); box.add_child(h)

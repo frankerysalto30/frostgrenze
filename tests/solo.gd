@@ -70,6 +70,7 @@ func run()->void:
 	if part in ["all","see"]: await see(w)
 	if part in ["all","chest"]: await chests(w)
 	if part in ["all","drop"]: await _drop()
+	if part in ["all","skill"]: await _skill()
 	if part=="old":
 		# Spielstand aus 0.2 (Mengen statt Faecher, Truhen als Mengenliste)
 		ok(p.count("rifle")==1 and p.count("axe")==1 and p.in_hand()=="rifle","Waffen nach Umstellung da"); ok(p.count("wood")>0 and p.count("ammo")>0,"Vorräte übernommen: %s"%Bag.totals(p.bag)); ok(p.cloth.body==3,"Parka noch an"); ok(w.structs.values().any(func(x:Structure)->bool: return x.type=="chest" and Bag.count(x.items,"scrap")==4),"Truheninhalt übernommen"); ok(w.looted.has(0) and w.box_empty("l0"),"Geöffnetes Schließfach bleibt leer")
@@ -486,3 +487,17 @@ func _drop()->void:
 	p.position=g+Vector3(0,0.2,3.6); p.velocity=Vector3.ZERO; await wait(0.8); ok(e.sleep,"Wer still steht, bleibt auf 3,6 m unbemerkt")
 	p.position=g+Vector3(0,0.2,2.2); await wait(0.8); ok(not e.sleep and e.cage==null and e.tgt==p.pid,"Springt aus der Nähe hervor")
 	p.position=g+Vector3(0,0.2,12); var f:Enemy=w.spawn_enemy(g+Vector3(6,0,0),Vector3.ZERO,"lurk"); w.e_sleep.rpc(f.id); await wait(0.2); var h0:float=f.hp; f.take(20.0,Vector3.FORWARD,p.pid); await wait(0.3); ok(not f.sleep and absf(h0-f.hp-40.0)<1.0,"Entdeckt und getroffen: doppelter Schaden (%.0f)"%(h0-f.hp))
+
+## Fertigkeiten
+func _skill()->void:
+	var w:Node3D=World; var p:Player=w.players[1]; var k:=p.skill; k.load_from({}); ok(k.lvl("lauf")==0 and Skills.level(Skills.need(10))==10,"Fängt bei 0 an, endet bei 10")
+	k.up("axt",7.9); ok(k.lvl("axt")==0 and k.part("axt")>0.9,"Kurz vor Stufe 1"); k.up("axt",0.2); ok(k.lvl("axt")==1,"Stufe 1"); k.up("axt",9999); ok(k.lvl("axt")==10 and k.part("axt")==1.0,"Höchstens Stufe 10")
+	var d:Dictionary=p.data().duplicate(true); k.load_from({}); p.load_data(d); ok(p.skill.lvl("axt")==10,"Bleibt im Spielstand"); d.erase("skill"); p.load_data(d); ok(p.skill.lvl("axt")==0,"Alter Stand ohne Fertigkeiten lädt")
+	# Schaden mit der Axt vorher und nachher
+	p.bag=Player.start_bag(); p.position=w.ter.at(12,42,0.2); p.yaw=0; p.pitch=0; await wait(0.3); var hit:=[]
+	for x in [0.0,9999.0]:
+		k.load_from({"axt":x}); var e:Enemy=w.spawn_enemy(w.ter.at(12,40.4)); e.set_physics_process(false); await wait(0.1); p.cam.global_transform=Transform3D(Basis(),p.position+Vector3(0,1.6,0)); var h0:=e.hp; p._axe_hit(); await wait(0.1); hit.append(h0-e.hp); w.s_egone(e.id); await wait(0.1)
+	ok(hit[0]>30 and absf(hit[1]/hit[0]-1.4)<0.02,"Axt: %.0f, auf Stufe 10 %.0f"%hit)
+	k.load_from({}); p.hp=20; p.put("bandage",3); p.heal(); ok(absf(p.hp-65)<0.5 and k.xp.heil==5.0,"Verband ohne Übung"); k.load_from({"heil":9999}); p.hp=20; p.heal(); ok(p.hp>95,"Geübt heilt er mehr (%.0f)"%p.hp)
+	seed(3); k.load_from({"hand":9999}); p.bag=Player.start_bag(); w.hud.inv.show_inv() if w.hud.inv.has_method("show_inv") else null; p.put("cloth",40); var I=w.hud.inv; I.recipes=[["bandage",1,{"cloth":2},false,func()->void: p.put("bandage",1)]]; var b0:=p.count("bandage"); I.craft(0,20); ok(p.count("bandage")-b0>22 and p.count("cloth")<=1,"Handwerk: 20 bestellt, %d bekommen"%(p.count("bandage")-b0))
+	w.story.journal.skills(); await wait(0.1); ok(w.hud.mode=="journal" and w.story.journal.box.get_child_count()==Skills.DEFS.size()+3,"Seite im Tagebuch"); w.story.journal.open(); await wait(0.1); w.hud.close(); ok(w.hud.mode=="","Zurück ins Spiel")

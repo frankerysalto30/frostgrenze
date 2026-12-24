@@ -104,6 +104,7 @@ func _story(n:String,c:Camera3D,p:Player)->void:
 		"y_d1","y_d2","y_d3":
 			var D:Drop=S.drop; S.state.heard=1; D.start(Vector2(12,42)); S.state.drop.a=0.8; S.state.drop.t={"y_d1":Drop.OUT_T-0.7,"y_d2":Drop.OUT_T+9.5,"y_d3":Drop.fall_time()+9.0}[n]; D.landed=true; var g:=w.ter.at(12,42); if n=="y_d3": D.crate.queue_free(); D.crate=null; D.refresh()
 			_cam(c,p,{"y_d1":w.ter.at(12,2,1.7),"y_d2":w.ter.at(10,20,1.7),"y_d3":w.ter.at(9,35.5,1.7)}[n],{"y_d1":g+Vector3(0,58,0),"y_d2":g+Vector3(0,42,0),"y_d3":g+Vector3(0,1.4,0)}[n],11.5)
+		"y_k1": w.hud.visible=true; p.skill.xp={"lauf":60.0,"schuss":120.0,"axt":9.0,"frost":35.0,"hand":330.0,"holz":17.0}; S.journal.skills()
 		"y_l1","y_l2":
 			var e:=w.spawn_enemy(w.ter.at(12,42),Vector3.ZERO,"lurk"); e.set_physics_process(false); e.rotation.y=0.4; if n=="y_l2": var h:=w.spawn_enemy(w.ter.at(13.4,42.4),Vector3.ZERO,"lurk"); h.set_physics_process(false); h.rotation.y=PI+0.9; var u:=w.spawn_enemy(w.ter.at(10.4,42.4)); u.set_physics_process(false); u.rotation.y=0.2
 			if n=="y_l1": w.e_sleep.rpc(e.id)
