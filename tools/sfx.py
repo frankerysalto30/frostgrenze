@@ -78,3 +78,7 @@ save("rumble",loop(np.tanh((f(n(6),'low',90,3)*6*slow(6,4,.5,1)+f(n(6),'low',420
 t=T(3.6); e=np.interp(t,[0,.35,2.6,3.6],[0,1,.9,0]); save("horn",verb(e*(np.sin(2*np.pi*87*t)+.6*np.sin(2*np.pi*110*t)+.35*np.sin(2*np.pi*174*t)+.15*np.sin(2*np.pi*261*t)),2.2,.35),.7)
 # Lockboje: ein einziger tiefer Ton, der langsam schwebt. Ganze Schwingungen, damit die Schleife nahtlos ist
 t=T(6); save("lure",(np.sin(2*np.pi*98*t)+.5*np.sin(2*np.pi*98.5*t)+.35*np.sin(2*np.pi*147*t)+.12*np.sin(2*np.pi*196*t))*(.65+.35*np.sin(2*np.pi*t/3)),.5)
+# Hund: zweimal kurz und dunkel bellen, dazu ein leises Winseln
+def bark(f0): t=T(.22); p=np.cumsum(np.interp(t,[0,.04,.22],[f0*.8,f0*1.25,f0*.7]))/SR*2*np.pi; return f(np.tanh(1.6*(np.sin(p)+.55*np.sin(2*p)+.3*np.sin(3*p)+.5*bp(n(.22),300,1400))),'low',1500)*np.interp(t,[0,.012,.08,.22],[0,1,.6,0])
+save("bark",verb(seq(.75,[(0,bark(235),1),(.30,bark(215),.85)]),.5,.18),.55)
+t=T(1.0); save("whine",np.sin(2*np.pi*np.cumsum(np.interp(t,[0,.3,1],[430,560,390]))/SR)*np.interp(t,[0,.15,.6,1],[0,1,.5,0])*(1+.25*np.sin(2*np.pi*17*t)),.25)

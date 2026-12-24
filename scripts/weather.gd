@@ -18,6 +18,7 @@ var wind_a:AudioStreamPlayer
 var storm_a:AudioStreamPlayer
 var indoor:=0.0
 var dayl:=1.0
+var fog_n:=0.0			## Nebelnacht, geglaettet
 var deep:=false		## Kamera unter Tage: kein Himmel, kein Wind, kein Schnee
 func _ready()->void:
 	env=Environment.new(); var we:=WorldEnvironment.new(); we.environment=env; add_child(we)
@@ -61,6 +62,8 @@ func _look(d:float)->void:
 	sky.set_shader_parameter("horizon",hz); sky.set_shader_parameter("zenith",zn); sky.set_shader_parameter("cover",lerpf(lerpf(0.86,0.36,cl),1.0,storm)); sky.set_shader_parameter("night",1.0-smoothstep(0.0,0.3,dayl)); sky.set_shader_parameter("glow",Color(1.0,0.78,0.52).lerp(Color(1.0,0.52,0.24),low)*dayl*(1.0-storm)); sky.set_shader_parameter("aurora",aurora()); sky.set_shader_parameter("halo",cl*dayl*smoothstep(0.35,0.8,cl))
 	env.ambient_light_color=Color(0.40,0.50,0.70).lerp(Color(0.62,0.70,0.83).lerp(Color(0.46,0.62,0.92),cl),dayl).lerp(Color(0.30,0.72,0.55),aurora()*0.5); env.ambient_light_energy=lerpf(0.115+0.05*aurora(),lerpf(0.68,0.50,cl),dayl)*(1.0-storm*0.25)*lerpf(1.0,0.42,indoor)
 	env.fog_sky_affect=lerpf(lerpf(0.5,0.12,cl),0.95,storm); env.background_energy_multiplier=1.0; env.fog_light_color=hz; env.fog_light_energy=1.0; env.fog_height=-1.0; env.fog_height_density=0.085*mist(); env.fog_density=lerpf(lerpf(0.0046,0.0021,cl),0.060,storm*storm); env.volumetric_fog_density=lerpf(0.004,0.03,storm)*lerpf(1.0,0.35,indoor); env.volumetric_fog_albedo=Color(0.8,0.85,0.92)
+	fog_n=move_toward(fog_n,1.0 if World.running and World.story and World.story.nights.kind()=="fog" else 0.0,d*0.03)
+	if fog_n>0: env.fog_density=lerpf(env.fog_density,0.085,fog_n); env.fog_light_color=hz.lerp(Color(0.10,0.115,0.13),fog_n*(1.0-dayl)); env.fog_sky_affect=lerpf(env.fog_sky_affect,1.0,fog_n)
 	RenderingServer.global_shader_parameter_set("g_wind",wind())
 	snow.amount_ratio=lerpf(0.10,1.0,storm); snow.speed_scale=lerpf(0.8,1.5,storm); var w:=Vector3(0.9,0,0.45)*(0.35+storm*8.5); pmat.gravity=Vector3.ZERO; pmat.direction=(w+Vector3.DOWN*1.4).normalized(); var v:=(w+Vector3.DOWN*1.4).length(); pmat.initial_velocity_min=v*0.8; pmat.initial_velocity_max=v*1.2; pmat.spread=lerpf(16,7,storm); pmat.emission_box_extents=Vector3(16,9,16)
 	gust.visible=storm>0.12; gust.amount_ratio=clampf(storm*1.1-0.1,0.02,1.0); gmat.direction=pmat.direction; gmat.initial_velocity_min=v*1.1; gmat.initial_velocity_max=v*1.6; drift.visible=storm>0.2 and indoor<0.5; drift.amount_ratio=clampf(storm,0.05,1.0)

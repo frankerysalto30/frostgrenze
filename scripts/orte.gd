@@ -117,7 +117,8 @@ func _process(d:float)->void:
 func _fish(i:int)->void:
 	if fish.is_empty() or fish.i!=i: fish={"i":i,"t":randf_range(5,12),"win":0.0}; World.hud.msg("Leine ausgeworfen. Warte, bis es zuckt.",3); return
 	if fish.win<=0: fish={}; World.hud.msg("Leine eingeholt.",2); return
-	fish={}; World.local.give({"fish":1} if randf()<0.86 else {"scrap":randi_range(1,3)})
+	fish={}; if randf()<0.86: World.local.give({"fish":1}); World.c_story.rpc_id(1,"jobfish")
+	else: World.local.give({"scrap":randi_range(1,3)})
 
 # ---------- Aufbau ----------
 func _act(k:String,size:Vector3,p:Vector3,l:Callable,u:Callable,h:=0.0)->void: acts[k].add_child(Act.make(size,p,l,u,h))

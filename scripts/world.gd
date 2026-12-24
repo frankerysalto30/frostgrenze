@@ -169,7 +169,7 @@ func _puff(p:Vector3,n:Vector3)->void:
 @rpc("any_peer","call_local","reliable") func c_chop(i:int,dir:Vector3)->void:
 	if not is_host() or forest.gone.has(i) or i<0 or i>=forest.trees.size(): return
 	tree_hp[i]=tree_hp.get(i,4 if forest.trees[i][2]<1.0 else 5)-1
-	if tree_hp[i]<=0: s_fell.rpc(i,dir); s_give.rpc_id(sid(),{"wood":randi_range(5,7) if forest.trees[i][3]<4 else 4})
+	if tree_hp[i]<=0: story.jobs.hit("tree"); s_fell.rpc(i,dir); s_give.rpc_id(sid(),{"wood":randi_range(5,7) if forest.trees[i][3]<4 else 4})
 @rpc("authority","call_local","reliable") func s_fell(i:int,dir:Vector3)->void: if running: forest.fell(i,dir)
 func roll(tab:String)->Dictionary:
 	match tab:
@@ -430,11 +430,12 @@ func _mk_enemy(id:int,p:Vector3,k:="husk")->Enemy: var e:=Enemy.make(id,p,k); e.
 @rpc("authority","call_local","reliable") func e_anim(id:int,n:String)->void: if enemies.has(id) and not enemies[id].dead: enemies[id].anim(n)
 @rpc("authority","call_local","reliable") func e_die(id:int)->void:
 	if not enemies.has(id) or enemies[id].dead: return
-	enemies[id].die(); if is_host(): story.state.kills+=1
+	enemies[id].die(); if is_host(): story.state.kills+=1; story.jobs.hit(enemies[id].kind)
 	if is_host(): get_tree().create_timer(90).timeout.connect(func()->void: if is_host() and enemies.has(id): s_egone.rpc(id))
 @rpc("authority","call_local","reliable") func s_egone(id:int)->void: if enemies.has(id): enemies[id].queue_free(); enemies.erase(id); boxes.erase("e%d"%id); hud.box_changed("e%d"%id)
 @rpc("any_peer","call_local","reliable") func c_hit(id:int,dmg:float,dir:Vector3)->void: if is_host() and enemies.has(id): enemies[id].take(clampf(dmg,0,250),dir,sid())
 @rpc("authority","call_remote","unreliable_ordered") func s_npc(a:PackedVector3Array)->void: if running: story.rescue.got(a)
+@rpc("authority","call_local","unreliable_ordered") func s_dog(p:Vector3,k:int)->void: if running: story.dog.got(p,k)
 ## Fahrt der Raupe, vom Fahrer an alle
 @rpc("any_peer","call_remote","unreliable_ordered") func p_raupe(x:float,z:float,ry:float,v:float)->void: if running: story.trip.net(sid(),x,z,ry,v)
 func alive()->int:
@@ -460,7 +461,7 @@ func _spawner(d:float)->void:
 	if alive()<cap:
 		var c:=[Vector2(-78,-98),Vector2(96,92),Vector2(112,-70),Vector2(-60,70),Vector2(40,-110),Vector2(-130,-20),Vector2(20,130)]; var q:Vector2=c[randi()%c.size()]; _roam(Vector3(q.x,0,q.y))
 	_herd()
-	if night and not night_wave: night_wave=true; _wave("Etwas kommt aus der Dunkelheit …",2+players.size()+mini(day,5))
+	if night and not night_wave: night_wave=true; story.nights.wave(2+players.size()+mini(day,5))
 	if not night: night_wave=false
 ## Hoechstens eine Herde im Tal, nie in Sichtweite auftauchen lassen
 func _herd()->void:
@@ -468,7 +469,7 @@ func _herd()->void:
 	for tr in 10:
 		var a:=randf()*TAU; var c:=Vector2(cos(a),sin(a))*randf_range(45,135); if ter.is_ice(c.x,c.y) or not forest.free_spot(c,2.0) or players.values().any(func(q:Player)->bool: return q.position.distance_to(ter.at(c.x,c.y))<65.0): continue
 		spawn_near(ter.at(c.x,c.y),3+randi()%2,false,1.0,9.0,["ren"]); return
-func _wave(t:String,n:int)->void:
+func _wave(t:String,n:int,mix:=[])->void:
 	n+=story.state.get("winter",0); if story.heart.quiet(): n=ceili(n*0.5)
 	n=maxi(1,roundi(n*lv().num))
 	var ps:=players.values(); if ps.is_empty(): return
@@ -477,7 +478,7 @@ func _wave(t:String,n:int)->void:
 	var at:Vector3=ps[randi()%ps.size()].position; var a:float=orte.post.take_dir(); var from:=at+Vector3(cos(a),0,sin(a))*50.0
 	s_msg.rpc("%s Aus %s."%[t,["Osten","Südosten","Süden","Südwesten","Westen","Nordwesten","Norden","Nordosten"][int(round(a/(TAU/8)))%8]],7); s_far.rpc(from)
 	await get_tree().create_timer(6.0).timeout
-	if is_host(): spawn_near(at,n,true,42.0,62.0,_mix(),a)
+	if is_host(): spawn_near(at,n,true,42.0,62.0,mix if mix.size() else _mix(),a)
 @rpc("authority","call_local","reliable") func s_far(p:Vector3)->void: if running: Sfx.at("growl1",p+Vector3(0,3,0),6,150,0.6)
 ## Welche Arten nachts kommen, haengt vom Tag ab
 func _mix()->Array:
@@ -624,12 +625,12 @@ func _weather(d:float)->void:
 		storm_in-=d
 		if storm_in<35 and not warned: warned=true; wx.storm_t=0.25; s_msg.rpc("Der Wind dreht. Ein Schneesturm zieht auf, sucht Schutz!",7)
 		if storm_in<=0: storm_left=randf_range(150,240); wx.storm_t=1.0; if randf()<0.6: _wave("Im Sturm bewegt sich etwas …",1+players.size())
-	wx.temp=lerpf(-23.0,-12.0,wx.dayl)-8.0*wx.storm-minf(day-1,6)*1.0-2.0*story.state.get("winter",0)
+	wx.temp=lerpf(-23.0,-12.0,wx.dayl)-8.0*wx.storm-minf(day-1,6)*1.0-2.0*story.state.get("winter",0)+story.nights.cold()
 	tick-=d; if tick<=0: tick=1.0; s_time.rpc(wx.hour,wx.storm_t,wx.temp,day)
 func _step(d:float)->void:
 	# Feuer
 	fuel_t-=d
-	for s in structs.values(): if s.fuel>0: s.fuel-=d*(1.0+(0.4*wx.storm if s.type=="campfire" else 0.0)); if s.fuel<=0: s_fuel.rpc(s.id,0.0)
+	for s in structs.values(): if s.fuel>0: s.fuel-=d*(0.75 if story.jobs.up("kohle") else 1.0)*(1.0+(0.4*wx.storm if s.type=="campfire" else 0.0)); if s.fuel<=0: s_fuel.rpc(s.id,0.0)
 	if fuel_t<=0: fuel_t=5.0; for s in structs.values(): if s.fuel>0: s_fuel.rpc(s.id,s.fuel)
 	story.tick(d); _traps(d)
 	if not story.trip.away(): _puzzle(d); if not Game.args.has("nospawn"): _spawner(d)

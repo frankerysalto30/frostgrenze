@@ -160,6 +160,7 @@ func _physics_process(d:float)->void:
 			if tm<=0: state=2 if pl else 0; tm=1
 	if fear!=Vector3.ZERO and state!=3:
 		want=position-fear; want.y=0; sp=maxf(sp,4.0)
+	if World.story.nights.kind()=="frost" and not Orte.deep(position) and not kind in ["wolf","ren"]: sp*=0.6	# Eisnacht
 	if root_t>0: sp=0.0
 	if want.length()>0.1:
 		var y:=atan2(-want.x,-want.z); rotation.y=lerp_angle(rotation.y,y,minf(1,d*5))

@@ -30,11 +30,14 @@ func down()->bool: return on() and S.state.drop.t>=fall_time()
 # ---------- Host ----------
 func start(c:Vector2)->void:
 	S.state.drop={"x":c.x,"z":c.y,"a":randf()*TAU,"t":0.0}; S.state.dday=World.day; landed=false; S.push("drop",null)
-func find()->Vector2:
-	for tr in 80:
-		var a:=randf()*TAU; var c:=Vector2(cos(a),sin(a))*randf_range(55,135)
-		if not World.forest.free_spot(c,1.0) or S.ter.normal(c.x,c.y).y<0.94 or World.orte.pos.values().any(func(o:Vector3)->bool: return Vector2(o.x,o.z).distance_to(c)<16.0): continue
-		if World.structs.values().any(func(s:Structure)->bool: return Vector2(s.position.x,s.position.z).distance_to(c)<25.0): continue
+func find()->Vector2: return place(Vector2.ZERO,55,135,25.0)
+## Freier, ebener Platz im Ring um m, weit genug von Gebautem. near: auch dicht an der Huette
+static func place(m:Vector2,rmin:float,rmax:float,far:float,near:=false)->Vector2:
+	for tr in 120:
+		var a:=randf()*TAU; var c:=m+Vector2(cos(a),sin(a))*randf_range(rmin,rmax)
+		if (not World.forest.free_spot(c,1.0) if not near else Terrain.path_dist(c)<1.5 or c.distance_to(Terrain.LAKE)<Terrain.LAKE_R+6.0 or c.distance_to(Vector2(World.story.raupe.position.x,World.story.raupe.position.z))<7.0) or World.ter.normal(c.x,c.y).y<0.94 or World.orte.pos.values().any(func(o:Vector3)->bool: return Vector2(o.x,o.z).distance_to(c)<(16.0 if not near else 13.0)): continue
+		if World.structs.values().any(func(s:Structure)->bool: return Vector2(s.position.x,s.position.z).distance_to(c)<far): continue
+		if near: return c
 		var ok:=true
 		for i in World.forest.trees.size():
 			var p:Vector3=World.forest.trees[i][0]; if not World.forest.gone.has(i) and Vector2(p.x,p.z).distance_to(c)<3.2: ok=false; break
