@@ -8,9 +8,13 @@ const KINDS:={
 	"wolf":{"name":"Wolf","hp":70.0,"walk":6.1,"dmg":13.0,"reach":2.1,"smash":0.0},
 	"howler":{"name":"Heuler","hp":80.0,"walk":3.6,"dmg":8.0,"reach":1.9,"smash":10.0},
 	"brute":{"name":"Koloss","hp":700.0,"walk":2.3,"dmg":38.0,"reach":3.0,"smash":130.0},
+	"singer":{"name":"Der Sänger","hp":750.0,"walk":2.1,"dmg":42.0,"reach":3.3,"smash":160.0},	## Endgegner im dritten Winter, siehe heart.gd
 	"ren":{"name":"Rentier","hp":95.0,"walk":7.4,"dmg":0.0,"reach":0.0,"smash":0.0}}	## Wild: greift nie an, flieht vor Laerm und Bewegung
 const SCREAM_R:=22.0
 var kind:="husk"
+var big:=false		## Koloss oder Saenger: schwer aufzuhalten, Eispanzer
+var daze:=0.0		## aus dem Takt (Lockboje, Glocke): steht still, der Panzer haelt nicht (bei allen)
+var melt:=0.0		## Panzer taut durch Feuer (bei allen)
 var def:Dictionary
 var id:=0
 var hp:=100.0
@@ -46,17 +50,19 @@ var corpse:Act
 var think:=0.0
 var steer:=Vector3.ZERO
 var home:=Vector3.ZERO
-static func make(i:int,p:Vector3,k:="husk")->Enemy: var e:=Enemy.new(); e.id=i; e.kind=k if KINDS.has(k) else "husk"; e.def=KINDS[e.kind]; e.hp=e.def.hp; e.orbit=1.0 if i%2 else -1.0; e.ability=randf_range(3,7); e.position=p; e.net_pos=p; e.home=p; e.goal=p; e.runner=i%3==0 and e.kind=="husk"; e.vo=randf_range(1,8); return e
+static func make(i:int,p:Vector3,k:="husk")->Enemy: var e:=Enemy.new(); e.id=i; e.kind=k if KINDS.has(k) else "husk"; e.def=KINDS[e.kind]; e.big=e.kind in ["brute","singer"]; e.hp=e.def.hp; e.orbit=1.0 if i%2 else -1.0; e.ability=randf_range(3,7); e.position=p; e.net_pos=p; e.home=p; e.goal=p; e.runner=i%3==0 and e.kind=="husk"; e.vo=randf_range(1,8); return e
 func _ready()->void:
 	collision_layer=4; collision_mask=1; floor_max_angle=deg_to_rad(55); floor_snap_length=0.4; var cs:=CollisionShape3D.new(); var c:=CapsuleShape3D.new(); c.radius=0.30; c.height=1.8
-	if kind=="brute": c.radius=0.5; c.height=2.5
+	if big: c.radius=0.5; c.height=2.5
+	if kind=="singer": c.radius=0.6; c.height=3.25
 	if kind=="wolf": c.radius=0.27; c.height=1.25; cs.rotation.x=PI/2
 	if kind=="ren": c.radius=0.34; c.height=1.7; cs.rotation.x=PI/2
 	cs.shape=c; cs.position=Vector3(0,c.height/2.0,0) if not kind in ["wolf","ren"] else Vector3(0,0.56 if kind=="wolf" else 0.95,-0.05); add_child(cs)
 	if kind=="ren": hum=Wolf.new(true); add_child(hum); hum.play("z_idle"); hum.scale=Vector3.ONE*(1.30+0.05*(id%4)); return
 	if kind=="wolf": hum=Wolf.new(); add_child(hum); hum.play("z_idle"); hum.scale=Vector3.ONE*(1.10+0.05*(id%4)); return
 	var h:=Human.new(); hum=h; h.husk_look(id); add_child(h); h.play("z_idle"); h.ap.seek(randf()*1.2); h.scale=Vector3.ONE*(0.96+0.02*(id%5))
-	if kind=="brute": _look_brute(h)
+	if big: _look_brute(h)
+	if kind=="singer": _look_singer(h)
 	elif kind=="howler": _look_howler(h)
 static func ice()->StandardMaterial3D:
 	if ice_m==null: ice_m=StandardMaterial3D.new(); ice_m.albedo_color=Color(0.42,0.58,0.68,0.88); ice_m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA; ice_m.roughness=0.12; ice_m.metallic_specular=0.9; ice_m.emission_enabled=true; ice_m.emission=Color(0.10,0.24,0.32); ice_m.emission_energy_multiplier=0.45
@@ -86,6 +92,9 @@ func _look_brute(h:Human)->void:
 	for k in 7: c.append([Vector3(r.randf_range(-.16,.16),0.02+k*0.035,(-f if k%2 else f)*0.13),Vector3(0.18,0.26,0.10),Vector3((-0.5 if k%2 else 0.5),r.randf_range(-.5,.5),r.randf_range(-.6,.6))])
 	_shards(h,"spine_03",c)
 	glow=OmniLight3D.new(); glow.light_color=Color(0.45,0.8,1.0); glow.light_energy=0.7; glow.omni_range=4.0; glow.position=Vector3(0,1.9,-0.4); add_child(glow)
+func _look_singer(h:Human)->void:
+	h.scale=Vector3(1.75,1.85,1.75); var l:=[]; for k in 9: var a:=TAU*k/9; l.append([Vector3(cos(a)*0.10,0.20,sin(a)*0.10),Vector3(0.06,0.34+0.10*(k%3),0.05),Vector3(sin(a)*0.45,0,-cos(a)*0.45)])
+	_shards(h,"Head",l); glow.light_energy=1.6; glow.omni_range=9.0; glow.position=Vector3(0,2.9,-0.5)
 func _look_howler(h:Human)->void:
 	h.scale=Vector3(0.86,1.10,0.86)
 	for n in ["Parka","Beanie","Gloves","Boots"]: h.part(n).visible=false
@@ -102,9 +111,10 @@ func alert(p:Vector3,r:float,src:=Vector3.INF)->void:
 func _physics_process(d:float)->void:
 	if not multiplayer.is_server() or dead: return
 	if burn>0:
-		burn-=d; hp-=d*(22.0 if kind=="brute" else 14.0)
+		burn-=d; hp-=d*(22.0 if big else 14.0)
 		if hp<=0: World.e_die.rpc(id); return
 	if sleep: velocity=Vector3.ZERO; return
+	if daze>0: velocity=Vector3(0,velocity.y-14*d,0); state=2 if tgt else 1; move_and_slide(); return
 	root_t-=d; fire_t-=d
 	if fire_t<=0: fire_t=0.3; fear=World.fire_near(position+Vector3(0,0.5,0),8.5) if kind=="wolf" else Vector3.ZERO
 	deaf-=d; tm-=d; think-=d; var pl:Player=World.players.get(tgt)
@@ -121,6 +131,7 @@ func _physics_process(d:float)->void:
 				goal=pl.position; want=goal-position; var dy:=absf(want.y); want.y=0; sp=4.8 if runner else def.walk
 				if kind=="wolf" and _circle(want,d): want=dirv; sp=5.2 if want.length()>0.1 else 0.0
 				elif kind=="howler" and _keep_off(want,d): want=dirv; sp=3.0 if want.length()>0.1 else 0.0
+				elif kind=="singer" and _sings(want.length(),d): want=Vector3.ZERO; sp=0.0
 				elif _close(pl,want.length()) and (dy<1.8 or pl.seat>=0): state=3; tm=1.15; hit_done=false; World.e_anim.rpc(id,"z_attack")
 				elif stuck>0.7:
 					var o:=position+Vector3(0,1.1,0); var r:=ray(o,o+want.normalized()*1.3,16)
@@ -166,6 +177,10 @@ func _circle(v:Vector3,d:float)->bool:
 	dirv=v.normalized().rotated(Vector3.UP,orbit*1.35)+v.normalized()*clampf((l-7.5)*0.5,-1.0,1.0); dirv.y=0
 	if stuck>0.6: orbit=-orbit; stuck=0.0
 	return true
+## Saenger: singt alle paar Sekunden, das nimmt Waerme und holt Erfrorene aus dem See
+func _sings(l:float,d:float)->bool:
+	ability-=d; if ability>0 or l>SCREAM_R-3.0: return false
+	ability=randf_range(15,19); state=6; tm=2.2; hit_done=false; World.e_anim.rpc(id,"!inhale"); return true
 ## Heuler: Abstand halten und regelmaessig schreien
 func _keep_off(v:Vector3,d:float)->bool:
 	ability-=d; var l:=v.length()
@@ -182,7 +197,7 @@ func _avoid(w:Vector3,_d:float)->Vector3:
 	steer=best; return best
 ## Lockboje: Erfrorene gehen hin, bleiben im Kreis stehen und hoeren zu. Woelfe nicht, und wer getroffen oder fast beruehrt wird, auch nicht
 func _listens()->bool:
-	if deaf>0 or not state in [0,1,2] or kind in ["wolf","ren"]: return false
+	if deaf>0 or not state in [0,1,2] or kind in ["wolf","ren","singer"]: return false
 	var to:=Vector3.INF
 	for x:Thrown in World.thrown.values(): if x.kind=="lure" and x.lit and x.position.distance_to(position)<Thrown.LURE_R and x.position.distance_to(position)<to.distance_to(position): to=x.position
 	if to==Vector3.INF: return false
@@ -212,7 +227,7 @@ func _look_for()->void:
 		state=1; hunt=true; tm=12; tgt=0
 func _sees(p:Player)->bool: var r:=ray(position+Vector3(0,1.6 if kind!="wolf" else 0.9,0),p.position+Vector3(0,1.4,0)); return r.is_empty() or p.seat>=0 and r.collider is Raupe
 ## Ist das Ziel in der Raupe, geht der Angriff auf das Fahrzeug. Auf der Ladeflaeche trifft es manchmal den Mitfahrer
-func _close(pl:Player,l:float)->bool: return World.story.raupe.gap(position)<1.2 if pl.seat>=0 else l<(1.45 if kind!="brute" else 2.2)
+func _close(pl:Player,l:float)->bool: return World.story.raupe.gap(position)<1.2 if pl.seat>=0 else l<(1.45 if not big else 2.2)
 func _strike(pl:Player)->void:
 	if pl and pl.seat>=0:
 		_after(); if World.story.raupe.gap(position)>1.7: return
@@ -227,29 +242,29 @@ func _after()->void: if kind=="wolf": ability=randf_range(2.2,4.5); orbit=-orbit
 func zone(p:Vector3)->int:
 	if kind=="ren": return 2 if (global_transform.affine_inverse()*p).z<-0.75 else 1
 	if kind=="wolf": return 2 if (global_transform.affine_inverse()*p).z<-0.50 else 1
-	return 2 if p.y-global_position.y>(1.50 if kind=="husk" else (2.05 if kind=="brute" else 1.62)) else 1
+	return 2 if p.y-global_position.y>(1.50 if kind=="husk" else (2.70 if kind=="singer" else (2.05 if big else 1.62))) else 1
 ## Der Eispanzer des Kolosses haelt Koerpertreffer ab, solange er nicht brennt
-func armor(z:int)->float: return 1.0 if kind!="brute" or (z==2 or burn>0) else 0.35
+func armor(z:int)->float: return 1.0 if not big or daze>0 or melt>0 or (z==2 and kind=="brute") else (0.35 if kind=="brute" else (0.55 if z==2 else 0.22))
 func take(dmg:float,dir:Vector3,by:int)->void:
 	if dead: return
 	if sleep: World.e_wake.rpc(id)
 	if kind=="ren": hp-=dmg; World.e_anim.rpc(id,"hit"); scare(World.players[by].position if World.players.has(by) else position+dir); if hp<=0: World.e_die.rpc(id)
 	if kind=="ren": return
-	deaf=8.0; hp-=dmg; tgt=by; seen=10; velocity+=dir*(2.0 if kind!="brute" else 0.3)
+	deaf=8.0; hp-=dmg; tgt=by; seen=10; velocity+=dir*(2.0 if not big else 0.3)
 	if hp<=0: World.e_die.rpc(id); return
-	if kind=="brute":
+	if big:
 		if state<2: state=2
 		if dmg<50: return	# laesst sich nur von schweren Treffern aufhalten
 		if state==3 or randf()<0.6: return
 	state=4; tm=0.45; ability=maxf(ability,1.0); World.e_anim.rpc(id,"hit")
 func ignite(sec:float)->void:
 	if dead: return
-	burn=maxf(burn,sec*(0.7 if kind=="brute" else 1.0)); World.e_burn.rpc(id,burn)
-	if kind!="brute" and not sleep: state=1; hunt=false; tm=2.5; goal=position+Vector3(randf_range(-9,9),0,randf_range(-9,9))
+	burn=maxf(burn,sec*(0.7 if big else 1.0)); World.e_burn.rpc(id,burn)
+	if not big and not sleep: state=1; hunt=false; tm=2.5; goal=position+Vector3(randf_range(-9,9),0,randf_range(-9,9))
 func show_burn(sec:float)->void:
-	if fx: fx.queue_free()
+	melt=maxf(melt,sec); if fx: fx.queue_free()
 	fx=Build.fire_fx(0.75); fx.position=Vector3(0,0.9 if kind!="wolf" else 0.4,0); add_child(fx); var f:=fx; get_tree().create_timer(sec).timeout.connect(func()->void: if is_instance_valid(f): f.queue_free())
-	if kind=="brute": for p in plates: if is_instance_valid(p) and randf()<0.4: p.visible=false
+	if big: for p in plates: if is_instance_valid(p) and randf()<0.4: p.visible=false
 func freeze(on:bool)->void:
 	sleep=on
 	if on:
@@ -269,10 +284,14 @@ func die(anim:=true)->void:
 func looted()->void: if corpse: corpse.queue_free(); corpse=null
 var one:=0.0
 var detour:=0.0
-const PITCH:={"husk":1.0,"wolf":1.5,"howler":1.25,"brute":0.55}
+const PITCH:={"husk":1.0,"wolf":1.5,"howler":1.25,"brute":0.55,"singer":0.42}
 func anim(n:String)->void:
 	if n=="!inhale": one=2.2; hum.play("z_idle"); Sfx.at("growl1",position+Vector3(0,1.7,0),2,50,0.6); if glow: create_tween().tween_property(glow,"light_energy",5.0,1.2); create_tween().tween_property(glow,"light_energy",0.35,0.8).set_delay(1.5)
 	if n=="!inhale": return
+	if n.begins_with("!daze"):
+		daze=float(n.trim_prefix("!daze")); hum.play("z_idle"); one=daze; Sfx.at("growl1",position+Vector3(0,2.5,0),4,90,0.4)
+		if glow: glow.light_color=Color(1.0,0.6,0.25)
+		return
 	if n=="!howl":
 		if kind=="wolf": hum.play("howl",1.0,true); one=3.0; Sfx.at("scream",position+Vector3(0,1,0),-3,110,0.55)
 		else: Sfx.at("scream",position+Vector3(0,1.7,0),1,70,0.75)
@@ -282,7 +301,7 @@ func anim(n:String)->void:
 		if n=="!scream": Sfx.at("growl2",position+Vector3(0,0.8,0),0,35,1.3); return
 		hum.play(n,1.0,true); one=0.7 if n=="z_attack" else 0.35; Sfx.at("growl2" if n=="z_attack" else "hit",position+Vector3(0,0.8,0),0,25,1.4); return
 	if n=="!scream": Sfx.at("scream" if runner else "growl1",position+Vector3(0,1.6,0),2,45,randf_range(0.8,1.1)*PITCH[kind]); return
-	hum.play(n,(1.9 if kind!="brute" else 1.4) if n=="z_attack" else 1.0,true); one=1.0 if n=="z_attack" else 0.35
+	hum.play(n,(1.9 if not big else 1.4) if n=="z_attack" else 1.0,true); one=1.0 if n=="z_attack" else 0.35
 	if n=="z_attack": Sfx.at("growl2",position+Vector3(0,1.6,0),0,25,PITCH[kind])
 	else:
 		Sfx.at("hit",position+Vector3(0,1.3,0),0,25)
@@ -291,7 +310,8 @@ func _process(d:float)->void:
 	if dead: return
 	if not multiplayer.is_server(): position=position.lerp(net_pos,minf(1,d*9)); rotation.y=lerp_angle(rotation.y,net_yaw,minf(1,d*9))
 	if sleep: hum.play("z_idle",0.02); return
-	one-=d; vo-=d; if vo<=0 and kind!="ren": vo=randf_range(5,14); Sfx.at("growl%d"%(randi()%3),position+Vector3(0,1.6,0),-5,26 if kind!="brute" else 50,randf_range(0.8,1.15)*PITCH[kind])
+	melt-=d; if daze>0: daze-=d; if daze<=0 and glow: glow.light_color=Color(0.45,0.8,1.0)
+	one-=d; vo-=d; if vo<=0 and kind!="ren": vo=randf_range(5,14); Sfx.at("growl%d"%(randi()%3),position+Vector3(0,1.6,0),-5,26 if not big else 50,randf_range(0.8,1.15)*PITCH[kind])
 	var v:=(position-_lp).length()/maxf(d,0.001); _lp=position; spd=lerpf(spd,v,minf(1,d*6))
 	if one<=0:
 		if spd<0.25: hum.play("z_idle")

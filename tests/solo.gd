@@ -67,6 +67,7 @@ func run()->void:
 	if part in ["all","trip"]: await trip(w)
 	if part in ["all","rescue"]: await rescue(w)
 	if part in ["all","ton"]: await ton(w)
+	if part in ["all","see"]: await see(w)
 	if part in ["all","chest"]: await chests(w)
 	if part=="old":
 		# Spielstand aus 0.2 (Mengen statt Faecher, Truhen als Mengenliste)
@@ -79,6 +80,7 @@ func run()->void:
 	if part=="bal": await _bal()
 	if part=="hafen": await _hafen()
 	if part=="pass": await _pass()
+	if part=="saenger": await _saenger()
 	if part=="eco": _eco()
 	print("RESULT ",part," fails=",fails); get_tree().quit(fails)
 
@@ -170,6 +172,19 @@ func _near(a:Act)->bool:
 			var q:=PhysicsShapeQueryParameters3D.new(); q.shape=cap; q.transform.origin=g.position+Vector3(0,1.0,0); q.collision_mask=1; if sp.intersect_shape(q,1).size(): continue
 			e.y=g.position.y+1.68; if p.find_target(e,(c-e).normalized())==a: return true
 	return false
+## Dritter Winter: Bohrloch, Saenger, Stille
+func see(w:Node3D)->void:
+	var S:Story=w.story; var H:Heart=S.heart; p=World.local; ok(not H.on() and H._label().contains("Altes Bohrgerät"),"Bohrgerät schweigt im ersten Winter"); S.state.winter=1; S.trip._next_winter(); await wait(0.5); ok(S.state.winter==2 and H.on() and not S.rescue.on() and S.rescue.who.is_empty(),"Dritter Winter, eigenes Kapitel")
+	w.c_story("radio"); w.pz.powered=true; w.c_story("radio"); ok(H.ready() and S.goals().any(func(g:Array)->bool: return g[0].contains("Sprengladung")) and S.marks().any(func(m:Array)->bool: return m[2]=="Bohrgerät"),"Ziel und Markierung")
+	var a:Act; for c in S.acts.get_children(): if c is Act and c.position.distance_to(H.at()+Vector3(0,1,0))<0.2: a=c
+	ok(a!=null and await _near(a),"Bohrgerät erreichbar"); H._use(); ok(S.state.h==0,"Ohne Ladung geht nichts"); p.put("steel",6); p.put("scrap",12); p.put("ammo",20); var am:=p.count("ammo"); H._use(); ok(S.state.h==1 and p.count("ammo")==am-20,"Ladung sitzt, der Bohrer läuft")
+	p.position=w.ter.at(-40,20,0.2); await wait(1.0); var t0:float=S.state.ht; await wait(1.5); ok(is_equal_approx(S.state.ht,t0),"Bohrer steht, wenn niemand da ist"); p.position=H.at()+Vector3(0,0.2,9); await wait(1.5); ok(S.state.ht<t0-0.8,"Bohrer läuft mit jemandem am Loch")
+	S.state.ht=0.2; ok(await until(func()->bool: return S.state.h==2 and w.enemies.has(H.boss),6),"Der Sänger kommt herauf"); var b:Enemy=w.enemies[H.boss]; p.set_physics_process(false); var o:=p.position; p.spawn_grace=0
+	ok(b.armor(1)<0.3 and b.armor(2)<0.6,"Eispanzer hält"); w.c_throw("lure",b.position+Vector3(3,1,0),Vector3(0,-3,0)); ok(await until(func()->bool: return b.daze>0,5) and b.armor(1)==1.0,"Lockboje bringt ihn aus dem Takt"); var q:=b.position; await wait(1.0); ok(b.position.distance_to(q)<0.4,"Er steht still")
+	b.daze=0.01; H.bell_t=0.0; await wait(0.3); w.c_orte("bell"); await wait(0.2); ok(b.daze>10,"Glocke wirkt auch"); b.daze=0.01; await wait(0.2); w.c_orte("bell"); await wait(0.2); ok(b.daze<=0,"Glocke wirkt nicht ständig")
+	b.position=o+Vector3(0,0,-9); b.ability=0.2; b.seen=9; p.body=37; ok(await until(func()->bool: p.position=o; p.hp=100; return p.body<36.6 and w.alive()>=2,25),"Sein Gesang nimmt Wärme und ruft Erfrorene (%d Gegner)"%w.alive())
+	w.save_game(); Game.leave(); await wait(1.0); Game.host(true); await wait(1.5); S=World.story; H=S.heart; p=World.local; w=World; ok(S.state.h==2 and w.enemies.has(H.boss),"Nach dem Laden ist er wieder da"); w.enemies[H.boss].take(99999,Vector3.ZERO,1); ok(await until(func()->bool: return S.state.h==3,4) and H.quiet() and H.done(),"Der Ton schweigt")
+	w.open_box("e%d"%H.boss); await wait(0.4); ok(Bag.count(w.box("e%d"%H.boss),"steel")==12,"Beute des Sängers"); w.hud.close(); S.state.running=true; w.c_story("radio"); ok(S.state.heard==3,"NORDSTERN wartet")
 ## Tonbaender finden, Lockboje bauen und ausprobieren
 func ton(w:Node3D)->void:
 	var S:Story=w.story; var T:Tapes=S.tapes; p=World.local; T.refresh(); ok(T.goals().is_empty() and not T.all(),"Noch kein Tonband")
@@ -274,6 +289,21 @@ func _aim_bot(w:Node3D,dt:float,sight:float,skill:float,melee:bool)->void:
 	p.busy=0.0; var off:=Vector3.ZERO; if randf()>skill: off=Vector3(0.9,0.5,0)*(1 if randf()<0.5 else -1)
 	elif randf()<(0.2 if best.kind!="brute" else 0.65): off=Vector3(0,{"husk":0.5,"brute":1.15,"howler":0.55}.get(best.kind,0.0),0)
 	var q:=tp+off-o; p.yaw=atan2(-q.x,-q.z); p.pitch=atan2(q.y,Vector2(q.x,q.z).length()); p.aim=1.0; p.recoil=0; p.velocity.x=0; p.velocity.z=0; p._view(0.0); p.shoot(); p.busy=1.15
+## Messung: Bohrloch halten und den Saenger besiegen (braucht --story, --lures=N Lockbojen)
+func _saenger()->void:
+	var w:=World; var S:Story=w.story; var H:Heart=S.heart; var skill:=float(Game.args.get("skill","0.5")); seed(int(Game.args.get("day","1"))); S.state.winter=2; S.state.heard=2; S.state.boss=2; w.pz.powered=true; w.s_story(S.state,"",null)
+	p.bag=Player.start_bag(); p.cloth={"head":2,"body":3,"hands":2,"feet":2}; p.put("ammo",120); p.put("bandage",5); p.put("steel",6); p.put("scrap",12); var o:=H.at()+Vector3(0,0.2,8); p.position=o; p.select(0); p.mag=5; p.torch=true; p.spawn_grace=0; H._use(); w.wx.hour=12.0
+	Engine.time_scale=4.0; var t:=0.0; var tb:=0.0; var downs:=0; var lost:=0.0; var lh:=p.hp; var a0:=p.count("ammo"); var was:=false; var lures:=int(Game.args.get("lures","3")); var next:=6.0; var most:=0; var d1:=0
+	while S.state.h!=3 and t<330:
+		await get_tree().physics_frame; var dt:=get_physics_process_delta_time(); t+=dt; p.body=37; p.wet=0; if p.hp<lh: lost+=lh-p.hp
+		lh=p.hp; most=maxi(most,w.alive()); if p.downed and not was: downs+=1
+		if S.state.h==1: d1=downs
+		was=p.downed; if p.downed: Input.action_release("back"); continue
+		if S.state.h==2 and w.enemies.has(H.boss):
+			tb+=dt; next-=dt; if next<=0 and lures>0 and w.enemies[H.boss].position.distance_to(p.position)<20: next=22.0; lures-=1; w.c_throw("lure",w.enemies[H.boss].position+Vector3(2,1,0),Vector3(0,-3,0))
+		if p.position.distance_to(o)>17: Input.action_release("back"); p.position=p.position.move_toward(o,dt*3.5) if p.position.distance_to(o)<40 else o
+		_aim_bot(w,dt,float(Game.args.get("sight","26")),skill,false); lh=p.hp
+	Input.action_release("back"); print("INFO Bohrloch: %d s, davon Sänger %d s, besiegt %s, am Boden %d (davor %d), Schaden %d, Schuss %d, höchstens %d Gegner, Rest HP %d"%[t,tb,S.state.h==3,downs,d1,lost,a0-p.count("ammo"),most,w.enemies[H.boss].hp if w.enemies.has(H.boss) else -1.0])
 ## Messung: die drei Ueberfaelle am Pass, jeweils neben der stehenden Raupe (braucht --story)
 func _pass()->void:
 	var w:=World; var S:Story=w.story; var T:Trip=S.trip; var skill:=float(Game.args.get("skill","0.5")); seed(int(Game.args.get("day","1")))

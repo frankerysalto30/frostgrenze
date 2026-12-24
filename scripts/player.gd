@@ -480,7 +480,7 @@ func _axe_hit()->void:
 	var o:=cam.global_position; var f:=-cam.global_basis.z; var best:Enemy=null; var bd:=2.5
 	for e in World.enemies.values():
 		var v:Vector3=e.global_position+Vector3(0,1.2,0)-o; if v.length()<bd and f.dot(v.normalized())>0.72 and not e.dead: best=e; bd=v.length()
-	if best: World.c_hit.rpc_id(1,best.id,(38.0 if in_hand()!="axe2" else 62.0)*(best.armor(1) if best.kind=="brute" else 1.0),f); World.hud.hitmark(false); recoil=0.02; return
+	if best: World.c_hit.rpc_id(1,best.id,(38.0 if in_hand()!="axe2" else 62.0)*best.armor(1),f); World.hud.hitmark(false); recoil=0.02; return
 	var r:=ray(o,f,2.5,1)
 	if r:
 		recoil=0.025

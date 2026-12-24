@@ -23,7 +23,8 @@ var send_t:=0.0
 var panel:Control
 var level:=0.0
 
-func on()->bool: return S.state.get("winter",0)>0
+## Jeder zweite Winter: im Wechsel mit heart.gd
+func on()->bool: return S.state.get("winter",0)%2==1
 func can_find()->bool: return on() and S.state.heard>1 and not S.trip.away()
 func saved()->int: return S.state.npc.count(2)
 func done()->bool: return not on() or saved()==3
