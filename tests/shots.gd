@@ -2,7 +2,7 @@ extends Node
 ## Bilder fuer die Sichtpruefung: --test=shots --shots=a,b
 var L:={
 "hut":[Vector3(9,1.7,33),Vector3(0,1.6,20),10.5,0.0],"hut_in":[Vector3(2.2,1.75,21.9),Vector3(-1.6,1.0,18.4),10.5,0.0],"forest":[Vector3(14,1.7,2),Vector3(40,2.5,-40),12.0,0.0],"storm":[Vector3(9,1.7,33),Vector3(0,1.6,20),13.0,1.0],
-"station":[Vector3(101,1.8,-62),Vector3(113,2.2,-83),11.0,0.0],"st_in":[Vector3(-5.6,1.7,-0.3),Vector3(-7.6,1.6,2.4),11.0,0.0],"st_r":[Vector3(4.4,1.7,4.2),Vector3(7.8,1.5,2),11.0,0.0],"camp":[Vector3(-66,1.8,-84),Vector3(-78,1.2,-99),15.7,0.0],"farm":[Vector3(82,1.8,78),Vector3(97,1.8,92),14.0,0.0],"lake":[Vector3(-46,2.2,62),Vector3(-90,0,40),9.2,0.0],"night":[Vector3(5,1.7,27),Vector3(0,1.0,22),21.0,0.0],"mound":[Vector3(80,1.8,77),Vector3(84,0.6,83),14.0,0.0],"menu":[Vector3(9.5,1.5,31.5),Vector3(-4.5,3.3,17),21.5,0.0],"aurora":[Vector3(3,1.7,33),Vector3(-6,16,-20),21.5,0.0],"dawn":[Vector3(14,1.7,2),Vector3(40,2.5,-40),8.3,0.0],"over":[Vector3(-30,42,75),Vector3(20,0,-30),11.0,0.0]}
+"station":[Vector3(101,1.8,-62),Vector3(113,2.2,-83),11.0,0.0],"st_in":[Vector3(-5.6,1.7,-0.3),Vector3(-7.6,1.6,2.4),11.0,0.0],"st_r":[Vector3(4.4,1.7,4.2),Vector3(7.8,1.5,2),11.0,0.0],"camp2":[Vector3(-74.5,1.7,-93),Vector3(-79.5,0.7,-98),12.7,0.0],"st_s":[Vector3(-2.6,1.7,-1.7),Vector3(-6.9,0.9,-4.6),11.0,0.0],"st_t":[Vector3(1.6,1.7,-1.6),Vector3(6.8,0.6,-5.0),11.0,0.0],"farm2":[Vector3(99.5,1.9,98),Vector3(95.5,1.0,91),13.0,0.0],"camp":[Vector3(-66,1.8,-84),Vector3(-78,1.2,-99),15.7,0.0],"farm":[Vector3(82,1.8,78),Vector3(97,1.8,92),14.0,0.0],"lake":[Vector3(-46,2.2,62),Vector3(-90,0,40),9.2,0.0],"night":[Vector3(5,1.7,27),Vector3(0,1.0,22),21.0,0.0],"mound":[Vector3(80,1.8,77),Vector3(84,0.6,83),14.0,0.0],"menu":[Vector3(9.5,1.5,31.5),Vector3(-4.5,3.3,17),21.5,0.0],"aurora":[Vector3(3,1.7,33),Vector3(-6,16,-20),21.5,0.0],"dawn":[Vector3(14,1.7,2),Vector3(40,2.5,-40),8.3,0.0],"over":[Vector3(-30,42,75),Vector3(20,0,-30),11.0,0.0]}
 func _ready()->void: run.call_deferred()
 func fr(n:int)->void: for i in n: await get_tree().process_frame
 func snap(n:String)->void: await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("/tmp/r/s_%s.png"%n); print("SHOT ",n," prims ",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)," draws ",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
@@ -143,6 +143,8 @@ func _torch(p:Player)->void: p.position=get_viewport().get_camera_3d().global_po
 func _ort(n:String,c:Camera3D,p:Player)->void:
 	var w:=World; var O:=w.orte; var q:=O.pos
 	match n:
+		"o_hut": _cam(c,p,Vector3(0.6,w.ter.pad_y.cabin+1.85,21.6),Vector3(2.4,w.ter.pad_y.cabin+0.9,19.6))
+		"o_hut2": _cam(c,p,Vector3(0.6,w.ter.pad_y.cabin+1.85,20.4),Vector3(0.6,w.ter.pad_y.cabin+1.4,17.6))
 		"o_tower": _cam(c,p,q.tower+Vector3(11,2.2,13),q.tower+Vector3(0,4.4,0))
 		"o_tower2": _cam(c,p,q.tower+Vector3(0.6,Orte.TOP+1.7,1.2),q.tower+Vector3(-3.5,Orte.TOP+0.9,-6))
 		"o_mill": _cam(c,p,q.mill+Vector3(7,2.6,12.5),q.mill+Vector3(-0.5,1.6,0))

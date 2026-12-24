@@ -30,13 +30,16 @@ static func gable(g:Geo,m:String,w:float,d:float,h:float,rise:float,snow:=true)-
 			g.box(m,Vector3(x,h+hh/2-0.03,z),Vector3(w/n-0.012,hh,0.04),Vector3.ZERO,false); g.box(m,Vector3(x+w/n*0.5,h+hh/2-0.05,z-signf(z)*0.04),Vector3(w/n+0.01,maxf(0.05,hh-0.08),0.03),Vector3.ZERO,false)
 		g.solid(Vector3(0,h+rise*0.3,z),Vector3(w*0.6,rise*0.6,0.1))
 	for z in [-d/2+0.6,0.0,d/2-0.6]: g.box("beam",Vector3(0,h-0.08,z),Vector3(w,0.14,0.14),Vector3.ZERO,false)
-static func crate(g:Geo,p:Vector3,s:float,r:float,m:="planks_in")->void:
+## Kistenstapel mit etwa s Kantenlaenge; snow: steht draussen
+static func crate(g:Geo,p:Vector3,s:float,r:float,snow:=true)->void:
 	var b:=Basis(Vector3.UP,r)
-	for k in 4: var ro:=b*Basis(Vector3.UP,k*PI/2); g.planks(m,Transform3D(ro,p+ro*Vector3(0,0,s/2)),s,s,false,s/4,0.03); g.box("beam",p+ro*Vector3(s/2-0.03,s/2,s/2+0.01),Vector3(0.08,s,0.04),Vector3(0,r+k*PI/2,0),false)
-	g.planks(m,Transform3D(b*Basis(Vector3.RIGHT,-PI/2),p+Vector3(0,s,0)+b*Vector3(0,0,s/2)),s,s,true,s/4,0.03); g.solid(p+Vector3(0,s/2,0),Vector3(s,s,s),Vector3(0,r,0))
-static func barrel(g:Geo,p:Vector3,m:="rust")->void:
-	g.cyl(m,p+Vector3(0,0.44,0),0.29,0.29,0.88,Vector3.ZERO,true,18)
-	for y in [0.02,0.30,0.58,0.87]: g.cyl(m,p+Vector3(0,y,0),0.305,0.305,0.03,Vector3.ZERO,false,18)
+	if s<0.7: g.prop("crate_a",p,r,snow,true,s/0.62); return
+	var k:=s/0.82
+	if int(absf(p.x*3.1+p.z*7.7))%2==0: g.prop("crate_mil",p,r,snow,true,k); g.prop("crate_a",p+b*Vector3(-0.12,0.46,0)*k,r+0.22,snow,true,k*0.95)
+	else: g.prop("crate_b",p+b*Vector3(-0.28,0,0)*k,r,snow,true,k*0.9); g.prop("crate_b",p+b*Vector3(0.28,0,0.04)*k,r+0.07,snow,true,k*0.9); g.prop("crate_old",p+b*Vector3(0,0.42,0.1)*k,r-0.15,snow,true,k)
+static func barrel(g:Geo,p:Vector3,m:="rust",snow:=true)->void:
+	g.prop({"rust":"barrel_red","green":"barrel_blue","redpaint":"barrel_red"}[m] if int(absf(p.x*5.3+p.z*3.7))%3>0 or m!="rust" else "barrel_burn",p,p.x*2.3+p.z,snow,false)
+	g.solid(p+Vector3(0,0.44,0),Vector3(0.52,0.88,0.52))
 static func truck(g:Geo,x:Transform3D)->void:
 	var t:=Geo.new(3)
 	t.box("darksteel",Vector3(0,0.72,-0.3),Vector3(0.9,0.2,6.2)); t.box("green",Vector3(0,1.15,2.55),Vector3(1.55,0.65,1.25)); t.box("green",Vector3(0,1.52,2.5),Vector3(1.35,0.12,1.15),Vector3(0.06,0,0),false)
@@ -78,9 +81,10 @@ static func build_all(w:Node3D,t:Terrain)->void:
 	for p in [Vector3(-2.75,0.15,-2.4),Vector3(-1.95,0.15,-2.4),Vector3(-2.75,0.15,-0.6),Vector3(-1.95,0.15,-0.6)]: h.box("beam",p,Vector3(0.1,0.3,0.1),Vector3.ZERO,false)
 	h.planks("planks_in",Transform3D(Basis(Vector3.RIGHT,-PI/2),Vector3(2.1,0.78,0.5)),1.3,0.8,false,0.2,0.05); h.solid(Vector3(2.1,0.4,0.1),Vector3(1.3,0.8,0.8))
 	for p in [Vector3(1.55,0.38,-0.2),Vector3(2.65,0.38,-0.2),Vector3(1.55,0.38,0.4),Vector3(2.65,0.38,0.4)]: h.box("beam",p,Vector3(0.08,0.76,0.08),Vector3.ZERO,false)
-	h.box("paper",Vector3(2.0,0.812,0.15),Vector3(0.42,0.004,0.3),Vector3(0,0.3,0),false); h.cyl("darksteel",Vector3(2.45,0.86,-0.05),0.045,0.045,0.11); h.cyl("darksteel",Vector3(1.6,0.83,0.0),0.06,0.065,0.04); h.cyl("lamp_warm",Vector3(1.6,0.91,0.0),0.035,0.04,0.1); h.cyl("darksteel",Vector3(1.6,0.98,0.0),0.02,0.06,0.05)
+	h.box("paper",Vector3(2.0,0.812,0.15),Vector3(0.42,0.004,0.3),Vector3(0,0.3,0),false); h.prop("lantern",Vector3(1.62,0.80,-0.08),0.5,false,false,0.72); h.cyl("lamp_warm",Vector3(1.62,0.93,-0.08),0.022,0.026,0.13)
 	h.box("planks_in",Vector3(0.6,1.5,-2.33),Vector3(1.6,0.04,0.25),Vector3.ZERO,false)
-	for i in 5: h.cyl("rust_in",Vector3(0.05+i*0.23,1.58,-2.33),0.04,0.04,0.11)
+	h.prop("pot",Vector3(0.05,1.52,-2.33),0.3,false,false); h.prop("cans",Vector3(0.42,1.52,-2.31),0.1,false,false,1.5); h.prop("cans",Vector3(0.72,1.52,-2.35),2.8,false,false,1.5); h.prop("oillamp",Vector3(1.05,1.52,-2.33),0.0,false,false,0.55)
+	h.prop("saw",Vector3(-2.88,1.45,0.75),0.0,false,false,1.0,Vector3(0.0,0,0.10)); h.prop("spade",Vector3(-2.80,0.02,0.35),PI/2,false,false,1.05,Vector3(0,0,0)); h.prop("bucket",Vector3(2.65,0.02,1.9),0.4,false,false,0.9)
 	merge(g,h,Transform3D(Basis(),c)); var ll:=OmniLight3D.new(); ll.light_color=Color(1,0.66,0.34); ll.light_energy=1.1; ll.omni_range=6.5; ll.position=c+Vector3(1.6,1.05,0.0); ll.shadow_enabled=true; ll.distance_fade_enabled=true; ll.distance_fade_begin=60; ll.distance_fade_shadow=22; w.add_child(ll)
 	for i in 14: g.cyl("bark",t.at(4.0,18.6+(i%5)*0.0)+Vector3(0,0.13+(i/5)*0.21,-0.0+(i%5)*0.24),0.11,0.12,1.3,Vector3(0,0,PI/2)) # Holzstapel
 	# Schneewehen und Eiszapfen an der Huette (eigener Zufall, damit alles andere gleich bleibt)
@@ -97,6 +101,8 @@ static func build_all(w:Node3D,t:Terrain)->void:
 	var q:=Vector2(-78,-98); truck(g,Transform3D(Basis(Vector3.UP,0.7)*Basis(Vector3.BACK,0.05),t.at(q.x+5,q.y+3,-0.18))); tent(g,t.at(q.x-6,q.y-3),0.5); tent(g,t.at(q.x-3,q.y-7.5),-0.2)
 	for p in [[-1.5,-3.5,0.9,0.3],[-0.5,-4.0,0.7,1.1],[8.5,-2.0,0.9,0.1],[-8.5,1.5,0.8,0.7]]: crate(g,t.at(q.x+p[0],q.y+p[1]),p[2],p[3])
 	for p in [[2.0,-6.0],[2.6,-6.3],[2.2,-6.8],[-9,-1]]: barrel(g,t.at(q.x+p[0],q.y+p[1]),"rust" if p[0]<2.5 else "green")
+	g.prop("generator",t.at(q.x+1.2,q.y+0.6),0.5,true); g.prop("jerrycan",t.at(q.x+0.2,q.y+0.9),1.2,true); g.prop("jerrycan",t.at(q.x-0.1,q.y+1.3),0.4,true); g.prop("table",t.at(q.x-3.6,q.y+1.5,-0.05),0.35,true); g.prop("ammobox",t.at(q.x-3.9,q.y+1.5,0.90),0.9,true,false); g.prop("medbox",t.at(q.x-3.1,q.y+1.35,0.90),0.6,true,false)
+	g.prop("stool",t.at(q.x-3.8,q.y+2.6),0.2,true); g.prop("stool",t.at(q.x-2.6,q.y+2.4,0.14),1.2,true,true,1.0,Vector3(1.5,0,0)); g.prop("tyre",t.at(q.x+7.6,q.y+0.6,0.1),0.4,true,true,1.0,Vector3(PI/2,0,0)); g.prop("tyre",t.at(q.x+7.7,q.y+0.65,0.30),1.4,true,true,1.0,Vector3(PI/2,0,0)); g.prop("cask",t.at(q.x-8.0,q.y-6.5),0.0,true)
 	for i in [0,1,2,6,7,8]: 
 		var br:=g.rng.randf_range(-.15,.15); var bp:=t.at(q.x-10+i*2.5,q.y+11.5,0.0); g.solid(bp+Vector3(0,0.4,0),Vector3(2.2,0.9,0.5),Vector3(0,br,0))
 		for k in 4: g.box("concrete",bp+Vector3(0,[0.08,0.28,0.52,0.74][k],0),Vector3(2.2,[0.24,0.2,0.3,0.18][k],[0.62,0.46,0.27,0.22][k]),Vector3(0,br,0),false)
@@ -113,12 +119,13 @@ static func build_all(w:Node3D,t:Terrain)->void:
 	f.box("concrete",Vector3(0,-0.1,0),Vector3(8.2,0.3,6.2)); f.box("brick",Vector3(3.2,2.4,-2.6),Vector3(1.1,4.8,0.9))
 	for i in 5: f.box("beam",Vector3(-3.2+i*1.5,2.9-i*0.18,-0.6),Vector3(0.16,0.2,5.6),Vector3(-0.12*i,0,0.1),false)
 	for i in 7: f.box("planks",Vector3(-1.0+i*0.35,0.25+i*0.05,-1.6),Vector3(0.2,0.04,2.6),Vector3(0.4,i*0.4,0.15),false)
-	merge(g,f,Transform3D(Basis(Vector3.UP,0.5),Vector3(q.x,y0+0.1,q.y)))
+	f.prop("cabinet",Vector3(-1.2,0.05,-2.5),0.0,true); f.prop("settle",Vector3(-3.4,0.05,0.4),PI/2,true); f.prop("chair",Vector3(1.9,0.35,-0.4),0.8,true,false,1.0,Vector3(-1.4,0,0)); f.prop("daybed",Vector3(2.7,0.05,0.9),-PI/2,true); f.prop("bucket",Vector3(-2.2,0.05,2.3),0.7,true)
+	merge(g,f,Transform3D(Basis(Vector3.UP,0.5),Vector3(q.x,y0+0.1,q.y))); g.prop("handtruck",t.at(q.x+8.0,q.y-3.6),0.9,true); g.prop("cask",t.at(q.x-6.9,q.y+7.4),0.4,true); g.prop("tyre",t.at(q.x+8.6,q.y+1.0,0.05),0.8,true,true,1.0,Vector3(PI/2-0.1,0,0)); g.prop("ladder",t.at(q.x-4.0,q.y-6.0,-0.05),1.0,true,true,1.5)
 	g.cyl("corr",t.at(q.x+10,q.y-6,3.2),1.7,1.7,6.8,Vector3.ZERO,true,28); g.cyl("rust",t.at(q.x+10,q.y-6,7.1),0.15,1.8,1.1,Vector3.ZERO,false,28)
 	fence(g,t,q+Vector2(-13,-10),q+Vector2(6,-14)); fence(g,t,q+Vector2(-13,-10),q+Vector2(-14,9)); crate(g,t.at(q.x-6,q.y+7),0.8,0.4); barrel(g,t.at(q.x+6.5,q.y-3)); barrel(g,t.at(q.x+7.2,q.y-3.2))
 	# Fischerhuetten-Reste am See
 	var l:=t.at(-52,58); for i in 6: g.box("planks",Vector3(-54-i*2.0,t.lake_y+0.45,56),Vector3(1.96,0.08,1.5),Vector3(0,0,g.rng.randf_range(-.04,.04))); g.cyl("beam",Vector3(-54-i*2.0,t.lake_y,56.7),0.07,0.07,1.2); g.cyl("beam",Vector3(-54-i*2.0,t.lake_y,55.3),0.07,0.07,1.2)
-	crate(g,Vector3(-64,t.lake_y+0.49,56.2),0.5,0.5); fence(g,t,Vector2(l.x+6,l.z-8),Vector2(l.x+14,l.z+4))
+	g.prop("bucket",Vector3(-62.6,t.lake_y+0.49,55.7),0.3,true); g.prop("lifejacket",Vector3(-58.0,t.lake_y+0.52,56.45),0.4,true,false,1.0,Vector3(-PI/2+0.12,0,0)); crate(g,Vector3(-64,t.lake_y+0.49,56.2),0.5,0.5); fence(g,t,Vector2(l.x+6,l.z-8),Vector2(l.x+14,l.z+4))
 	var sb:=StaticBody3D.new(); sb.collision_layer=1; sb.collision_mask=0; g.add_shapes(sb); w.add_child(sb); g.split(sb)
 ## Durchsuchbare Behaelter: [Position, Drehung, Art, Tabelle]
 static func loot_spots(t:Terrain)->Array:
@@ -134,10 +141,8 @@ static func loot_node(kind:String)->Geo:
 	var g:=Geo.new(kind.hash())
 	match kind:
 		"locker": g.box("green_in",Vector3(0,0.9,0),Vector3(0.6,1.8,0.45)); g.box("darksteel",Vector3(0,0.9,0.228),Vector3(0.01,1.7,0.01),Vector3.ZERO,false); g.box("darksteel",Vector3(0.05,0.95,0.24),Vector3(0.02,0.16,0.03),Vector3.ZERO,false)
-		"box","boxi":
-			var gm:="green_in" if kind=="boxi" else "green"; g.box(gm,Vector3(0,0.2,0),Vector3(0.85,0.38,0.45)); g.box(gm,Vector3(0,0.41,0),Vector3(0.89,0.06,0.49),Vector3.ZERO,false)
-			for x in [-0.28,0.28]: g.box("darksteel",Vector3(x,0.35,0.24),Vector3(0.06,0.12,0.03),Vector3.ZERO,false)
-			for x in [-0.44,0.44]: g.box("darksteel",Vector3(x,0.25,0),Vector3(0.03,0.04,0.2),Vector3.ZERO,false)
+		"box": g.prop("crate_old",Vector3.ZERO,0.0,true,false,1.08); g.solid(Vector3(0,0.2,0),Vector3(0.85,0.38,0.45))
+		"boxi": g.prop("crate_a",Vector3.ZERO,0.0,false,false,1.06); g.solid(Vector3(0,0.2,0),Vector3(0.85,0.38,0.45))
 		"sack": g.box("tarp",Vector3(0,0.22,0),Vector3(0.45,0.44,0.30),Vector3(0.15,0,0.05)); g.box("tarp",Vector3(0,0.16,0.18),Vector3(0.32,0.24,0.12),Vector3(0.1,0,0),false); g.cyl("cloth",Vector3(0,0.48,0),0.09,0.09,0.5,Vector3(0,0,PI/2)); g.box("snowroof",Vector3(0,0.02,0),Vector3(0.7,0.1,0.6),Vector3(0,0.4,0),false)
-		"vault": g.box("yellow",Vector3(0,0.3,0),Vector3(1.2,0.6,0.6)); g.box("darksteel",Vector3(0,0.62,0),Vector3(1.24,0.06,0.64),Vector3.ZERO,false); g.box("darksteel",Vector3(0,0.42,0.31),Vector3(0.2,0.16,0.03),Vector3.ZERO,false)
+		"vault": g.prop("crate_mil",Vector3.ZERO,0.0,false,false,1.12); g.solid(Vector3(0,0.28,0),Vector3(1.3,0.56,0.58))
 	return g

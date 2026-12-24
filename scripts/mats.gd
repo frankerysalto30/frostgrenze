@@ -25,8 +25,16 @@ static func ph(n:String)->StandardMaterial3D:
 	var m:=StandardMaterial3D.new(); m.albedo_texture=load("res://assets/ph/%s_d.jpg"%n); m.normal_enabled=true; m.normal_texture=load("res://assets/ph/%s_n.jpg"%n); var a:Texture2D=load("res://assets/ph/%s_a.jpg"%n)
 	m.ao_enabled=true; m.ao_texture=a; m.ao_texture_channel=BaseMaterial3D.TEXTURE_CHANNEL_RED; m.roughness_texture=a; m.roughness_texture_channel=BaseMaterial3D.TEXTURE_CHANNEL_GREEN; m.metallic=1.0; m.metallic_texture=a; m.metallic_texture_channel=BaseMaterial3D.TEXTURE_CHANNEL_BLUE
 	_c["ph_"+n]=m; return m
+## Gescannter Gegenstand aus props.glb; mit Schnee, wenn er draussen steht
+static func prop(key:String,t:String,snow:float)->Material:
+	if t=="glass": return get_m("glass")
+	var m:=ShaderMaterial.new(); m.shader=preload("res://shaders/prop.gdshader"); m.set_shader_parameter("t_noise",noise()); m.set_shader_parameter("snow",snow)
+	for k in [["t_col","d"],["t_nrm","n"],["t_arm","a"]]: m.set_shader_parameter(k[0],load("res://assets/ph/%s_%s.jpg"%[t,k[1]]))
+	_c[key]=m; return m
 static func get_m(n:String)->Material:
 	if _c.has(n): return _c[n]
+	if n.begins_with("ph:"): return prop(n,n.substr(3),0.0)
+	if n.begins_with("phs:"): return prop(n,n.substr(4),0.85)
 	match n:
 		"planks": return surf(n,"Wood060",{"scale":0.9,"tint":Color(1.55,1.42,1.28),"saturation":0.28,"snow":0.62,"swap_xy":true})
 		"planks_h": return surf(n,"Wood060",{"scale":0.9,"tint":Color(1.45,1.34,1.22),"saturation":0.28,"snow":0.62})

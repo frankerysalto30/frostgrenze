@@ -288,8 +288,7 @@ func _place_raupe()->void:
 func setup(t:Terrain)->void:
 	ter=t; name="Story"; add_child(acts); journal=null; var g:=Geo.new(31)
 	# Funkgeraet in der Huette
-	var hy:float=ter.pad_y["cabin"]+0.18; var r:=Vector3(2.55,hy+0.93,20.25); var rg:=Geo.new(); rg.box("green_in",Vector3.ZERO,Vector3(0.20,0.26,0.38)); rg.box("darksteel",Vector3(-0.103,0.02,0),Vector3(0.01,0.20,0.33),Vector3.ZERO,false); for z in [-0.10,0.0,0.10]: rg.cyl("black",Vector3(-0.115,-0.05,z),0.018,0.02,0.03,Vector3(0,0,PI/2))
-	rg.box("lamp_warm",Vector3(-0.11,0.06,0.0),Vector3(0.006,0.04,0.2),Vector3.ZERO,false); rg.cyl("darksteel",Vector3(0.05,0.45,-0.15),0.003,0.005,0.7,Vector3(0,0,0.12)); _mesh(rg,r)
+	var hy:float=ter.pad_y["cabin"]+0.18; var r:=Vector3(2.55,hy+0.93,20.25); var rg:=Geo.new(); rg.prop("radio",Vector3(-0.02,-0.125,-0.13),-PI/2,false,false); rg.solid(Vector3(0,0.03,-0.13),Vector3(0.36,0.30,0.5)); _mesh(rg,r)
 	act(Vector3(0.45,0.5,0.55),r,func()->String: return "Funkgerät: NORDSTERN rufen" if (state.heard==1 and World.pz.powered) or (state.heard==2 and state.running and rescue.done() and heart.done()) else "Funkgerät abhören",func()->void: World.c_story.rpc_id(1,"radio"))
 	_note("jaeger",Vector3(2.0,hy+0.80,20.12),0.3)
 	# Pistenraupe
@@ -375,7 +374,7 @@ func _shack(g:Geo)->void:
 func _sled(g:Geo,i:int,c0:Vector2)->void:
 	var c:=flat(c0,8.0,1.6); clear_trees(c,4.0); var p:=ter.at(c.x,c.y); at_["sled%d"%i]=p; var ry:=0.7+i*1.9; var x:=Transform3D(Basis(Vector3.UP,ry)*Basis(Vector3.BACK,0.12),p+Vector3(0,0.05,0)); var h:=Geo.new(3+i)
 	for s in [-0.38,0.38]: h.box("beam",Vector3(s,0.06,0),Vector3(0.06,0.07,2.3)); h.box("beam",Vector3(s,0.22,-1.28),Vector3(0.06,0.06,0.45),Vector3(0.75,0,0),false); for z in [-0.8,0.0,0.8]: h.box("beam",Vector3(s,0.20,z),Vector3(0.05,0.24,0.05),Vector3.ZERO,false)
-	h.planks("planks",Transform3D(Basis(Vector3.RIGHT,-PI/2),Vector3(0,0.32,1.05)),0.85,2.1,false,0.16,0.03,Rect2(),0.12); Places.crate(h,Vector3(0.0,0.33,-0.55),0.5,0.15); h.box("tarp",Vector3(0.05,0.42,0.35),Vector3(0.6,0.18,0.5),Vector3(0.1,0.3,0.05)); for s in [-0.38,0.38]: h.box("beam",Vector3(s,0.65,1.05),Vector3(0.05,0.8,0.05),Vector3(-0.25,0,0),false)
+	h.planks("planks",Transform3D(Basis(Vector3.RIGHT,-PI/2),Vector3(0,0.32,1.05)),0.85,2.1,false,0.16,0.03,Rect2(),0.12); Places.crate(h,Vector3(0.0,0.33,-0.55),0.5,0.15,false); h.box("tarp",Vector3(0.05,0.42,0.35),Vector3(0.6,0.18,0.5),Vector3(0.1,0.3,0.05)); for s in [-0.38,0.38]: h.box("beam",Vector3(s,0.65,1.05),Vector3(0.05,0.8,0.05),Vector3(-0.25,0,0),false)
 	h.box("beam",Vector3(0,1.02,1.14),Vector3(0.85,0.05,0.05),Vector3.ZERO,false); Places.merge(g,h,x)
 	# Stange mit Tuch, damit man den Schlitten von weitem sieht
 	g.cyl("beam",p+Vector3(1.1,1.5,0.4),0.02,0.03,3.2,Vector3(0,0,0.08)); g.box("redpaint",p+Vector3(0.75,2.85,0.4),Vector3(0.6,0.35,0.02),Vector3(0,0.2,-0.1),false)
