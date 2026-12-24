@@ -39,6 +39,8 @@ func run()->void:
 			for i in 2:
 				var q:=Player.new(); q.pid=50+i; q.pname="Test"; w.add_child(q); q.position=w.ter.at(9.2-i*1.3,40.5); q.net_pos=q.position; q.wpn=1+i; q.net_speed=0.0; q.cloth={"head":1+i,"body":2+i,"hands":1,"feet":1}; q.hum.player_look(q.cloth,q.color)
 			c.fov=48; c.look_at_from_position(w.ter.at(12,35.8,1.65),w.ter.at(12.3,40.5,1.0)); c.current=true
+		elif n.begins_with("y_"):
+			await _story(n,c,p)
 		elif n=="hud1": w.hud.visible=true; p.vmr.visible=true; p.cam.current=true; w.wx.hour=13; w.wx.storm=0.9; w.wx.storm_t=1.0; p.position=w.ter.at(8,36,0.1); p.yaw=0.5; p.pitch=0.0; p.body=33.2; p.set_physics_process(true); w.hud.msg("Der Wind dreht. Ein Schneesturm zieht auf, sucht Schutz!",99)
 		elif n=="hud2": w.hud.visible=true; p.cam.current=true; w.wx.storm=0; w.wx.storm_t=0; w.wx.hour=11; p.body=36.8; p.put("cloth",12); p.put("wood",40); p.put("body2",1); w.hud.open_inv(true)
 		elif n=="hud3": w.hud.visible=true; w.hud.close(); p.cam.current=true; p.vmr.visible=true; w.wx.hour=11; p.position=w.ter.at(12,40,0.1); p.yaw=PI*0.9; p.pitch=-0.35; p.set_physics_process(true); p.put("wood",40); p.set_build(1)
@@ -46,3 +48,29 @@ func run()->void:
 		elif n=="hud4": w.hud.visible=true; p.set_build(-1); w.hud.open_menu()
 		await fr(int(Game.args.get("fr","14"))); await snap(n)
 	get_tree().quit()
+
+func _cam(c:Camera3D,p:Player,a:Vector3,b:Vector3,h:=11.0)->void:
+	World.wx.hour=h; World.wx.storm=0; World.wx.storm_t=0; p.vmr.visible=false; p.set_physics_process(false); p.position=a-Vector3(0,1.5,0); c.look_at_from_position(a,b); c.current=true
+func _story(n:String,c:Camera3D,p:Player)->void:
+	var w:=World; var S:=w.story; var at:Dictionary=S.at_; var up:=Vector3(0,1.7,0)
+	match n:
+		"y_raupe0": _cam(c,p,S.raupe.position+Vector3(5,2.0,5),S.raupe.position+Vector3(0,1.1,0))
+		"y_raupe1": S.state.inst={"battery":true,"pump":true,"track":true}; S.state.parts=S.state.inst.duplicate(); S.state.fuel=[true,true,true]; S.state.filled=3; S.state.running=true; S.refresh(); _cam(c,p,S.raupe.global_transform*Vector3(-4.2,2.0,-5.6),S.raupe.position+Vector3(0,1.1,0),16.6)
+		"y_raupe2": _cam(c,p,S.raupe.global_transform*Vector3(3.6,3.0,5.2),S.raupe.position+Vector3(0,1.2,0))
+		"y_radio": _cam(c,p,Vector3(1.2,w.ter.pad_y.cabin+1.75,20.6),Vector3(2.4,w.ter.pad_y.cabin+1.0,20.2))
+		"y_camp": var e:=w.spawn_enemy(at.boss,Vector3.ZERO,"brute"); e.freeze(true); _cam(c,p,at.safe+Vector3(-3.5,1.4,7.0),at.safe+Vector3(-2.0,0.5,0))
+		"y_safe": S.state.safe=true; S.refresh(); await get_tree().create_timer(0.3).timeout; _cam(c,p,at.safe+Vector3(1.0,0.8,2.4),at.safe+Vector3(0,0,0))
+		"y_silo": S.state.braz=[100.0,100.0,0.0]; S.refresh(); _cam(c,p,at.silo+Vector3(-3.5,2.0,8.5),at.silo+Vector3(0,1.2,0),15.8)
+		"y_silo2": S.state.silo=true; S.refresh(); _cam(c,p,at.silo+Vector3(-0.6,1.7,1.0),at.silo+Vector3(2,1.0,-1.0))
+		"y_shack": _cam(c,p,at.shack+Vector3(-7,2.2,6),at.shack+Vector3(0,1.2,0))
+		"y_shack_in": _cam(c,p,at.shack+Vector3(-1.1,1.65,0.5),at.shack+Vector3(1.5,1.35,-0.2))
+		"y_sled0","y_sled1","y_sled2": var q:Vector3=at["sled"+n.right(1)]; _cam(c,p,q+Vector3(3.6,2.0,3.6),q+Vector3(0,0.7,0))
+		"y_foes":
+			var i:=0
+			for k in ["wolf","howler","brute","wolf","husk"]: var e:=w.spawn_enemy(w.ter.at(10+i*1.7,40+(i%2)*0.8),Vector3.ZERO,k); e.set_physics_process(false); e.rotation.y=-0.25; i+=1
+			_cam(c,p,w.ter.at(13.2,34.0,1.6),w.ter.at(13.4,40,1.1),15.0)
+		"y_fire": var t:=w.ter.at(14,42); w.s_throw(901,"molotov",t,Vector3.ZERO); w.s_burst(901,t); w.s_throw(902,"flare",t,Vector3.ZERO); w.s_burst(902,w.ter.at(9.5,41,0.05)); _cam(c,p,w.ter.at(11.5,35,1.7),w.ter.at(12.2,42,0.6),19.5); await get_tree().create_timer(0.8).timeout
+		"y_trap": var o:=w.ter.at(8,38); w._add_struct("trap",Transform3D(Basis(),o)); w._add_struct("trap",Transform3D(Basis(),o+Vector3(1.3,0,0)),{"open":true}); w._add_struct("bed",Transform3D(Basis(Vector3.UP,0.5),w.ter.at(10.8,37,0.02))); _cam(c,p,o+Vector3(1.5,1.7,3.2),o+Vector3(1.4,0.1,0))
+		"y_journal": w.hud.visible=true; S.state.heard=2; S.state.notes=["jaeger","fischer","funker"]; S.state.locks=["safe"]; w.pz.powered=true; p.cam.current=true; S.journal.open()
+		"y_code": w.hud.visible=true; p.cam.current=true; S.journal.code("Tresor")
+		"y_hud": w.hud.close(); w.hud.visible=true; S.state.heard=1; p.cam.current=true; p.vmr.visible=true; w.wx.hour=11; p.position=w.ter.at(9,33,0.1); p.yaw=0.62; p.pitch=0; p.bag[2]={"id":"molotov","n":3}; p.sel=2; p.bag_changed(); S.journal.say(S._radio(0))

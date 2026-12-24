@@ -96,6 +96,12 @@ func run()->void:
 	for i in w.box(bk).size(): if w.box(bk)[i].get("id","")=="body3": w.hud.inv.want_wear="body3"; w.c_take.rpc_id(1,bk,i,"body3",1,-1); break
 	ok(await until(func()->bool: return p.cloth.body==3),"Polar-Parka für beide")
 	ok(await until(func()->bool: return other.cloth.body==3),"Kleidung des Mitspielers sichtbar"); w.hud.close()
+	# Geschichte: Stand gilt fuer beide, Gegnerarten und Wurfgegenstaende kommen an
+	ok(w.story.state.seed>0,"Geschichte übertragen"); if not host: w.c_story.rpc_id(1,"radio"); await wait(0.3); w.c_story.rpc_id(1,"radio"); w.c_story.rpc_id(1,"note","fischer"); w.c_story.rpc_id(1,"take","battery")
+	ok(await until(func()->bool: return w.story.state.heard==2 and w.story.state.notes.has("fischer") and w.story.state.parts.has("battery")),"Funk, Zettel und Batterie zählen für beide")
+	if host: w.c_story.rpc_id(1,"code",w.story.code()); w.spawn_enemy(w.ter.at(60,60),Vector3.ZERO,"wolf"); w.spawn_enemy(w.ter.at(64,60),Vector3.ZERO,"brute"); w.e_sleep.rpc(w.next_e-1)
+	else: w.c_throw.rpc_id(1,"flare",w.ter.at(62,64,2.0),Vector3(0,1,2))
+	ok(await until(func()->bool: return w.story.state.safe),"Tresor bei beiden offen"); ok(await until(func()->bool: return w.enemies.values().any(func(x:Enemy)->bool: return x.kind=="wolf") and w.enemies.values().any(func(x:Enemy)->bool: return x.kind=="brute" and x.sleep)),"Wolf und schlafender Koloss bei beiden"); ok(await until(func()->bool: return w.thrown.values().any(func(x:Thrown)->bool: return x.lit)),"Leuchtfackel brennt bei beiden"); await wait(0.5)
 	# Sturm
 	if host: w.wx.storm_t=1.0
 	ok(await until(func()->bool: return w.wx.storm>0.2,10),"Sturm bei beiden"); await wait(1.0); w.c_save_me.rpc_id(1,p.data()); await wait(0.6)

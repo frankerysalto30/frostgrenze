@@ -9,6 +9,7 @@ var open:=false
 var items:=[]
 var fire:Node3D
 var leaf:Node3D
+var jaws:=[]
 var t:=0.0
 static func make(i:int,ty:String,xf:Transform3D)->Structure:
 	var s:=Structure.new(); s.id=i; s.type=ty; s.transform=xf; s.hp=Build.DEFS[ty]["hp"]; s.collision_layer=1|16; s.collision_mask=0
@@ -23,14 +24,21 @@ func _ready()->void:
 			for q in g[1]: var cs:=CollisionShape3D.new(); var bs:=BoxShape3D.new(); bs.size=q[0]; cs.shape=bs; cs.transform=q[1]; b.add_child(cs)
 			leaf.add_child(b); var a:=Act.make(Vector3(1.0,2.0,0.2),Vector3(0.51,1.0,0),func()->String: return "Tür schließen" if open else "Tür öffnen",func()->void: World.c_door.rpc_id(1,id)); leaf.add_child(a); set_open(open,false)
 		"campfire","stove":
-			act(Vector3(0.9,0.6,0.9) if type=="campfire" else Vector3(0.72,0.95,0.62),Vector3(0,0.3 if type=="campfire" else 0.5,0),func()->String: return "Holz nachlegen (%s, noch %d min)"%["brennt",ceili(fuel/60.0)] if fuel>0 else "Feuer entfachen (1 Holz)",func()->void: World.local.add_fuel(self),0.0 if fuel>0 else 0.4); set_fuel(fuel)
+			act(Vector3(0.9,0.6,0.9) if type=="campfire" else Vector3(0.72,0.95,0.62),Vector3(0,0.3 if type=="campfire" else 0.5,0),func()->String: return "Fleisch braten" if fuel>0 and World.local.in_hand()=="meat" else "Holz nachlegen (%s, noch %d min)"%["brennt",ceili(fuel/60.0)] if fuel>0 else "Feuer entfachen (1 Holz)",func()->void: World.local.add_fuel(self),0.0 if fuel>0 else 0.4); set_fuel(fuel)
 		"chest": act(Vector3(1.1,0.7,0.62),Vector3(0,0.32,0),func()->String: return "Truhe öffnen",func()->void: World.open_box("s%d"%id))
 		"sack": collision_layer=0; act(Vector3(0.7,0.6,0.7),Vector3(0,0.25,0),func()->String: return "Beutel öffnen",func()->void: World.open_box("s%d"%id))
 		"bench": act(Vector3(1.75,1.0,0.75),Vector3(0,0.5,0),func()->String: return "Werkbank benutzen",func()->void: World.hud.open_inv(true))
+		"bed": act(Vector3(1.0,0.6,2.0),Vector3(0,0.35,0),func()->String: return "Hinlegen" if World.wx.dayl<0.3 else "Als Schlafplatz wählen",func()->void: World.local.lie_down(self))
+		"trap":
+			collision_layer=16
+			for k in 2: var j:=Node3D.new(); j.position=Vector3(0,0.05,0); add_child(j); var mi:=MeshInstance3D.new(); mi.mesh=Build.get_mesh("trapjaw"); mi.rotation.y=PI*k; j.add_child(mi); jaws.append(j)
+			act(Vector3(0.95,0.5,0.95),Vector3(0,0.2,0),func()->String: return "Fangeisen spannen" if open else "",func()->void: if open: World.c_door.rpc_id(1,id),0.8); set_open(open,false)
 		"lantern":
 			var l:=OmniLight3D.new(); l.light_color=Color(1,0.68,0.36); l.light_energy=1.3; l.omni_range=8; l.position=Vector3(0.24,1.23,0); l.shadow_enabled=true; add_child(l)
 func set_open(o:bool,snd:=true)->void:
 	open=o
+	for k in jaws.size(): var tj:=create_tween(); tj.tween_property(jaws[k],"rotation:z",(1.25 if o else 0.0)*(1 if k==0 else -1),0.07 if o and snd else 0.35)
+	if jaws.size() and snd: Sfx.at("bolt" if not o else "hit",global_position,2,30,0.6)
 	if leaf:
 		var tw:=create_tween(); tw.tween_property(leaf,"rotation:y",1.75 if o else 0.0,0.45 if snd else 0.01).set_trans(Tween.TRANS_SINE)
 		if snd: Sfx.at("wood0",global_position,2.0,20.0,0.7)

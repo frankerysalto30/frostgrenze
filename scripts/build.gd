@@ -15,9 +15,11 @@ const DEFS:={
 	"bench":{"name":"Werkbank","cost":{"wood":6,"scrap":4},"hp":200,"info":"Nötig für Kleidung und Munition."},
 	"spikes":{"name":"Barrikade","cost":{"wood":3},"hp":350,"info":"Bremst Angreifer aus."},
 	"lantern":{"name":"Laterne","cost":{"scrap":2},"hp":60,"info":"Licht für die Basis."},
+	"bed":{"name":"Bett","cost":{"wood":6,"cloth":4},"hp":150,"info":"Hier wachst du auf. Nachts schlafen. Braucht Wände und Dach."},
+	"trap":{"name":"Fangeisen","cost":{"scrap":5},"hp":120,"info":"Verletzt den ersten Angreifer und hält ihn fest. Danach neu spannen."},
 	"sack":{"name":"Beutel","cost":{},"hp":100,"info":""},
 }
-const ORDER:=["campfire","foundation","wall","window","door","roof","stove","chest","bench","spikes","lantern"]
+const ORDER:=["campfire","foundation","wall","window","door","roof","stove","chest","bench","spikes","lantern","bed","trap"]
 static var cache:={}
 
 static func geo(t:String)->Geo:
@@ -76,6 +78,21 @@ static func geo(t:String)->Geo:
 			for i in 7: g.cyl("bark",Vector3(-1.2+i*0.4,0.55,0.1*(1 if i%2 else -1)),0.012,0.065,1.7,Vector3(0.75*(1 if i%2 else -1),0,0.05*i-0.15))
 			g.cyl("bark",Vector3(0,0.55,0),0.06,0.06,2.9,Vector3(0,0,PI/2)); g.solid(Vector3(0,0.5,0),Vector3(2.8,1.1,0.5))
 		"sack": g.box("tarp",Vector3(0,0.17,0),Vector3(0.42,0.34,0.30),Vector3(0.1,0,0.06)); g.box("tarp",Vector3(0,0.13,0.17),Vector3(0.30,0.20,0.10),Vector3(0.1,0,0),false); g.cyl("cloth",Vector3(0,0.37,0),0.07,0.07,0.44,Vector3(0,0,PI/2))
+		"bed":
+			for x in [-0.45,0.45]: g.box("beam",Vector3(x,0.26,0),Vector3(0.08,0.12,2.0),Vector3.ZERO,false)
+			for z in [-0.95,0.95]:
+				g.box("beam",Vector3(0,0.26,z),Vector3(0.98,0.12,0.08),Vector3.ZERO,false)
+				for x in [-0.45,0.45]: g.box("beam",Vector3(x,0.26 if z>0 else 0.40,z),Vector3(0.09,0.52 if z>0 else 0.80,0.09),Vector3.ZERO,false)
+			g.planks("newwood_h",Transform3D(Basis(Vector3.RIGHT,-PI/2),Vector3(0,0.30,0.93)),0.9,1.86,false,0.2,0.03); g.box("newwood_h",Vector3(0,0.66,-0.95),Vector3(0.86,0.2,0.03),Vector3.ZERO,false)
+			g.box("cloth",Vector3(0,0.38,0.05),Vector3(0.84,0.13,1.75),Vector3.ZERO,false); g.box("tarp",Vector3(0,0.44,0.30),Vector3(0.90,0.09,1.30),Vector3(0.01,0,0.015),false); g.box("paper",Vector3(0,0.48,-0.66),Vector3(0.55,0.11,0.32),Vector3(0.12,0,0),false); g.solid(Vector3(0,0.24,0),Vector3(0.95,0.48,1.95))
+		"trap":
+			g.box("rust",Vector3(0,0.03,0),Vector3(0.10,0.03,0.95),Vector3.ZERO,false); g.cyl("darksteel",Vector3(0,0.06,0),0.10,0.10,0.02,Vector3.ZERO,false,16)
+			for i in 6: g.box("rust",Vector3(0.62+i*0.09,0.03,0),Vector3(0.06,0.02,0.035 if i%2 else 0.012),Vector3(0.0 if i%2 else PI/2,0,0),false)
+			g.solid(Vector3(0,0.02,0),Vector3(0.5,0.04,0.7))
+		"trapjaw":
+			for i in 13:
+				var a:=PI*i/12.0; var q:=Vector3(sin(a)*0.40,0,cos(a)*0.42); g.box("rust",q,Vector3(0.115,0.035,0.022),Vector3(0,a+PI/2+PI/2*0,0),false)
+				if i%2==0 and i>0 and i<12: g.cyl("steel",q+Vector3(0,0.05,0),0.002,0.016,0.09)
 		"lantern":
 			g.cyl("beam",Vector3(0,0.75,0),0.035,0.05,1.5); g.box("beam",Vector3(0.12,1.46,0),Vector3(0.34,0.05,0.05),Vector3.ZERO,false); g.cyl("darksteel",Vector3(0.24,1.36,0),0.03,0.06,0.05); g.cyl("darksteel",Vector3(0.24,1.14,0),0.065,0.07,0.04); g.cyl("lamp_warm",Vector3(0.24,1.23,0),0.035,0.04,0.12); g.solid(Vector3(0,0.75,0),Vector3(0.12,1.5,0.12))
 	return g

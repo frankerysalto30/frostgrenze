@@ -70,6 +70,7 @@ func _draw_compass()->void:
 		compass.draw_line(Vector2(x,0),Vector2(x,8 if t=="" else 12),Color(1,1,1,al*0.7),1.5)
 		if t!="": compass.draw_string(f,Vector2(x-20,30),t,HORIZONTAL_ALIGNMENT_CENTER,40,17,Color(1,1,1,al))
 	var marks:=[[Vector3(0,0,20),Color(1,0.75,0.35),"Hütte"]]; for q in World.players.values(): if q!=p: marks.append([q.position,Color(0.5,0.9,1.0) if not q.downed else Color(1,0.3,0.2),q.pname])
+	marks.append_array(World.story.marks())
 	for m in marks: var v:Vector3=m[0]-p.position; var a2:=fposmod(rad_to_deg(atan2(v.x,-v.z)),360.0); var x2:=clampf(260+wrapf(a2-deg,-180,180)*4.2,6,514); compass.draw_colored_polygon(PackedVector2Array([Vector2(x2-5,0),Vector2(x2+5,0),Vector2(x2,8)]),m[1])
 func msg(t:String,s:float)->void: l_msg.text=t; msg_t=s
 func toast(t:String)->void: l_toast.text=t; toast_t=3.0
@@ -91,12 +92,11 @@ func _process(d:float)->void:
 	if p.build_i>=0:
 		var t:String=Build.ORDER[p.build_i]; var df=Build.DEFS[t]; l_build.text="◄  %s  ►\n%s   |   %s\nLinksklick bauen   Mausrad wechseln   Q drehen   X abreißen   B schließen%s"%[df.name,Build.cost_text(df.cost),df.info,"\n"+p.ghost_msg if p.ghost_msg!="" else ""]; l_build.add_theme_color_override("font_color",DIM if p.ghost_ok else Color(1.0,0.6,0.5))
 func _goals(p:Player)->String:
-	var has_b:=false; var has_f:=false
-	for s in World.structs.values(): if s.type=="bench": has_b=true
-	for s in World.structs.values(): if s.type=="foundation": has_f=true
-	var g:=[["Schließfach in der Hütte durchsuchen",World.looted.has(0) or World.day>1],["Eigene Basis bauen (B)",has_f],["Werkbank bauen und warme Kleidung nähen",has_b and p.insul()>5],["Relaisstation 7 öffnen (rotes Mastlicht, Nordosten)",World.pz.powered]]; var o:=""
+	var has_f:=false; var o:=""; for s in World.structs.values(): if s.type=="foundation": has_f=true
+	var g:=World.story.goals(); if World.day<3 and not has_f: g.append(["Eigene Basis bauen (B)",false])
+	if World.day<4 and p.insul()<5: g.append(["Warme Kleidung nähen (Werkbank)",false])
 	for x in g: o+=("✓ " if x[1] else "○ ")+x[0]+"\n"
-	return o
+	return o+"Tagebuch: J" if World.story.state.get("heard",0)>0 else o
 # ---------- Fenster ----------
 func _unhandled_input(e:InputEvent)->void:
 	if World.local==null: return
@@ -141,5 +141,5 @@ func open_menu()->void:
 	_open("menu","Pause (das Spiel läuft weiter)")
 	if multiplayer.is_server():
 		var l:=lab(16); l.text="Mitspieler im selben Netzwerk/VPN geben ein: %s\n%s"%["  oder  ".join(Game.local_ips()),"Über das Internet: "+Game.ext_ip if Game.ext_ip!="" else "Internet: Port %d (UDP) nicht automatisch geöffnet, siehe Anleitung"%Game.PORT]; pbox.add_child(l)
-	Settings.add(pbox); var k:=lab(15,Color(0.7,0.73,0.73)); k.text="WASD laufen   Umschalt rennen   Leertaste springen   E benutzen   Linksklick angreifen   Rechtsklick zielen\nR nachladen   Mausrad oder 1 bis 0 Schnellleiste   F Lampe   B bauen   Tab Inventar   G essen   H verbinden"; pbox.add_child(k)
+	Settings.add(pbox); var k:=lab(15,Color(0.7,0.73,0.73)); k.text="WASD laufen   Umschalt rennen   Leertaste springen   E benutzen   Linksklick angreifen   Rechtsklick zielen\nR nachladen   Mausrad oder 1 bis 0 Schnellleiste   F Lampe   B bauen   Tab Inventar   J Tagebuch   G essen   H verbinden"; pbox.add_child(k)
 	pbox.add_child(btn("Weiter (Esc)",close)); pbox.add_child(btn("Speichern und zum Hauptmenü" if multiplayer.is_server() else "Zum Hauptmenü",func()->void: World.c_save_me.rpc_id(1,World.local.data()); await get_tree().create_timer(0.2).timeout; Game.leave()))

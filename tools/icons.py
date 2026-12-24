@@ -13,7 +13,7 @@ def mat(n,c,r=.8,m=0,noise=.25,scale=9,bump=.25):
 def fin(o,m,bev=0):
     o.data.materials.clear(); o.data.materials.append(m)
     if bev: b=o.modifiers.new("b","BEVEL"); b.width=bev; b.segments=3
-    bpy.ops.object.shade_smooth(); o.data.use_auto_smooth=True; return o
+    bpy.ops.object.shade_smooth_by_angle(); return o
 def cyl(p,r,h,rot,m,r2=None,bev=0):
     bpy.ops.mesh.primitive_cone_add(vertices=40,radius1=r,radius2=r if r2 is None else r2,depth=h,location=p,rotation=rot); return fin(bpy.context.object,m,bev)
 def box(p,s,rot,m,bev=.02):
@@ -120,7 +120,30 @@ def mitts(c,cuff,fingers=False):
             box(at((0,0,-.03)),(.56,.3,.24),(0,r,0),F,.09)
         return (.25,-1.7,.35)
     return f
-ALL=dict(wood=wood,scrap=scrap,cloth=cloth,ammo=ammo,food=food,bandage=bandage,rifle=rifle,axe=axe,
+def slab(c,fat):
+    def f():
+        m=mat("m",c,.45,0,.45,5,.5); F=mat("f",fat,.6,0,.15,9,.3); k=mat("k",(.85,.80,.68),.6,0,.1,10,.1)
+        box((0,0,0),(1.0,.72,.26),(0,0,.1),m,.12); box((-.02,.30,.02),(.9,.16,.25),(0,0,.16),F,.07); cyl((.05,-.02,.10),.13,.12,(0,0,0),k,bev=.02); cyl((.05,-.02,.165),.07,.01,(0,0,0),m); return (.8,-1.6,1.4)
+    return f
+def steel():
+    m=mat("m",(.34,.36,.40),.28,1,.2,6,.05)
+    for x,z in((-.24,0),(.24,0),(0,.21)): box((x,0,z),(.42,1.1,.19),(0,0,0),m,.03)
+    return (1,-1.5,.9)
+def molotov():
+    g=mat("g",(.05,.11,.03),.12,0,.2,4,.02); w=mat("w",(.62,.58,.48),.95,0,.2,40,.5); a=mat("a",(1,.35,.03),.5,0,.3,6,.1); l=mat("l",(.5,.42,.28),.8)
+    cyl((0,0,.4),.24,.8,(0,0,0),g,bev=.04); cyl((0,0,.92),.23,.28,(0,0,0),g,.08); cyl((0,0,1.14),.08,.24,(0,0,0),g); cyl((0,0,.42),.244,.3,(0,0,0),l); cyl((.03,0,1.34),.085,.26,(0,.25,0),w,.05); cyl((.09,0,1.58),.10,.34,(0,.2,0),a,.0); return (1,-1.7,.4)
+def flare():
+    r=mat("r",(.55,.04,.03),.5,0,.1,8,.05); w=mat("w",(.75,.7,.6),.8); d=mat("d",(.1,.1,.1),.6); a=mat("a",(1,.25,.1),.4)
+    q=(0,.75,0); R=Euler(q).to_matrix(); at=lambda z: R@Vector((0,0,z))
+    cyl(at(0),.12,1.2,q,r,bev=.02); cyl(at(-.05),.123,.4,q,w); cyl(at(-.66),.13,.14,q,d); cyl(at(.66),.1,.14,q,d); cyl(at(.86),.09,.32,q,a,.0); return (.1,-1.8,.25)
+def rifle2():
+    weapon("rifle"); k=mat("k",(.05,.05,.055),.35,.8,.1,20,.05); ob=[o for o in bpy.data.objects if o.type=='MESH']; pts=[o.matrix_world@v.co for o in ob for v in o.data.vertices]; y0,y1=min(p.y for p in pts),max(p.y for p in pts); L=y1-y0; zt=max(p.z for p in pts); c=(y0+y1)/2; cx=sum(p.x for p in pts)/len(pts)
+    for s in(-1,1): cyl((cx,c+s*L*.09,zt+L*.028),L*.021,L*.06,(math.pi/2,0,0),k); box((cx,c+s*L*.05,zt+L*.005),(L*.018,L*.02,L*.04),(0,0,0),k,.001)
+    cyl((cx,c,zt+L*.028),L*.013,L*.2,(math.pi/2,0,0),k); turn(math.radians(40)); return (1,0,.12)
+def axe2():
+    w=mat("w",(.06,.055,.05),.6,0,.3,12,.2); e=mat("e",(.55,.60,.68),.18,1,.08,20,.03); glb("axe",lambda n: w if n in("Material_2","Material_4","GunWood") else e); turn(math.radians(-38)); return (1,0,.1)
+ALL=dict(meat=slab((.42,.05,.05),(.80,.66,.58)),meal=slab((.22,.09,.035),(.45,.27,.12)),steel=steel,molotov=molotov,flare=flare,rifle2=rifle2,axe2=axe2,
+ wood=wood,scrap=scrap,cloth=cloth,ammo=ammo,food=food,bandage=bandage,rifle=rifle,axe=axe,
  head1=wear("Beanie",(.26,.09,.07)),head2=wear("Beanie",(.24,.16,.09),fur=(.42,.33,.23)),
  body0=wear("Parka",(.10,.12,.10)),body1=wear("Parka",(.16,.21,.15)),body2=wear("Parka",(.10,.14,.21),fur=(.3,.24,.17)),body3=wear("Parka",(.52,.17,.04),fur=(.55,.5,.42)),
  hands0=mitts((.10,.09,.08),(.06,.055,.05),True),hands1=mitts((.30,.10,.08),(.2,.07,.06)),hands2=mitts((.25,.16,.09),(.5,.4,.28)),

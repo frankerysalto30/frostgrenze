@@ -52,6 +52,7 @@ static func get_m(n:String)->Material:
 	match n:
 		"black": m.albedo_color=Color(0.02,0.02,0.022); m.roughness=0.7
 		"glass": m.albedo_color=Color(0.55,0.65,0.7,0.22); m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA; m.roughness=0.12; m.metallic_specular=0.8
+		"bottle": m.albedo_color=Color(0.035,0.075,0.03); m.roughness=0.1; m.metallic_specular=0.8
 		"paper": m.albedo_color=Color(0.62,0.58,0.48); m.roughness=0.95
 		"ember": m.albedo_color=Color(0.1,0.03,0.0); m.emission_enabled=true; m.emission=Color(1.0,0.28,0.04); m.emission_energy_multiplier=3.0
 		"lamp_warm": m.albedo_color=Color(0.3,0.2,0.1); m.emission_enabled=true; m.emission=Color(1.0,0.62,0.3); m.emission_energy_multiplier=4.0

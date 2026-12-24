@@ -1,6 +1,16 @@
 class_name Enemy
 extends CharacterBody3D
-## "Erfrorener". KI laeuft nur beim Host, alle anderen sehen das geglaettete Abbild.
+## Gegner aller Arten. KI laeuft nur beim Host, alle anderen sehen das geglaettete Abbild.
+## husk: Erfrorener. wolf: umkreist im Rudel, meidet Feuer. howler: haelt Abstand, sein Schrei nimmt Waerme und ruft andere.
+## brute: Koloss, Eispanzer haelt Kugeln ab. Schwach am Kopf, und Feuer taut den Panzer.
+const KINDS:={
+	"husk":{"name":"Erfrorener","hp":100.0,"walk":2.7,"dmg":17.0,"reach":2.0,"smash":24.0},
+	"wolf":{"name":"Wolf","hp":70.0,"walk":6.1,"dmg":13.0,"reach":2.1,"smash":0.0},
+	"howler":{"name":"Heuler","hp":80.0,"walk":3.6,"dmg":8.0,"reach":1.9,"smash":10.0},
+	"brute":{"name":"Koloss","hp":700.0,"walk":2.3,"dmg":38.0,"reach":3.0,"smash":130.0}}
+const SCREAM_R:=22.0
+var kind:="husk"
+var def:Dictionary
 var id:=0
 var hp:=100.0
 var runner:=false
@@ -15,7 +25,18 @@ var last_p:=Vector3.ZERO
 var side:=0.0
 var net_pos:=Vector3.ZERO
 var net_yaw:=0.0
-var hum:Human
+var hum:Node3D		## Human oder Wolf
+var burn:=0.0		## Sekunden in Flammen (Host)
+var root_t:=0.0		## in einer Falle fest
+var sleep:=false	## im Eis eingeschlossen, bis er geweckt wird
+var ability:=6.0
+var orbit:=1.0
+var dirv:=Vector3.ZERO
+var fire_t:=0.0
+var fear:=Vector3.ZERO	## naechste Feuerstelle, wenn sie zu nah ist
+var fx:Node3D
+var plates:=[]
+var glow:OmniLight3D
 var vo:=0.0
 var hunt:=false
 var hit_done:=false
@@ -23,14 +44,59 @@ var corpse:Act
 var think:=0.0
 var steer:=Vector3.ZERO
 var home:=Vector3.ZERO
-static func make(i:int,p:Vector3)->Enemy: var e:=Enemy.new(); e.id=i; e.position=p; e.net_pos=p; e.home=p; e.goal=p; e.runner=i%3==0; e.vo=randf_range(1,8); return e
+static func make(i:int,p:Vector3,k:="husk")->Enemy: var e:=Enemy.new(); e.id=i; e.kind=k if KINDS.has(k) else "husk"; e.def=KINDS[e.kind]; e.hp=e.def.hp; e.orbit=1.0 if i%2 else -1.0; e.ability=randf_range(3,7); e.position=p; e.net_pos=p; e.home=p; e.goal=p; e.runner=i%3==0 and e.kind=="husk"; e.vo=randf_range(1,8); return e
 func _ready()->void:
-	collision_layer=4; collision_mask=1; floor_max_angle=deg_to_rad(55); floor_snap_length=0.4; var cs:=CollisionShape3D.new(); var c:=CapsuleShape3D.new(); c.radius=0.30; c.height=1.8; cs.shape=c; cs.position.y=0.9; add_child(cs)
-	hum=Human.new(); hum.husk_look(id); add_child(hum); hum.play("z_idle"); hum.ap.seek(randf()*1.2); hum.scale=Vector3.ONE*(0.96+0.02*(id%5))
+	collision_layer=4; collision_mask=1; floor_max_angle=deg_to_rad(55); floor_snap_length=0.4; var cs:=CollisionShape3D.new(); var c:=CapsuleShape3D.new(); c.radius=0.30; c.height=1.8
+	if kind=="brute": c.radius=0.5; c.height=2.5
+	if kind=="wolf": c.radius=0.27; c.height=1.25; cs.rotation.x=PI/2
+	cs.shape=c; cs.position=Vector3(0,c.height/2.0,0) if kind!="wolf" else Vector3(0,0.56,-0.05); add_child(cs)
+	if kind=="wolf": hum=Wolf.new(); add_child(hum); hum.play("z_idle"); hum.scale=Vector3.ONE*(1.10+0.05*(id%4)); return
+	var h:=Human.new(); hum=h; h.husk_look(id); add_child(h); h.play("z_idle"); h.ap.seek(randf()*1.2); h.scale=Vector3.ONE*(0.96+0.02*(id%5))
+	if kind=="brute": _look_brute(h)
+	elif kind=="howler": _look_howler(h)
+static func ice()->StandardMaterial3D:
+	if ice_m==null: ice_m=StandardMaterial3D.new(); ice_m.albedo_color=Color(0.42,0.58,0.68,0.88); ice_m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA; ice_m.roughness=0.12; ice_m.metallic_specular=0.9; ice_m.emission_enabled=true; ice_m.emission=Color(0.10,0.24,0.32); ice_m.emission_energy_multiplier=0.45
+	return ice_m
+static var ice_m:StandardMaterial3D
+static var cage_m:StandardMaterial3D
+static func cage_mat()->StandardMaterial3D:
+	if cage_m==null: cage_m=ice().duplicate(); cage_m.albedo_color=Color(0.45,0.62,0.72,0.20); cage_m.emission_energy_multiplier=0.15
+	return cage_m
+func _bone(h:Human,b:String)->BoneAttachment3D: var a:=BoneAttachment3D.new(); h.sk.add_child(a); a.bone_name=b; return a
+## Eisplatten und Zacken an einem Knochen, im Koerperraum der Ruhehaltung angegeben
+func _shards(h:Human,b:String,list:Array)->void:
+	var i:=h.sk.find_bone(b); if i<0: return
+	var a:=_bone(h,b); var inv:=h.sk.get_bone_global_rest(i).affine_inverse()
+	for s in list:
+		var m:=MeshInstance3D.new(); var p:=PrismMesh.new(); p.size=s[1]; m.mesh=p; m.material_override=ice(); m.transform=inv*Transform3D(Basis.from_euler(s[2]),h.sk.get_bone_global_rest(i).origin+s[0]); a.add_child(m); plates.append(m)
+func _look_brute(h:Human)->void:
+	h.scale=Vector3(1.55,1.38,1.6); h.part("Parka").visible=true; h.part("Scarf").visible=false; h.part("Beanie").visible=false
+	var f:=1.0; var r:=RandomNumberGenerator.new(); r.seed=id
+	for s in [-1.0,1.0]:
+		var n:="l" if s>0 else "r"; var l:=[]
+		for k in 5: l.append([Vector3(s*(0.02+0.035*k),0.09+r.randf()*0.05,-0.08+0.045*k),Vector3(0.11,0.20+r.randf()*0.16,0.09),Vector3(r.randf_range(-.4,.4),r.randf()*3.0,-s*(0.2+0.16*k))])
+		_shards(h,"upperarm_"+n,l); l=[]
+		for k in 3: l.append([Vector3(s*(0.05+0.07*k),0.06,-0.03+0.03*k),Vector3(0.10,0.17,0.11),Vector3(0.3,r.randf()*3.0,-s*0.5)])
+		_shards(h,"lowerarm_"+n,l)
+	var c:=[]
+	for k in 7: c.append([Vector3(r.randf_range(-.16,.16),0.02+k*0.035,(-f if k%2 else f)*0.13),Vector3(0.18,0.26,0.10),Vector3((-0.5 if k%2 else 0.5),r.randf_range(-.5,.5),r.randf_range(-.6,.6))])
+	_shards(h,"spine_03",c)
+	glow=OmniLight3D.new(); glow.light_color=Color(0.45,0.8,1.0); glow.light_energy=0.7; glow.omni_range=4.0; glow.position=Vector3(0,1.9,-0.4); add_child(glow)
+func _look_howler(h:Human)->void:
+	h.scale=Vector3(0.86,1.10,0.86)
+	for n in ["Parka","Beanie","Gloves","Boots"]: h.part(n).visible=false
+	h.part("Scarf").visible=true; _shards(h,"Head",[[Vector3(-0.06,0.20,0.03),Vector3(0.05,0.24,0.05),Vector3(0.3,0,0.35)],[Vector3(0.06,0.20,0.03),Vector3(0.05,0.28,0.05),Vector3(0.3,0,-0.35)],[Vector3(0,0.22,0.06),Vector3(0.05,0.20,0.05),Vector3(0.6,0,0)]])
+	glow=OmniLight3D.new(); glow.light_color=Color(0.5,0.85,1.0); glow.light_energy=0.35; glow.omni_range=5.0; glow.position=Vector3(0,1.75,-0.35); add_child(glow)
 func ray(o:Vector3,t:Vector3,mask:=1)->Dictionary: return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(o,t,mask,[get_rid()]))
-func alert(p:Vector3,r:float)->void: if not dead and state<2 and position.distance_to(p)<r: goal=p; state=1; tm=14; hunt=true
+func alert(p:Vector3,r:float)->void: if not dead and not sleep and state<2 and position.distance_to(p)<r: goal=p; state=1; tm=14; hunt=true
 func _physics_process(d:float)->void:
 	if not multiplayer.is_server() or dead: return
+	if burn>0:
+		burn-=d; hp-=d*(22.0 if kind=="brute" else 14.0)
+		if hp<=0: World.e_die.rpc(id); return
+	if sleep: velocity=Vector3.ZERO; return
+	root_t-=d; fire_t-=d
+	if fire_t<=0: fire_t=0.3; fear=World.fire_near(position+Vector3(0,0.5,0),8.5) if kind=="wolf" else Vector3.ZERO
 	tm-=d; think-=d; var pl:Player=World.players.get(tgt)
 	if think<=0: think=0.2+randf()*0.1; _look_for(); pl=World.players.get(tgt)
 	var want:=Vector3.ZERO; var sp:=0.0
@@ -42,8 +108,10 @@ func _physics_process(d:float)->void:
 		2:
 			if pl==null or pl.downed: state=0; tm=2; tgt=0
 			else:
-				goal=pl.position; want=goal-position; var dy:=absf(want.y); want.y=0; sp=4.3 if runner else 2.7
-				if want.length()<1.45 and dy<1.6: state=3; tm=1.15; hit_done=false; World.e_anim.rpc(id,"z_attack")
+				goal=pl.position; want=goal-position; var dy:=absf(want.y); want.y=0; sp=4.3 if runner else def.walk
+				if kind=="wolf" and _circle(want,d): want=dirv; sp=5.2 if want.length()>0.1 else 0.0
+				elif kind=="howler" and _keep_off(want,d): want=dirv; sp=3.0 if want.length()>0.1 else 0.0
+				elif want.length()<(1.45 if kind!="brute" else 2.2) and dy<1.8: state=3; tm=1.15; hit_done=false; World.e_anim.rpc(id,"z_attack")
 				elif stuck>0.7:
 					var o:=position+Vector3(0,1.1,0); var r:=ray(o,o+want.normalized()*1.3,16)
 					if r and r.collider.has_meta("st"): state=3; tm=1.15; hit_done=false; stuck=0; World.e_anim.rpc(id,"z_attack")
@@ -52,11 +120,18 @@ func _physics_process(d:float)->void:
 			if tm<0.65 and not hit_done: hit_done=true; _strike(pl)
 			if tm<=0: state=2 if pl else 0; tm=1
 		4: if tm<=0: state=2 if tgt else 1; tm=10
+		6:	# Heuler holt Luft und schreit
+			if pl: want=pl.position-position; want.y=0
+			if tm<0.9 and not hit_done: hit_done=true; World.e_scream(self)
+			if tm<=0: state=2 if pl else 0; tm=1
+	if fear!=Vector3.ZERO and state!=3:
+		want=position-fear; want.y=0; sp=maxf(sp,4.0)
+	if root_t>0: sp=0.0
 	if want.length()>0.1:
 		var y:=atan2(-want.x,-want.z); rotation.y=lerp_angle(rotation.y,y,minf(1,d*5))
 	var dir:=Vector3.ZERO
 	if sp>0: dir=_avoid(want.normalized(),d)
-	velocity.x=lerpf(velocity.x,dir.x*sp,minf(1,d*6)); velocity.z=lerpf(velocity.z,dir.z*sp,minf(1,d*6)); velocity.y=0.0 if is_on_floor() else velocity.y-14*d
+	velocity.x=lerpf(velocity.x,dir.x*sp,minf(1,d*6)); velocity.z=lerpf(velocity.z,dir.z*sp,minf(1,d*6)); velocity.y=(velocity.y if velocity.y>0.5 else 0.0) if is_on_floor() else velocity.y-14*d
 	if test_move(global_transform,dir*0.15) and is_on_floor() and sp>0 and not test_move(global_transform.translated(Vector3(0,0.4,0)),dir*0.3): position.y+=0.4
 	move_and_slide(); var mv:=position.distance_to(last_p)/maxf(d,0.001); last_p=position
 	if sp>0 and mv<sp*0.3: stuck+=d
@@ -64,6 +139,23 @@ func _physics_process(d:float)->void:
 		stuck=maxf(0,stuck-d*2)
 	if stuck>1.2: side=-signf(side) if side!=0 else (1.0 if randf()<0.5 else -1.0); stuck=0.4; think=0
 	if position.y<World.ter.height(position.x,position.z)-1.0: position.y=World.ter.height(position.x,position.z)+0.1
+## Wolf: ausserhalb der Reichweite kreisen, abwechselnd zubeissen. Liefert true, solange er kreist; dirv ist dann die Laufrichtung.
+func _circle(v:Vector3,d:float)->bool:
+	ability-=d; var l:=v.length()
+	if ability<=0:
+		if l>15.0: ability=0.5
+		return false
+	if l>11.0: return false
+	dirv=v.normalized().rotated(Vector3.UP,orbit*1.35)+v.normalized()*clampf((l-7.5)*0.5,-1.0,1.0); dirv.y=0
+	if stuck>0.6: orbit=-orbit; stuck=0.0
+	return true
+## Heuler: Abstand halten und regelmaessig schreien
+func _keep_off(v:Vector3,d:float)->bool:
+	ability-=d; var l:=v.length()
+	if l>17.0: return false
+	if ability<=0 and l<SCREAM_R-4.0 and seen>4.0: ability=randf_range(9,13); state=6; tm=2.2; hit_done=false; World.e_anim.rpc(id,"!inhale"); dirv=Vector3.ZERO; return true
+	if l<1.6: return false
+	dirv=-v if l<10.0 else Vector3.ZERO; return true
 func _avoid(w:Vector3,_d:float)->Vector3:
 	var o:=position+Vector3(0,0.9,0); var best:=w; var bs:=-9.0
 	for a in [0.0,0.5,-0.5,1.0,-1.0,1.6,-1.6]:
@@ -75,41 +167,86 @@ func _look_for()->void:
 	seen-=0.25; var bd:=1e9; var b:=0
 	for p in World.players.values():
 		if p.downed: continue
-		var v:Vector3=p.position-position; var l:=v.length(); var rng:=30.0*(1.0-0.55*World.wx.storm)*(0.75 if World.wx.dayl<0.3 and not p.torch else 1.0); if hunt: rng*=1.5
+		var v:Vector3=p.position-position; var l:=v.length(); var rng:=(30.0 if kind!="wolf" else 36.0)*(1.0-0.55*World.wx.storm)*(0.75 if World.wx.dayl<0.3 and not p.torch else 1.0); if hunt: rng*=1.5
 		var front:=(-global_basis.z).dot(v.normalized())>0.1; if state==2 and p.pid==tgt: rng*=1.5
-		if l<rng and (front or l<7.0 or state==2) and l<bd and not ray(position+Vector3(0,1.6,0),p.position+Vector3(0,1.4,0)): bd=l; b=p.pid
+		if l<rng and (front or l<7.0 or state==2) and l<bd and not ray(position+Vector3(0,1.6 if kind!="wolf" else 0.9,0),p.position+Vector3(0,1.4,0)): bd=l; b=p.pid
 	if b!=0:
-		if state<2: World.e_anim.rpc(id,"!scream"); state=2; for e in World.enemies.values(): if e!=self: e.alert(position,18)
+		if state<2: World.e_anim.rpc(id,"!scream"); ability=maxf(ability,1.5); state=2; for e in World.enemies.values(): if e!=self: e.alert(position,18.0 if kind!="wolf" else 40.0)
 		tgt=b; seen=7.0
 	elif seen<=0 and state==2:
 		state=1; hunt=true; tm=12; tgt=0
 func _strike(pl:Player)->void:
-	if pl and pl.position.distance_to(position)<2.0 and absf(pl.position.y-position.y)<1.7 and not ray(position+Vector3(0,1.2,0),pl.position+Vector3(0,1.2,0)): World.s_hurt.rpc_id(pl.pid,17.0 if not runner else 13.0,position); return
-	var o:=position+Vector3(0,1.1,0); var r:=ray(o,o-global_basis.z*1.6,16); if r and r.collider.has_meta("st"): World.hurt_struct(r.collider.get_meta("st"),24)
+	if pl and pl.position.distance_to(position)<def.reach and absf(pl.position.y-position.y)<1.7 and not ray(position+Vector3(0,1.2 if kind!="wolf" else 0.8,0),pl.position+Vector3(0,1.2,0)): World.s_hurt.rpc_id(pl.pid,def.dmg if not runner else 13.0,position); _after(); return
+	_after()
+	var o:=position+Vector3(0,1.1,0); var r:=ray(o,o-global_basis.z*1.6,16); if r and r.collider.has_meta("st"): World.hurt_struct(r.collider.get_meta("st"),def.smash)
+func _after()->void: if kind=="wolf": ability=randf_range(2.2,4.5); orbit=-orbit; tm=minf(tm,0.35)
+## Trefferzone: 2 Kopf, 1 Koerper
+func zone(p:Vector3)->int:
+	if kind=="wolf": return 2 if (global_transform.affine_inverse()*p).z<-0.50 else 1
+	return 2 if p.y-global_position.y>(1.50 if kind=="husk" else (2.05 if kind=="brute" else 1.62)) else 1
+## Der Eispanzer des Kolosses haelt Koerpertreffer ab, solange er nicht brennt
+func armor(z:int)->float: return 1.0 if kind!="brute" or (z==2 or burn>0) else 0.35
 func take(dmg:float,dir:Vector3,by:int)->void:
 	if dead: return
-	hp-=dmg; tgt=by; seen=10; velocity+=dir*2.0
+	if sleep: World.e_wake.rpc(id)
+	hp-=dmg; tgt=by; seen=10; velocity+=dir*(2.0 if kind!="brute" else 0.3)
 	if hp<=0: World.e_die.rpc(id); return
-	state=4; tm=0.45; World.e_anim.rpc(id,"hit")
+	if kind=="brute":
+		if state<2: state=2
+		if dmg<50: return	# laesst sich nur von schweren Treffern aufhalten
+		if state==3 or randf()<0.6: return
+	state=4; tm=0.45; ability=maxf(ability,1.0); World.e_anim.rpc(id,"hit")
+func ignite(sec:float)->void:
+	if dead: return
+	burn=maxf(burn,sec*(0.7 if kind=="brute" else 1.0)); World.e_burn.rpc(id,burn)
+	if kind!="brute" and not sleep: state=1; hunt=false; tm=2.5; goal=position+Vector3(randf_range(-9,9),0,randf_range(-9,9))
+func show_burn(sec:float)->void:
+	if fx: fx.queue_free()
+	fx=Build.fire_fx(0.75); fx.position=Vector3(0,0.9 if kind!="wolf" else 0.4,0); add_child(fx); var f:=fx; get_tree().create_timer(sec).timeout.connect(func()->void: if is_instance_valid(f): f.queue_free())
+	if kind=="brute": for p in plates: if is_instance_valid(p) and randf()<0.4: p.visible=false
+func freeze(on:bool)->void:
+	sleep=on
+	if on:
+		if cage==null:
+			cage=Node3D.new(); add_child(cage); var r:=RandomNumberGenerator.new(); r.seed=5
+			for i in 9: var m:=MeshInstance3D.new(); var p:=PrismMesh.new(); p.size=Vector3(1.0+r.randf()*0.5,1.8+r.randf()*1.6,0.9); m.mesh=p; m.material_override=cage_mat(); var a:=TAU*i/9; m.position=Vector3(cos(a)*0.55,p.size.y/2-0.2,sin(a)*0.55); m.rotation=Vector3(r.randf_range(-.18,.18),r.randf()*3,r.randf_range(-.18,.18)); cage.add_child(m)
+	elif cage: cage.queue_free(); cage=null; Sfx.at("treefall",position,3,60,0.6); World._puff(position+Vector3(0,1.4,0),Vector3.UP)
+var cage:Node3D
 func die(anim:=true)->void:
-	dead=true; state=5; collision_layer=0; hum.play("death",1.25); if not anim: hum.ap.seek(2.3,true)
-	Sfx.at("die",position,0,30); corpse=Act.make(Vector3(1.6,0.7,1.6),Vector3(0,0.3,0),func()->String: return "Durchsuchen",func()->void: World.open_box("e%d"%id),0.8); add_child(corpse)
+	dead=true; state=5; collision_layer=0; hum.play("death",1.25)
+	if not anim:
+		if hum is Wolf: hum.lie_now()
+		else: hum.ap.seek(2.3,true)
+	if glow: glow.visible=false
+	if cage: cage.queue_free(); cage=null
+	Sfx.at("die",position,0,30); corpse=Act.make(Vector3(1.6,0.7,1.6),Vector3(0,0.3,0),func()->String: return "%s durchsuchen"%def.name if kind!="wolf" else "Wolf zerlegen",func()->void: World.open_box("e%d"%id),0.8); add_child(corpse)
 func looted()->void: if corpse: corpse.queue_free(); corpse=null
 var one:=0.0
+const PITCH:={"husk":1.0,"wolf":1.5,"howler":1.25,"brute":0.55}
 func anim(n:String)->void:
-	if n=="!scream": Sfx.at("scream" if runner else "growl1",position+Vector3(0,1.6,0),2,45,randf_range(0.8,1.1)); return
-	hum.play(n,1.9 if n=="z_attack" else 1.0,true); one=1.0 if n=="z_attack" else 0.35
-	if n=="z_attack": Sfx.at("growl2",position+Vector3(0,1.6,0),0,25)
+	if n=="!inhale": one=2.2; hum.play("z_idle"); Sfx.at("growl1",position+Vector3(0,1.7,0),2,50,0.6); if glow: create_tween().tween_property(glow,"light_energy",5.0,1.2); create_tween().tween_property(glow,"light_energy",0.35,0.8).set_delay(1.5)
+	if n=="!inhale": return
+	if n=="!howl":
+		if kind=="wolf": hum.play("howl",1.0,true); one=3.0; Sfx.at("scream",position+Vector3(0,1,0),-3,110,0.55)
+		else: Sfx.at("scream",position+Vector3(0,1.7,0),1,70,0.75)
+		return
+	if kind=="wolf":
+		if n=="!scream": Sfx.at("growl2",position+Vector3(0,0.8,0),0,35,1.3); return
+		hum.play(n,1.0,true); one=0.7 if n=="z_attack" else 0.35; Sfx.at("growl2" if n=="z_attack" else "hit",position+Vector3(0,0.8,0),0,25,1.4); return
+	if n=="!scream": Sfx.at("scream" if runner else "growl1",position+Vector3(0,1.6,0),2,45,randf_range(0.8,1.1)*PITCH[kind]); return
+	hum.play(n,(1.9 if kind!="brute" else 1.4) if n=="z_attack" else 1.0,true); one=1.0 if n=="z_attack" else 0.35
+	if n=="z_attack": Sfx.at("growl2",position+Vector3(0,1.6,0),0,25,PITCH[kind])
 	else:
 		Sfx.at("hit",position+Vector3(0,1.3,0),0,25)
 var _lp:=Vector3.ZERO
 func _process(d:float)->void:
 	if dead: return
 	if not multiplayer.is_server(): position=position.lerp(net_pos,minf(1,d*9)); rotation.y=lerp_angle(rotation.y,net_yaw,minf(1,d*9))
-	one-=d; vo-=d; if vo<=0: vo=randf_range(5,14); Sfx.at("growl%d"%(randi()%3),position+Vector3(0,1.6,0),-5,26,randf_range(0.8,1.15))
+	if sleep: hum.play("z_idle",0.02); return
+	one-=d; vo-=d; if vo<=0: vo=randf_range(5,14); Sfx.at("growl%d"%(randi()%3),position+Vector3(0,1.6,0),-5,26 if kind!="brute" else 50,randf_range(0.8,1.15)*PITCH[kind])
 	var v:=(position-_lp).length()/maxf(d,0.001); _lp=position; spd=lerpf(spd,v,minf(1,d*6))
 	if one<=0:
 		if spd<0.25: hum.play("z_idle")
-		elif spd<3.1: hum.play("z_walk",clampf(spd/0.95,0.7,2.4))
-		else: hum.play("jog",spd/3.3)
+		elif spd<(3.1 if kind!="wolf" else 2.4): hum.play("z_walk",clampf(spd/0.95,0.7,2.4))
+		else: hum.play("jog",spd/(3.3 if kind!="wolf" else 5.5))
 var spd:=0.0

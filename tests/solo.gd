@@ -62,9 +62,15 @@ func run()->void:
 		var gy=w.ter.at(-20,60); w._add_struct("wall",Transform3D(Basis(),gy)); w.hurt_struct(w.structs.keys()[-1],9999); await wait(0.1); ok(not w.structs.values().any(func(s:Structure)->bool: return s.type=="wall"),"Wand zerstörbar")
 		w.storm_in=1.0; await wait(1.5); ok(w.wx.storm_t==1.0,"Sturm beginnt nach Zeitplan"); w.storm_left=0.5; await wait(1.0); ok(w.wx.storm_t==0.0,"Sturm endet wieder"); w.wx.hour=23.98; var d0=w.day; await wait(4); ok(w.day==d0+1,"Neuer Tag zählt hoch")
 	if part in ["all","inv"]: await inventory(w)
+	if part in ["all","story"]: await story(w)
+	if part in ["all","foes"]: await foes(w)
 	if part=="old":
 		# Spielstand aus 0.2 (Mengen statt Faecher, Truhen als Mengenliste)
 		ok(p.count("rifle")==1 and p.count("axe")==1 and p.in_hand()=="rifle","Waffen nach Umstellung da"); ok(p.count("wood")>0 and p.count("ammo")>0,"Vorräte übernommen: %s"%Bag.totals(p.bag)); ok(p.cloth.body==3,"Parka noch an"); ok(w.structs.values().any(func(x:Structure)->bool: return x.type=="chest" and Bag.count(x.items,"scrap")==4),"Truheninhalt übernommen"); ok(w.looted.has(0) and w.box_empty("l0"),"Geöffnetes Schließfach bleibt leer")
+	if part=="old3":
+		# Spielstand aus 0.3, entstanden im Koop-Test
+		ok(w.pz.powered and p.cloth.body==3 and w.structs.size()>=6,"Welt aus 0.3 geladen (%d Bauteile)"%w.structs.size()); ok(w.story.state.heard==0 and w.story.goals()[0][0].contains("Funkgerät"),"Geschichte beginnt am Funkgerät"); w.c_story("radio"); w.c_story("radio"); ok(w.story.state.heard==2,"Relaisstation von früher zählt")
+		var c:Vector3=w.story.raupe.position; ok(w.structs.values().all(func(x:Structure)->bool: return x.type=="stove" or x.position.distance_to(c)>4.0),"Raupe steht in keinem Bauteil"); w.save_game()
 	print("RESULT ",part," fails=",fails); get_tree().quit(fails)
 
 func ev(pos:Vector2,down:bool,b:=MOUSE_BUTTON_LEFT,shift:=false)->void: var e:=InputEventMouseButton.new(); e.button_index=b; e.pressed=down; e.position=pos; e.shift_pressed=shift; World.hud.inv._input(e)
@@ -91,3 +97,60 @@ func inventory(w:Node)->void:
 	for i in 45: p.put("scrap",50)
 	await wait(0.4); ok(w.structs.values().any(func(x:Structure)->bool: return x.type=="sack" and Bag.count(x.items,"scrap")>0),"Voller Rucksack: Rest fällt zu Boden"); var all:int=p.count("scrap"); for x in w.structs.values(): if x.type=="sack": all+=Bag.count(x.items,"scrap")
 	ok(all>=2250,"Dabei geht nichts verloren (%d)"%all)
+
+func until(f:Callable,t:=10.0)->bool:
+	var e:=0.0
+	while e<t:
+		if f.call(): return true
+		await wait(0.1); e+=0.1
+	return false
+func story(w:Node3D)->void:
+	var S:Story=w.story; var at:Dictionary=S.at_; p.set_physics_process(false); p.position=Vector3(0,80,0); w.pz.powered=false; await get_tree().physics_frame; await get_tree().physics_frame
+	ok(S.goals().size()==1 and S.goals()[0][0].contains("Funkgerät"),"Erstes Ziel: Funkgerät"); w.c_story("radio"); ok(S.state.heard==1,"Erster Funkspruch"); w.c_story("radio"); ok(S.state.heard==1,"Zweiter erst mit Strom")
+	w.c_story("take","battery"); w.c_story("take","pump"); w.c_story("take","track"); ok(S.state.parts.is_empty(),"Teile bleiben hinter Schloss und Riegel"); w.pz.powered=true; w.c_story("radio"); ok(S.state.heard==2 and S.goals().size()>=4,"Funk nach Relaisstation: neue Ziele"); ok(S.marks().size()>=4,"Kompass zeigt die Orte")
+	for n in ["jaeger","wache","bauer","fischer","funker","schlitten0","schlitten1","schlitten2"]: w.c_story("note",n)
+	ok(S.entries().size()==11,"Tagebuch sammelt Funk, Zettel und Kodetafel (%d)"%S.entries().size())
+	for a in S.acts.get_children():
+		var l:String=a.label.call(); if l!="": ok(await _near(a),"Erreichbar: %s"%l)
+	w.c_story("lock","safe"); ok(S.open_locks()[0].contains("Kennung"),"Schloss steht mit Kennung im Tagebuch"); var perm:=S._perm(); var code:=""; for x in S.code_words(): code+=str(perm[Story.WORDS.find(x)])
+	w.c_story("code","0000" if code!="0000" else "1111"); ok(not S.state.safe,"Falscher Code öffnet nicht"); w.c_story("code",code); ok(S.state.safe,"Kennung und Tafel ergeben den Code"); w.c_story("take","pump"); w.c_story("take","battery")
+	for i in 3: w.c_story("braz",i)
+	ok(S.heat(S.bowls[0][0]+Vector3(0.8,0,0))>30,"Feuerschale wärmt"); await wait(20); ok(not S.state.silo and S.state.thaw>10,"Luke taut (%d s)"%S.state.thaw); ok(await until(func()->bool: return S.state.silo,70),"Luke offen"); w.c_story("take","track")
+	for i in 3: w.c_story("take",i)
+	for i in 7: w.c_story("install")
+	ok(S.state.running and S.state.filled==3,"Raupe komplett, Motor läuft"); w.c_story("radio"); ok(S.state.heard==3,"Dritter Funkspruch")
+	w.save_game(); var keep:Dictionary=S.state.duplicate(true); Game.leave(); await wait(1.0); ok(Game.host(true),"Neu geladen"); await wait(1.0); ok(World.story.state.running and World.story.state.seed==keep.seed and World.story.raupe.show_.track.visible,"Geschichte bleibt gespeichert"); p=World.local
+	World.story.set_state({}); ok(World.story.state.heard==0 and World.story.state.seed>0,"Alter Spielstand ohne Geschichte beginnt am Funkgerät")
+func _near(a:Act)->bool:
+	var c:=a.global_position; var sp:=World.get_world_3d().direct_space_state; var cap:=CapsuleShape3D.new(); cap.radius=0.3; cap.height=1.6
+	for dist in [1.1,1.5,1.9]:
+		for k in 24:
+			var an:=TAU*k/24; var e:Vector3=c+Vector3(cos(an),0,sin(an))*dist; var g:=p.ray(Vector3(e.x,c.y+0.9,e.z),Vector3.DOWN,3.5,1); if g.is_empty(): continue
+			var q:=PhysicsShapeQueryParameters3D.new(); q.shape=cap; q.transform.origin=g.position+Vector3(0,1.0,0); q.collision_mask=1; if sp.intersect_shape(q,1).size(): continue
+			e.y=g.position.y+1.68; if p.find_target(e,(c-e).normalized())==a: return true
+	return false
+func foes(w:Node3D)->void:
+	p=World.local; p.set_physics_process(true); p.set_build(-1); w.wx.hour=12.0; var o:Vector3=w.ter.at(9,40,0.2); p.position=o; p.hp=100; p.spawn_grace=0; await wait(1)
+	# Wolf: kreist, beisst, meidet Feuer
+	var e:Enemy=World.spawn_enemy(w.ter.at(9,62),Vector3.ZERO,"wolf"); e.alert(o,99); var near:=99.0; var t:=0.0
+	while t<25 and p.hp>90: await wait(0.1); t+=0.1; near=minf(near,e.position.distance_to(p.position)); p.position=o; p.velocity=Vector3.ZERO
+	ok(p.hp<=90,"Wolf greift an (HP %d nach %.0f s)"%[p.hp,t]); w._add_struct("campfire",Transform3D(Basis(),w.ter.at(10,41)),{"fuel":300.0}); await wait(6); p.hp=100; near=99.0
+	for i in 100: await wait(0.1); near=minf(near,e.position.distance_to(o)); p.position=o
+	ok(near>4.0,"Feuer hält den Wolf fern (%.1f m)"%near); e.take(999,Vector3.ZERO,p.pid); ok(e.dead,"Wolf tot"); w.open_box("e%d"%e.id); await wait(0.4); ok(Bag.count(w.box("e%d"%e.id),"meat")>0,"Wolf gibt Fleisch"); w.hud.close()
+	p.put("meat",1,5); p.select(5); await wait(0.7); var cf:Structure; for s in w.structs.values(): if s.type=="campfire": cf=s
+	p.select(5); p.add_fuel(cf); ok(p.count("meal")==1,"Fleisch gebraten"); p.body=35.0; p.eat_meat(true); ok(p.body>36 and p.full_t>200,"Warme Mahlzeit wirkt"); w.s_remove(cf.id)
+	# Heuler
+	p.body=37; e=w.spawn_enemy(w.ter.at(9,54),Vector3.ZERO,"howler"); e.alert(o,99); t=0.0
+	while t<30 and p.body>36.4: await wait(0.1); t+=0.1; p.position=o; p.hp=100
+	ok(p.body<=36.4,"Schrei nimmt Wärme (nach %.0f s, Abstand %.0f m)"%[t,e.position.distance_to(o)]); w.enemies[e.id].take(999,Vector3.ZERO,p.pid); await wait(0.5)
+	# Koloss
+	for x in w.enemies.values(): if not x.dead: x.take(999,Vector3.ZERO,p.pid)
+	e=w.spawn_enemy(w.ter.at(9,52),Vector3.ZERO,"brute"); e.freeze(true); await wait(2); ok(e.position.distance_to(o)>9 and p.hp>=99,"Koloss bleibt im Eis"); ok(e.armor(1)<0.5 and e.armor(2)==1.0,"Panzer hält am Körper, nicht am Kopf"); w.c_throw("molotov",e.position+Vector3(0,3,0),Vector3(0,-6,0)); await wait(2.0)
+	ok(not e.sleep and e.burn>0 and e.armor(1)==1.0,"Brandflasche weckt ihn und taut den Panzer"); ok(await until(func()->bool: p.position=o; return p.hp<70,30),"Koloss schlägt hart zu (HP %d)"%p.hp); p.hp=100; p.position=Vector3(0,80,0); p.set_physics_process(false); w.hurt_struct(-1,0); e.take(9999,Vector3.ZERO,p.pid); ok(e.dead,"Koloss besiegt"); w.open_box("e%d"%e.id); await wait(0.4); ok(Bag.count(w.box("e%d"%e.id),"steel")>=3,"Koloss lässt Stahl fallen"); w.hud.close()
+	# Fangeisen
+	p.set_physics_process(true); p.position=o; w._add_struct("trap",Transform3D(Basis(),w.ter.at(9,46))); var tp:Structure=w.structs.values()[-1]; e=w.spawn_enemy(w.ter.at(9,46)); await wait(0.6); ok(tp.open and e.hp<=25,"Fangeisen schnappt zu (HP %d)"%e.hp); w.c_door(tp.id); e.take(999,Vector3.ZERO,p.pid)
+	# Herstellen und Bett
+	p.put("steel",8); p.put("scrap",20); p.put("wood",20); p.put("rifle",1); p.put("axe",1); w.hud.open_inv(true); await wait(0.3); ok(w.hud.inv.right.find_children("*","Button",true,false).size()>=9,"Neue Rezepte an der Werkbank"); w.hud.close(); p.put("rifle2",1,0); for i in 10: if p.bag[i].get("id","")=="rifle2": p.sel=i
+	p.bag_changed(); await wait(0.6); ok(p.wpn!=1 or p.mag_size()==8,"Jagdgewehr hat 8 Schuss")
+	for x in w.enemies.values(): if not x.dead: x.take(999,Vector3.ZERO,p.pid)
+	p.position=Vector3(1.8,w.ter.pad_y.cabin+0.3,18.3); w._add_struct("bed",Transform3D(Basis(),Vector3(1.2,w.ter.pad_y.cabin+0.18,18.6))); await wait(2); var b:Structure=w.structs.values()[-1]; w.wx.hour=23.0; await wait(0.5); var dy:int=w.day; p.lie_down(b); await wait(0.5); ok(w.day==dy+1 and w.wx.hour>7.5 and w.wx.hour<8.5,"Schlafen bis zum Morgen (Tag %d, %.1f Uhr)"%[w.day,w.wx.hour]); p.damage(500); p.down_t=0.1; await wait(1.0); ok(p.position.distance_to(b.position)<2.0,"Aufwachen im eigenen Bett")

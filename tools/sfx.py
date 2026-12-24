@@ -9,7 +9,7 @@ def bp(x,a,b,o=2): return f(x,'band',[a,b],o)
 def T(t): return np.arange(int(SR*t))/SR
 def ex(t,tau): return np.exp(-T(t)/tau)
 # Obergrenze der Hoehen je Geraeusch (Hz) und sanftes Einschwingen, damit nichts schrill oder stechend klingt
-CUT=dict(shot=3200,bolt=2600,reload=2600,empty=2200,swing=1100,hit=900,treefall=1800,crank=1500,breaker=1500,alarm=1100,power=1200,pickup=1300,build=1300,shiver=1500,fire=2600,wind=900,storm=1100,scream=1500,hurt=1200,die=1300,door=900)
+CUT=dict(shot=3200,bolt=2600,reload=2600,empty=2200,swing=1100,hit=900,treefall=1800,crank=1500,breaker=1500,alarm=1100,power=1200,pickup=1300,build=1300,shiver=1500,fire=2600,wind=900,storm=1100,scream=1500,hurt=1200,die=1300,door=900,radio=1500,engine=500)
 def save(name,x,peak=.8):
     c=CUT.get(name) or CUT.get(name.rstrip("0123456789")) or {"snow":1100,"chop":900,"wood":700,"growl":1400}.get(name.rstrip("0123456789"),2000)
     x=sosfilt(butter(3,c,'low',fs=SR,output='sos'),np.asarray(x,float))
@@ -69,3 +69,7 @@ save("build",seq(.9,[(k,bp(n(.2),300,2500)*ex(.2,.018)*2+np.sin(2*np.pi*230*T(.2
 save("heart",seq(1,[(.0,np.sin(2*np.pi*48*T(.3))*ex(.3,.06),1),(.24,np.sin(2*np.pi*42*T(.3))*ex(.3,.07),.7)]),.8)
 sh=bp(n(1.6),1000,3800)*(np.interp(T(1.6),[0,.5,.7,1.6],[0,1,.1,0])+np.interp(T(1.6),[0,.7,1.1,1.6],[0,0,.7,0]))*(1+.8*np.sin(2*np.pi*9*T(1.6))); save("shiver",sh,.35)
 save("hurt",growl(.5,130,-.3),.6)
+
+# Funkrauschen, ganz leise anschwellend, und Dieselmotor im Leerlauf
+save("radio",bp(n(1.1),350,1400)*slow(1.1,14,.3,1)*np.hanning(int(SR*1.1))**.5*.6+np.sin(2*np.pi*620*T(1.1))*np.interp(T(1.1),[0,.05,.12,.16,1.1],[0,.3,.3,0,0]),.4)
+t=T(4.5); k=np.sin(2*np.pi*13*t); save("engine",loop(np.tanh((np.sin(2*np.pi*39*t)+.7*np.sin(2*np.pi*78*t+.4)+.4*np.sin(2*np.pi*26*t))*(1+.35*k)+f(n(4.5),'low',240)*(.6+.5*np.maximum(k,0))),.5),.6)

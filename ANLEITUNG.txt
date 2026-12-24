@@ -42,6 +42,7 @@ STEUERUNG
   Mausrad oder 1 bis 0   Fach der Schnellleiste wählen
   F Lampe                E benutzen (oft halten)
   G essen                H verbinden            Tab Inventar
+  J Tagebuch (Ziele, Funksprüche, Zettel, offene Schlösser)
   B bauen: Mausrad wählt das Teil, Q dreht, Linksklick baut, X reißt ab
   Esc Menü (das Spiel läuft dabei weiter)
 
@@ -63,7 +64,20 @@ SO ÜBERLEBT IHR
   - Lagerfeuer, Wände, Dach, Ofen, Truhe und Werkbank baut ihr mit B. An der
     Werkbank näht ihr Kleidung und stellt Patronen her.
   - Nachts und bei Alarm kommen die Erfrorenen. Kopftreffer lohnen sich.
+  - Wölfe umkreisen euch und meiden Feuer. Leuchtfackeln halten sie fern. Ihr
+    Fleisch bratet ihr: in die Hand nehmen und am brennenden Feuer E drücken.
+  - Heuler schreien euch Wärme aus dem Körper. Hinter einer Wand seid ihr sicher.
+  - Kolosse tragen einen Eispanzer. Zielt auf den Kopf oder werft Brandflaschen.
+  - Ein Bett mit Wänden und Dach ist euer Aufwachort. Liegen nachts alle im
+    Bett, vergeht die Nacht.
   - Geht jemand zu Boden: hingehen und E halten.
+
+
+DAS ZIEL: DER LETZTE EISBRECHER
+  In der Hütte steht ein Funkgerät. Dort beginnt die Geschichte. Ihr macht eine
+  alte Pistenraupe wieder flott, um über den Pass zum Hafen zu kommen. Teile und
+  Hinweise zählen immer für alle und gehen nie verloren. Was ihr gehört und
+  gelesen habt, steht im Tagebuch (J). Die Fahrt über den Pass folgt noch.
 
 
 DAS RÄTSEL: RELAISSTATION 7
