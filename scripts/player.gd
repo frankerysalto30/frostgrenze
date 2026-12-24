@@ -167,7 +167,7 @@ func take_off(s:String,to:int)->void:
 	if cloth[s]<1 or not bag[to].is_empty(): return
 	bag[to]={"id":"%s%d"%[s,cloth[s]],"n":1}; cloth[s]=0; bag_changed(); Sfx.ui("pickup",-8)
 func show_weapon()->void:
-	if mine and light: var gl:=count("lamp")>0; light.spot_range=52.0 if gl else 34.0; light.spot_angle=36.0 if gl else 27.0; light.light_energy=8.0 if gl else 5.5	# Grubenlampe
+	if mine and light: var gl:=count("lamp")>0; light.spot_range=52.0 if gl else 34.0; var dp:=Orte.deep(position); light.spot_angle=(46.0 if gl else 40.0) if dp else (36.0 if gl else 27.0); light.spot_angle_attenuation=0.45 if dp else 0.8; light.light_energy=(9.0 if gl else 7.0) if dp else (8.0 if gl else 5.5)	# Grubenlampe
 	for k in vm: vm[k].visible=(k==wpn and build_i<0)
 	var id:=in_hand() if in_hand() in Thrown.KINDS and build_i<0 else ""
 	if id!=hand_id:
@@ -337,6 +337,7 @@ func respawn()->void:
 	var lost:={}; for k in ["wood","scrap","cloth","ammo"]: var g:=Bag.take(bag,k,floori(count(k)*World.lv().loss)); if g>0: lost[k]=g
 	bag_changed(); if lost: World.c_lost.rpc_id(1,lost,position)
 	var far:=World.story.trip.away(); position=World.spawn_pos(); var home:=has_bed() and not far; if home: position=bed+Vector3(0,0.3,0)
+	show_weapon()
 	World.hud.msg("Du wachst %s auf.%s"%["in deinem Bett" if home else ("neben der Raupe" if far else "in der Hütte")," Ein Teil deiner Vorräte liegt noch dort, wo du gefallen bist. Der Kompass zeigt die Stelle." if lost else ""],8)
 func has_bed()->bool: return bed!=Vector3.ZERO and World.structs.values().any(func(s:Structure)->bool: return s.type=="bed" and s.position.distance_to(bed)<1.0)
 ## Schrei des Heulers: Waerme und Atem weg

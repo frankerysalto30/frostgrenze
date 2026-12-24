@@ -18,9 +18,10 @@ STARTEN
 
 ZUSAMMEN SPIELEN
   Einer hostet, die anderen treten bei. Alle brauchen dieselbe Version.
-  1. Host: "Neues Spiel hosten". Fragt die Windows-Firewall, Zugriff erlauben.
-  2. Host: Esc drücken. Dort stehen die Adressen, die Mitspieler eingeben.
+  1. Host: eine der vier Welten wählen und hosten. Fragt die Windows-Firewall, Zugriff erlauben.
+  2. Host: Esc drücken. Dort steht die Adresse, ein Klick kopiert sie.
   3. Mitspieler: Adresse unter "Adresse des Hosts" eintragen, "Beitreten".
+     Die letzten vier Adressen merkt sich das Spiel.
 
   Gleiches Netzwerk (WLAN/LAN):
     Die Adresse nehmen, die meist mit 192.168. beginnt.
@@ -33,7 +34,7 @@ ZUSAMMEN SPIELEN
     Beide installieren ein privates VPN, zum Beispiel Tailscale oder Radmin
     VPN, und der Mitspieler gibt die VPN-Adresse des Hosts ein.
 
-  Im Spiel gibt es keinen Sprachchat. Für das Rätsel solltet ihr nebenher
+  Im Spiel gibt es einen Textchat (Eingabe), aber keinen Sprachchat. Für das Rätsel solltet ihr nebenher
   telefonieren oder Discord benutzen.
 
 
@@ -47,10 +48,18 @@ STEUERUNG
   T Peilgerät (ab dem zweiten Winter)
   M Karte: entdeckte Orte, Mitspieler. Linksklick setzt einen Wegpunkt für alle
   B bauen: Mausrad wählt das Teil, Q dreht, Linksklick baut, X reißt ab,
-  R bessert das angeschaute Teil für 1 Holz aus
+  R bessert das angeschaute Teil für 1 Holz aus, mit Umschalt alles im Umkreis.
+  Noch einmal B nimmt das zuletzt gebaute Teil, Tab öffnet wieder die Auswahl,
+  Mausrad drücken übernimmt das angeschaute Teil. Z nimmt das letzte Teil
+  zurück. In den ersten 3 Minuten gibt es dafür alles Material wieder.
+  C aus nahen Truhen auffüllen: Patronen, Verbände, Essen, angefangene Stapel
+  N von allein weiterlaufen    Eingabe Chat    F10 Anzeigen ausblenden
   V Gleiches in nahe Truhen einlagern
   Mausrad drücken: Stelle für alle markieren
-  Esc Menü (das Spiel läuft dabei weiter)
+  Esc Menü. Seid ihr allein, hält das Spiel an, zu mehreren läuft es weiter.
+  Alle Tasten lassen sich im Menü unter "Tasten" ändern. Dort findet ihr auch
+  Rennen und Zielen zum Umschalten statt Halten, weniger Kamerawackeln, die
+  Größe der Anzeigen und getrennte Regler für Effekte und Wind.
 
   Im Inventar: Gegenstände ziehen oder anklicken und wieder ablegen.
   Rechtsklick nimmt die halbe Menge oder zieht Kleidung an. Umschalt+Klick
@@ -58,6 +67,9 @@ STEUERUNG
   Zahl legt den Gegenstand unter der Maus in dieses Schnellfach. Außerhalb des
   Fensters abgelegt fällt er als Beutel zu Boden, auch für Mitspieler.
   Essen und Verbände könnt ihr auch in die Hand nehmen und per Linksklick nutzen.
+
+  Mittlere Maustaste sperrt ein Fach: Sortieren und Einlagern lassen es in Ruhe.
+  Umschalt beim Herstellen macht fünf Stück, gedrückt halten geht immer weiter.
 
   Truhen: Oben im Fenster könnt ihr sie beschriften, "Sortieren" räumt auf.
   Mit V wandert alles aus dem Rucksack, wovon in einer Truhe im Umkreis von 20 m
@@ -75,6 +87,10 @@ SO ÜBERLEBT IHR
     in Kisten in der Hütte, im Lager, auf dem Hof und am Steg.
   - Lagerfeuer, Wände, Dach, Ofen, Truhe und Werkbank baut ihr mit B. An der
     Werkbank näht ihr Kleidung und stellt Patronen her.
+  - Das Bergwerk im Norden führt unter Tage. Dort gibt es Stahl aus Erzadern
+    (Axt mitnehmen), Licht ist knapp, und hinter dem Schutt wartet jemand.
+  - Eine Wetterstation (B) sagt Stürme voraus. Schilder stehen auch auf der
+    Karte. Umschalt+Klick auf die Karte schreibt eine Notiz für alle.
   - Neue Orte erscheinen auf der Karte, sobald jemand nahe genug war. Vom
     Wachturm im Westen der Hütte seht ihr das ganze Tal. Sägewerk,
     Flugzeugwrack und Kapelle haben eigene Beute und Geheimnisse.
@@ -93,8 +109,14 @@ SO ÜBERLEBT IHR
     Bett, vergeht die Nacht.
   - Fundkisten füllen sich über Nacht oft wieder, außer ihr lagert dort etwas.
   - Geht jemand zu Boden: hingehen und E halten.
-  - Wer stirbt, wacht in der Hütte auf. Die Hälfte von Holz, Schrott, Stoff und
-    Patronen liegt als Beutel am Todesort, der Kompass zeigt ihn an.
+  - Wer stirbt, wacht in der Hütte auf. Auf Normal liegt die Hälfte von Holz,
+    Schrott, Stoff und Patronen als Beutel am Todesort, der Kompass zeigt ihn an.
+
+
+SCHWIERIGKEIT
+  Leicht, Normal oder Schwer wählt ihr beim Anlegen einer Welt. Der Host kann
+  sie jederzeit im Esc-Menü ändern. Sie bestimmt Zahl und Stärke der Gegner, wie
+  schnell ihr auskühlt und wie viel ihr verliert, wenn ihr fallt.
 
 
 DAS ZIEL: DER LETZTE EISBRECHER
@@ -143,7 +165,8 @@ DAS RÄTSEL: RELAISSTATION 7
 
 SPIELSTAND
   Der Host speichert automatisch und beim Verlassen über das Esc-Menü. Weiter
-  geht es mit "Gespeicherte Welt hosten". Mitspieler behalten ihre Sachen, wenn
+  geht es, wenn ihr die Welt im Hauptmenü auswählt. Mitspieler behalten ihre Sachen, wenn
   sie wieder denselben Namen eintragen.
-  Ein neues Spiel überschreibt die gespeicherte Welt.
+  Es gibt vier Welten. Zu jeder hebt das Spiel die letzten fünf Sicherungen auf,
+  im Hauptmenü unter "Mehr" könnt ihr sie laden.
   Windows-Ordner: %APPDATA%\Godot\app_userdata\Frostgrenze

@@ -76,6 +76,8 @@ func run()->void:
 		ok(w.pz.powered and p.cloth.body==3 and w.structs.size()>=6,"Welt aus 0.3 geladen (%d Bauteile)"%w.structs.size()); ok(w.story.state.heard==0 and w.story.goals()[0][0].contains("Funkgerät"),"Geschichte beginnt am Funkgerät"); w.c_story("radio"); w.c_story("radio"); ok(w.story.state.heard==2,"Relaisstation von früher zählt")
 		var c:Vector3=w.story.raupe.position; ok(w.structs.values().all(func(x:Structure)->bool: return x.type=="stove" or x.position.distance_to(c)>4.0),"Raupe steht in keinem Bauteil"); w.save_game()
 	if part in ["all","orte"]: await _orte()
+	if part=="komfort": await _komfort()
+	if part=="mine": await _mine()
 	if part=="bal": await _bal()
 	if part=="hafen": await _hafen()
 	if part=="pass": await _pass()
@@ -242,12 +244,71 @@ func chests(w:Node)->void:
 	p.position=w.ter.at(9,40,0.05); for i in 12: p.position=w.ter.at(9+i*0.8,40,0.05); await wait(0.05)
 	ok(w.tracks.n>=8,"Fußspuren entstehen (%d)"%w.tracks.n)
 ## Messung statt Pruefung: ein mittelguter Schuetze gegen die Nachtwelle von Tag --day, drei Naechte
+## Komfort: Welten, Sicherungen, Tasten, Auffuellen, Ruecknahme, Notizen, Schwierigkeit
+func _komfort()->void:
+	var w:=World; var P:=w.ter.at(9,40,0.1); p.position=P; await wait(0.4)
+	# Spielstaende
+	for n in Game.WORLDS+1: for i in Game.BACKUPS+1: if n>0: DirAccess.remove_absolute(Game.save_path(n) if i==0 else Game.backup_path(n,i))
+	ok(Game.save_path(1).ends_with("weltso%s.sav"%Game.args.part) and Game.save_path(3).ends_with("_3.sav"),"Dateinamen der Welten"); w.save_game(); var pk:=Game.peek(Game.save_path()); ok(pk.get("day")==w.day and pk.lv==1,"Welt wird beschrieben: %s"%pk)
+	for i in 7: w.day=10+i; w.save_game(); Game.backup()
+	ok(Game.peek(Game.backup_path(0,1)).day==16 and Game.peek(Game.backup_path(0,5)).day==12 and not FileAccess.file_exists(Game.backup_path(0,6)),"Fünf Sicherungen, jüngste zuerst"); w.day=1
+	var raw:=FileAccess.get_file_as_bytes(Game.save_path()); var f:=FileAccess.open(Game.save_path(),FileAccess.WRITE); f.store_buffer(raw.slice(0,raw.size()/2)); f.close(); ok(Game.peek(Game.save_path()).has("bad"),"Halb geschriebener Stand wird erkannt"); ok(not Game.host(true) and Game.status!="","Kaputter Stand wird nicht geladen"); Game.backup(); ok(FileAccess.get_file_as_bytes(Game.save_path()).size()==raw.size()/2 and Game.peek(Game.backup_path(0,1)).day==16,"Und verdrängt keine Sicherung"); Game.status=""; w.save_game()
+	# Tasten
+	var j:=Game.code("jump"); var u:=Game.code("use"); Game.rebind("use",KEY_F6); ok(Game.txt("Drück {use} oder [E]")=="Drück F6 oder [F6]","Texte folgen der Belegung: "+Game.txt("Drück {use} oder [E]")); Game.rebind("jump",KEY_F6); ok(Game.code("use")==j and Game.code("jump")==KEY_F6,"Doppelte Taste wird getauscht"); Game.rebind("use",-3); ok(InputMap.action_get_events("use")[0] is InputEventMouseButton,"Maustaste belegbar"); Game.reset_keys(); ok(Game.code("use")==u and Game.code("jump")==j,"Zurückgesetzt")
+	var seen:={}
+	for k in Game.KEYS:
+		if seen.has(k[1]) and not (k[0] in ["rotate","last"]): ok(false,"Taste doppelt: %s und %s"%[k[0],seen[k[1]]])
+		seen[k[1]]=k[0]
+	# Auffuellen und gesperrte Faecher
+	w._add_struct("chest",Transform3D(Basis(),w.ter.at(11,41))); var ch:Structure=w.structs.values()[-1]; Bag.add(ch.items,"ammo",60); Bag.add(ch.items,"bandage",5); Bag.add(ch.items,"wood",50); Bag.add(ch.items,"cloth",10)
+	p.bag=Player.start_bag(); p.fixed={}; p.put("wood",5); p.bag_changed(); var wi:=-1; for i in range(Bag.HOT,Bag.SIZE): if p.bag[i].get("id","")=="wood": wi=i
+	if wi>=0: p.fixed[wi]=true
+	var a0:=p.count("ammo"); p.fill(); await wait(0.4); ok(p.count("ammo")>=40 and p.count("bandage")>=3,"Aufgefüllt: Patronen %d auf %d, Verbände %d"%[a0,p.count("ammo"),p.count("bandage")]); ok(wi<0 or p.bag[wi].n==Bag.top("wood"),"Gesperrter Stapel wird voll"); var sum:=p.count("ammo")+Bag.count(ch.items,"ammo"); ok(sum==a0+60,"Nichts verdoppelt (%d)"%sum)
+	var wd:=p.count("wood"); p.put("cloth",4); p.stash(); await wait(0.3); ok(p.count("wood")==wd,"Gesperrtes Fach bleibt beim Einlagern"); ok(p.count("cloth")==0,"Rest eingelagert")
+	# Bauen, zuruecknehmen, abreissen
+	p.put("wood",40); var w0:=p.count("wood")+Bag.count(ch.items,"wood"); p.set_build(Build.ORDER.find("foundation")); var fx:Array=w.snap("foundation",w.ter.at(16,44),0.0,{}); ok(fx[1]=="","Platz fürs Fundament: "+fx[1]); w.c_build("foundation",fx[0]); await wait(0.2); var fd:Structure=w.structs.values()[-1]; ok(fd.type=="foundation" and fd.fresh(),"Frisch gebaut"); var g0:=p.count("wood"); w.c_undo(); await wait(0.3); ok(not is_instance_valid(fd) or not w.structs.has(fd.id),"Zurückgenommen"); ok(p.count("wood")==g0+4,"Volle Rückgabe (%d)"%(p.count("wood")-g0))
+	w.c_build("foundation",fx[0]); await wait(0.2); fd=w.structs.values()[-1]; fd.born-=400000; g0=p.count("wood"); w.c_undo(); await wait(0.2); ok(w.structs.has(fd.id),"Altes bleibt bei Rücknahme"); w.c_demolish(fd.id); await wait(0.2); ok(p.count("wood")==g0+2,"Altes gibt die Hälfte"); p.set_build(-1)
+	# Alles ausbessern
+	for i in 3: w._add_struct("spikes",Transform3D(Basis(),w.ter.at(6.0+i*2,37)))
+	for q in w.structs.values(): if q.type=="spikes": w.hurt_struct(q.id,40)
+	ok(w.damaged(P).size()>=3,"Beschädigte gefunden"); p.repair_all(); await wait(0.4); ok(w.damaged(p.position).is_empty(),"Alles im Umkreis ausgebessert (%d offen)"%w.damaged(p.position).size())
+	# Notizen, Vorhersage, Schild, Chat
+	w.c_note(Vector2(12,30),"Gutes Holz"); await wait(0.1); ok(w.notes.size()==1,"Kartennotiz"); w._add_struct("sign",Transform3D(Basis(),w.ter.at(4,42))); var sg:Structure=w.structs.values()[-1]; w.c_label(sg.id,"Zum See"); await wait(0.1); ok(sg.label=="Zum See","Schild beschriftet"); w.c_forecast(); await wait(0.1); w.p_chat.rpc("Hallo")
+	w.hud.karte.toggle(); await wait(0.2); w.hud.karte.toggle(); w.hud.parts.toggle(); await wait(0.2); ok(w.hud.mode!="","Baumenü offen"); w.hud.parts.toggle(); ok(w.hud.mode=="","Baumenü zu"); w.hud.open_menu(); await wait(0.2); w.hud.close(); p.sel=0
+	# Schwierigkeit
+	var cold:=[]; for l in 3: w.set_level(l); await wait(0.1); ok(w.lvl==l,"Stufe "+w.lv().name); p.hp=100; p.spawn_grace=0; w.s_hurt(20.0,P+Vector3(0,0,3)); cold.append(100-p.hp); p.hp=100
+	ok(cold[0]<cold[1] and cold[1]<cold[2],"Treffer je Stufe %s"%[cold]); w.save_game(); var sv:=Game.read_save(Game.save_path()); ok(sv.lv==2 and sv.notes.size()==1,"Stufe und Notizen gespeichert"); w.set_level(1)
+	# Pause, wenn allein
+	w.hud.auto_pause=true; w.hud.open_menu(); await get_tree().process_frame; await get_tree().process_frame; ok(get_tree().paused,"Menü hält das Spiel allein an"); w.hud.close(); await get_tree().process_frame; await get_tree().process_frame; ok(not get_tree().paused,"Und lässt es weiterlaufen"); w.hud.auto_pause=false
+## Bergwerk: hinein, Ladung holen, sprengen, Erz, wieder hinaus. Dazu die uebrigen neuen Orte ablaufen
+func _mine()->void:
+	var w:=World; var O:=w.orte; var M:Mine=O.mine; p.hp=100; p.spawn_grace=9999
+	for n in Orte.WANT2: ok(O.pos.has(n),"Ort steht: "+n)
+	p.position=O.pos.mine+Vector3(0,0.3,0); await wait(0.6); ok(p.is_on_floor(),"Schachthaus hat Boden"); M.enter(true); await wait(0.6); ok(Orte.deep(p.position) and p.is_on_floor(),"Unter Tage (%.1f)"%p.position.y); ok(w.alive()==0 and w.enemies.size()>0,"Bewohner zählen nicht als Nachtwelle (%d)"%w.enemies.size()); for e in w.enemies.values(): w.s_egone(e.id)
+	var go:=func(q:Vector3,t:String)->void: ok(await walk(M.at(q),30.0,0.6),t+" (%s)"%[(p.position-M.base).snappedf(0.1)])
+	await go.call(Vector3(0,0,-9.6),"Hauptstollen"); await go.call(Vector3(-7.5,0,-9.6),"Seitenstollen"); await go.call(Vector3(-10.2,0,-8.0),"Aufenthaltsraum"); await go.call(Vector3(-7.5,0,-9.6),"zurück"); await go.call(Vector3(-0.8,0,-9.6),"Hauptstollen"); await go.call(Vector3(-0.8,0,-18.2),"weiter"); await go.call(Vector3(8.0,0,-18.2),"Erzstrecke"); await go.call(Vector3(11.4,0,-17.4),"Erzkammer")
+	w.c_orte("mine","put"); ok(M.st().step==0,"Ohne Ladung nichts anzubringen"); w.c_orte("mine","take"); ok(M.st().step==1,"Ladung genommen")
+	var s0:=p.count("steel"); w.c_orte("mine",["ore",0]); await wait(0.2); ok(p.count("steel")==s0+1,"Stahl aus der Ader"); w.c_orte("mine",["ore",0]); w.c_orte("mine",["ore",4]); await wait(0.2); ok(p.count("steel")==s0+1,"Leere und verschüttete Ader geben nichts"); w.day+=2; ok(M.ripe(0),"Nach zwei Tagen wieder da")
+	await go.call(Vector3(8.0,0,-18.2),"Zurück durch die Strecke"); await go.call(Vector3(-0.9,0,-18.2),"Hauptstollen"); await go.call(Vector3(-0.9,0,-25.2),"Bis zum Schutt"); ok(not await walk(M.at(Vector3(0,0,-30)),4.0),"Schutt versperrt den Weg"); w.c_orte("mine","put"); ok(M.st().step==2 and M.charge.visible,"Ladung sitzt"); await walk(M.at(Vector3(-0.9,0,-25))); await walk(M.at(Vector3(-0.9,0,-13)))
+	w.c_orte("mine","blow"); await wait(5.0); ok(M.st().step==3 and not M.rubble.visible,"Gesprengt"); ok(w.enemies.values().any(func(e:Enemy)->bool: return e.kind=="brute"),"Koloss in der Kaverne")
+	for i in 40:
+		if w.enemies.values().any(func(e:Enemy)->bool: return e.position.distance_to(p.position)<4.0): break
+		await wait(0.5)
+	ok(w.enemies.values().any(func(e:Enemy)->bool: return e.position.distance_to(p.position)<4.0),"Die Bewohner kommen durch den Stollen"); for e in w.enemies.values(): w.s_egone(e.id)
+	p.hp=100; await go.call(Vector3(-0.9,0,-25.2),"Zum Durchbruch"); await go.call(Vector3(0,0,-31),"In die Kaverne"); await go.call(Vector3(-0.8,0,-45.2),"Zum Tresor")
+	for a in M.find_children("*","Act",true,false): if a.label.call()!="": ok(_near(a),"Erreichbar: "+a.label.call())
+	w.save_game(); ok(Game.read_save(Game.save_path()).orte.mine.step==3,"Bergwerk im Spielstand"); w.c_orte("mine",["ore",4]); await wait(0.1)
+	M.enter(false); await wait(0.6); ok(p.position.distance_to(O.pos.mine)<4.0 and p.is_on_floor(),"Wieder oben")
+	p.position=O.pos.mine+Vector3(0,0.1,0); await wait(0.3); var out:Vector3=(w.ter.at(O.pos.mine.x,O.pos.mine.z-7)); ok(await walk(out,15.0),"Aus dem Schachthaus"); ok(await walk(O.pos.mine+Vector3(0,0,-1),15.0),"Und wieder hinein")
+	for n in ["bus","stand","ring"]:
+		for a in w.find_children("*","Act",true,false): if a.global_position.distance_to(O.pos[n])<9.0 and a.label.call()!="": ok(_near(a),"%s erreichbar: %s"%[n,a.label.call()])
+	p.position=O.pos.ring+Vector3(0,0.3,0); w.day=4; w.wx.hour=23.5; w.wx.storm=0; await wait(1.0); ok(O.heat(p.position)>0,"Steinkreis wärmt bei Nordlicht (%.0f, Nordlicht %.1f)"%[O.heat(p.position),w.wx.aurora()]); w.wx.hour=12.0; await wait(0.5); ok(O.heat(p.position)==0,"Am Tag nicht")
 func _bal()->void:
 	var w:=World; var dy:=int(Game.args.get("day","1")); var res:=[]; var skill:=float(Game.args.get("skill","0.72")); var sight:=float(Game.args.get("sight","70")); var melee:=Game.args.has("melee"); Engine.time_scale=4.0
 	for run_i in int(Game.args.get("runs","2")):
 		w.day=dy; w.wx.hour=20.0; w.storm_in=9999; p.position=w.ter.at(9,38,0.2); p.hp=100; p.body=37; p.downed=false; p.bag=Player.start_bag(); p.put("ammo",80); p.select(0); p.mag=5; p.torch=true; p.spawn_grace=0; seed(dy*100+run_i)
 		for e in w.enemies.values(): w.s_egone(e.id)
-		await wait(0.5); w.spawn_near(p.position,2+1+mini(dy,5),true,42.0,62.0,w._mix(),randf()*TAU); var kinds:={}; for e in w.enemies.values(): kinds[e.kind]=kinds.get(e.kind,0)+1
+		await wait(0.5); w.spawn_near(p.position,maxi(1,roundi((2+1+mini(dy,5))*w.lv().num)),true,42.0,62.0,w._mix(),randf()*TAU); var kinds:={}; for e in w.enemies.values(): kinds[e.kind]=kinds.get(e.kind,0)+1
 		var a0:=p.count("ammo")+p.mag; var t:=0.0; var lost:=0.0; var lh:=p.hp; var low:=100.0
 		while t<110 and not p.downed:
 			await get_tree().physics_frame; var dt:=get_physics_process_delta_time(); t+=dt; p.body=37; p.wet=0; if p.hp<lh: lost+=lh-p.hp

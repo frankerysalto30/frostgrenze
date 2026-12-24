@@ -263,7 +263,8 @@ func _mine()->void:
 	h.box("black",Vector3(0,0.012,-0.8),Vector3(1.7,0.02,1.7),Vector3.ZERO,false); for s in [-1.0,1.0]: h.box("rust",Vector3(s*0.95,0.5,-0.8),Vector3(0.08,1.0,1.9)); h.box("beam",Vector3(s*0.26,0.75,-1.45),Vector3(0.07,1.6,0.07),Vector3.ZERO,false)
 	h.box("rust",Vector3(0,0.5,-1.75),Vector3(1.9,1.0,0.08)); for i in 5: h.box("beam",Vector3(0,0.15+i*0.3,-1.45),Vector3(0.5,0.05,0.05),Vector3.ZERO,false)
 	h.box("green",Vector3(-2.2,0.55,-2.2),Vector3(1.2,1.1,1.0)); h.cyl("darksteel",Vector3(-2.2,1.0,-1.5),0.32,0.32,0.8,Vector3(0,0,PI/2),false,18); Places.crate(h,Vector3(2.2,0,-2.3),0.8,0.3); h.box("planks_in",Vector3(2.4,0.8,0.6),Vector3(0.7,0.06,1.3)); h.box("beam",Vector3(2.4,0.4,0.6),Vector3(0.5,0.8,0.1),Vector3.ZERO,false)
-	h.blob("rock",Vector3(-6.0,-1.0,1.5),Vector3(4.5,2.6,4.0),0.4); h.blob("snowroof",Vector3(-6.0,-0.6,1.5),Vector3(4.2,2.4,3.7),0.4); h.solid(Vector3(-6.0,-0.6,1.5),Vector3(3.0,1.6,2.8)); h.box("rust",Vector3(4.4,-0.55,2.6),Vector3(1.0,0.7,1.6),Vector3(0.2,0.6,0.3))
+	for i in 9: h.blob("rock",Vector3(-6.0+1.3*cos(i*2.4)*(i%3)*0.6,-0.7+0.28*(i%4),1.5+1.2*sin(i*2.4)*(i%3)*0.6),Vector3(1.9-0.1*i,1.5,1.7),i*1.3)
+	h.blob("snowroof",Vector3(-6.0,-0.75,1.5),Vector3(5.2,1.2,4.8),0.4); h.solid(Vector3(-6.0,-0.6,1.5),Vector3(3.0,1.6,2.8)); h.box("rust",Vector3(4.4,-0.55,2.6),Vector3(1.0,0.7,1.6),Vector3(0.2,0.6,0.3))
 	_note("mine",h,Vector3(2.35,0.84,0.5),0.3); _lamp("mine",x*Vector3(1.8,2.3,-1.4),0.9,6.5); var g:=Geo.new(); Places.merge(g,h,x); n.add_child(g.body()); _spot("mine",x*Vector3(-2.3,0.02,1.7),ry+PI/2,"box","food")
 	# Notiz und Schacht liegen im gedrehten Haus
 	for a in acts.mine.get_children(): a.position=x*a.position

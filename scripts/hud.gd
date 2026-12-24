@@ -173,7 +173,7 @@ func build_changed(i:int)->void: l_build.visible=i>=0
 func _process(d:float)->void:
 	var p:=World.local; if p==null: return
 	tick-=d; if tick<=0: tick=1.0; _second(p)
-	tip_t-=d; tip_p.modulate.a=move_toward(tip_p.modulate.a,1.0 if tip_t>0 and mode=="" else 0.0,d*3.0); root.visible=not hidden or mode!=""
+	tip_t-=d; tip_p.modulate.a=move_toward(tip_p.modulate.a,1.0 if tip_t>0 and mode=="" else 0.0,d*3.0); peekc.visible=mode==""; root.visible=not hidden or mode!=""
 	msg_t-=d; toast_t-=d; hm_t=maxf(0,hm_t-d); l_msg.modulate.a=clampf(msg_t,0,1); l_toast.modulate.a=clampf(toast_t,0,1); cross.queue_redraw(); compass.queue_redraw(); screen.queue_redraw(); _team()
 	for h in hits.duplicate(): h[1]-=d; if h[1]<=0: hits.erase(h)
 	for k in marks.keys(): if marks[k].has("left"): marks[k].left-=d; if marks[k].left<=0: marks.erase(k)

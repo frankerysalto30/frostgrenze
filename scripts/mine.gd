@@ -19,7 +19,7 @@ func setup(ow:Orte,t:Vector3)->void:
 	o=ow; top=t; base=Vector3(t.x,DEPTH,t.z); position=Vector3.ZERO; _build()
 ## Rein oder raus: kurz abblenden, der Host stellt Bewohner hinein
 func enter(down:bool)->void:
-	var p:=World.local; World.hud.fade(1.1); p.set_build(-1); p.velocity=Vector3.ZERO; p.position=at(Vector3(0,0.15,-0.6)) if down else top+Vector3(0,0.1,0); p.spawn_grace=maxf(p.spawn_grace,1.5); Sfx.ui("wood1",-10)
+	var p:=World.local; World.hud.fade(1.1); p.set_build(-1); p.velocity=Vector3.ZERO; p.position=at(Vector3(0,0.15,-0.6)) if down else top+Vector3(0,0.1,0); p.spawn_grace=maxf(p.spawn_grace,1.5); p.show_weapon(); Sfx.ui("wood1",-10)
 	if down: World.c_orte.rpc_id(1,"mine","down")
 func ask(w:Variant,by:int)->void:
 	var s:=st(); var P:Player=World.players.get(by)
@@ -132,7 +132,7 @@ func _build()->void:
 	pack=Node3D.new(); var pm:=MeshInstance3D.new(); pm.mesh=pg.mesh(); pack.add_child(pm); add_child(pack)
 	add_child(Act.make(Vector3(0.9,0.7,0.8),at(Vector3(10.6,0.3,-15.6)),func()->String: return "Sprengladung nehmen" if st().step==0 else "",func()->void: World.c_orte.rpc_id(1,"mine","take"),0.8))
 	var rg:=Geo.new(153); for i in 34: rg.blob("rock_in",at(Vector3(rng.randf_range(-1.5,1.5),rng.randf_range(0,2.5),-27.3+rng.randf_range(-0.5,0.5))),Vector3.ONE*rng.randf_range(0.6,1.25),i)
-	rg.solid(at(Vector3(0,1.35,-27.3)),Vector3(3.2,2.9,1.2)); for i in 3: rg.box("beam_in",at(Vector3(-0.8+i*0.8,0.9+i*0.3,-26.6)),Vector3(0.2,2.6,0.2),Vector3(0.5,i,0.7-i*0.5),false)
+	rg.box("rock_in",at(Vector3(0,1.35,-27.7)),Vector3(3.1,2.8,0.5),Vector3.ZERO,false); rg.solid(at(Vector3(0,1.35,-27.3)),Vector3(3.2,2.9,1.2)); for i in 3: rg.box("beam_in",at(Vector3(-0.8+i*0.8,0.9+i*0.3,-26.6)),Vector3(0.2,2.6,0.2),Vector3(0.5,i,0.7-i*0.5),false)
 	rubble=rg.body(); add_child(rubble); charge=Node3D.new(); var cg:=Geo.new(); for i in 4: cg.cyl("redpaint",at(Vector3(-0.15+i*0.1,1.1,-26.45)),0.035,0.035,0.3)
 	cg.box("darksteel",at(Vector3(0,1.1,-26.42)),Vector3(0.45,0.05,0.09),Vector3.ZERO,false); var cm:=MeshInstance3D.new(); cm.mesh=cg.mesh(); charge.add_child(cm); add_child(charge)
 	add_child(Act.make(Vector3(2.4,2.0,0.8),at(Vector3(0,1.1,-26.4)),func()->String: return {0:"Verschüttet. Hier hilft nur Sprengstoff",1:"Sprengladung anbringen"}.get(st().step,""),func()->void: World.c_orte.rpc_id(1,"mine","put"),1.2))
@@ -145,7 +145,7 @@ func _build()->void:
 	# Erzadern
 	for i in ORE.size():
 		var v:Vector3=ORE[i]; g.blob("rock_in",at(v+Vector3(0,0.7,0)),Vector3(1.5,2.1,1.3),i); g.solid(at(v+Vector3(0,0.7,0)),Vector3(1.0,1.7,0.9)); var vg:=Geo.new(160+i)
-		for k in 16: var a:=TAU*k/16.0; vg.box("ore",at(v+Vector3(cos(a)*0.66,0.35+0.28*(k*7%5),sin(a)*0.58)),Vector3(0.17,0.13,0.15),Vector3(k,a,k*0.7),false)
+		for k in 16: var a:=TAU*k/16.0; vg.box("ore",at(v+Vector3(cos(a)*0.50,0.35+0.28*(k*7%5),sin(a)*0.42)),Vector3(0.30,0.12,0.26),Vector3(k,a,k*0.7),false)
 		var vm:=MeshInstance3D.new(); vm.mesh=vg.mesh(); add_child(vm); veins.append(vm)
 		add_child(Act.make(Vector3(1.7,1.9,1.5),at(v+Vector3(0,0.8,0)),func()->String: return "" if not ripe(i) else ("Erz schlagen (Stahl)" if World.local.count("axe")+World.local.count("axe2")>0 else "Erzader. Dafür brauchst du eine Axt"),func()->void: if World.local.count("axe")+World.local.count("axe2")>0: Sfx.at("chop1",at(v),-4,20,0.7); World.c_orte.rpc_id(1,"mine",["ore",i]),2.0))
 	add_child(g.body())

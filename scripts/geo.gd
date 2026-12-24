@@ -22,7 +22,25 @@ func cyl(m:String,pos:Vector3,r1:float,r2:float,h:float,rot:=Vector3.ZERO,solid:
 static var _ball:SphereMesh
 func blob(m:String,pos:Vector3,size:Vector3,rot:=0.0)->Geo:
 	if _ball==null: _ball=SphereMesh.new(); _ball.radial_segments=14; _ball.rings=7
+	if m.begins_with("rock"): st(m).append_from(stone(int(absf(pos.x*7.3+pos.y*3.1+pos.z*5.7))%5),0,Transform3D(Basis(Vector3.UP,rot).scaled_local(size),pos)); return self
 	st(m).append_from(_ball,0,Transform3D(Basis(Vector3.UP,rot).scaled_local(size),pos)); return self
+## Kantiger Felsbrocken: Kugel, von der ebene Stuecke abgeschlagen sind
+static var _stones:=[]
+static func stone(k:int)->ArrayMesh:
+	if _stones.is_empty():
+		var q:=RandomNumberGenerator.new(); q.seed=77
+		for i in 5:
+			var cuts:=[]
+			for j in 15: cuts.append([Vector3(q.randfn(),q.randfn(),q.randfn()).normalized(),q.randf_range(0.33,0.46)])
+			var sm:=SphereMesh.new(); sm.radial_segments=16; sm.rings=9; var a:=sm.get_mesh_arrays(); var vs:PackedVector3Array=a[Mesh.ARRAY_VERTEX]
+			for n in vs.size():
+				var v:=vs[n]
+				for c in cuts: var o:float=v.dot(c[0])-c[1]; if o>0: v-=c[0]*o
+				vs[n]=v*1.12
+			var t:=SurfaceTool.new(); t.begin(Mesh.PRIMITIVE_TRIANGLES); t.set_smooth_group(-1); var ix:PackedInt32Array=a[Mesh.ARRAY_INDEX]; var uv:PackedVector2Array=a[Mesh.ARRAY_TEX_UV]
+			for n in ix: t.set_uv(uv[n]); t.add_vertex(vs[n])
+			t.generate_normals(); t.index(); _stones.append(t.commit())
+	return _stones[k]
 func solid(pos:Vector3,size:Vector3,rot:=Vector3.ZERO)->Geo:
 	shapes.append([size,Transform3D(Basis.from_euler(rot),pos)]); return self
 ## Bretterflaeche: Ebene w x h, Bretter senkrecht (vert) oder waagerecht, Loch optional (Rect2 in lokalen Koordinaten, Ursprung Mitte unten)

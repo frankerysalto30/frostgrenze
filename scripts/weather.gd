@@ -65,7 +65,7 @@ func _look(d:float)->void:
 	snow.amount_ratio=lerpf(0.10,1.0,storm); snow.speed_scale=lerpf(0.8,1.5,storm); var w:=Vector3(0.9,0,0.45)*(0.35+storm*8.5); pmat.gravity=Vector3.ZERO; pmat.direction=(w+Vector3.DOWN*1.4).normalized(); var v:=(w+Vector3.DOWN*1.4).length(); pmat.initial_velocity_min=v*0.8; pmat.initial_velocity_max=v*1.2; pmat.spread=lerpf(16,7,storm); pmat.emission_box_extents=Vector3(16,9,16)
 	gust.visible=storm>0.12; gust.amount_ratio=clampf(storm*1.1-0.1,0.02,1.0); gmat.direction=pmat.direction; gmat.initial_velocity_min=v*1.1; gmat.initial_velocity_max=v*1.6; drift.visible=storm>0.2 and indoor<0.5; drift.amount_ratio=clampf(storm,0.05,1.0)
 	var c:=get_viewport().get_camera_3d(); deep=c!=null and c.global_position.y<-40.0; sun.visible=not deep; snow.visible=not deep
-	if deep: gust.visible=false; drift.visible=false; env.ambient_light_color=Color(0.5,0.55,0.65); env.ambient_light_energy=0.20; env.fog_light_color=Color(0.01,0.012,0.016); env.fog_density=0.012; env.fog_height_density=0.0; env.fog_sky_affect=1.0; env.volumetric_fog_density=0.012
+	if deep: gust.visible=false; drift.visible=false; env.ambient_light_color=Color(0.5,0.55,0.65); env.ambient_light_energy=0.85; env.fog_light_color=Color(0.01,0.012,0.016); env.fog_density=0.012; env.fog_height_density=0.0; env.fog_sky_affect=1.0; env.volumetric_fog_density=0.012
 	env.reflected_light_source=Environment.REFLECTION_SOURCE_DISABLED if deep else Environment.REFLECTION_SOURCE_SKY
 	wind_a.volume_db=lerpf(-17.0,-8.0,storm)-indoor*9.0; storm_a.volume_db=linear_to_db(maxf(0.001,storm))-4.0-indoor*14.0
 	if deep: wind_a.volume_db=-34.0; storm_a.volume_db=-60.0

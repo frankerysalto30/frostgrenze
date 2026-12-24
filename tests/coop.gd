@@ -111,6 +111,17 @@ func run()->void:
 	if host: w.c_story.rpc_id(1,"code",w.story.code()); w.spawn_enemy(w.ter.at(60,60),Vector3.ZERO,"wolf"); w.spawn_enemy(w.ter.at(64,60),Vector3.ZERO,"brute"); w.e_sleep.rpc(w.next_e-1)
 	else: w.c_throw.rpc_id(1,"flare",w.ter.at(62,64,2.0),Vector3(0,1,2))
 	ok(await until(func()->bool: return w.story.state.safe),"Tresor bei beiden offen"); ok(await until(func()->bool: return w.enemies.values().any(func(x:Enemy)->bool: return x.kind=="wolf") and w.enemies.values().any(func(x:Enemy)->bool: return x.kind=="brute" and x.sleep)),"Wolf und schlafender Koloss bei beiden"); ok(await until(func()->bool: return w.thrown.values().any(func(x:Thrown)->bool: return x.lit)),"Leuchtfackel brennt bei beiden"); await wait(0.5)
+	# Komfort: Stufe, Chat, Notiz, Ruecknahme und Auffuellen vom Mitspieler, keine Pause zu zweit
+	if host: w.set_level(2)
+	else: w.p_chat.rpc("Hallo Host"); w.c_note.rpc_id(1,Vector2(5,6),"Treffpunkt")
+	ok(await until(func()->bool: return w.lvl==2),"Schwierigkeit bei beiden"); ok(await until(func()->bool: return w.notes.size()==1),"Notiz bei beiden"); ok(await until(func()->bool: return w.hud.chat_v.get_child_count()>0),"Chat kommt an")
+	w.hud.auto_pause=true; w.hud.open_menu(); await get_tree().process_frame; ok(not get_tree().paused,"Zu zweit keine Pause"); w.hud.close(); w.hud.auto_pause=false
+	var n0:=w.structs.size(); await wait(0.6)
+	if not host: p.put("wood",10); var w0:int=p.count("wood"); w.c_build.rpc_id(1,"spikes",Transform3D(Basis(),w.ter.at(34,46))); ok(await until(func()->bool: return w.structs.size()==n0+1),"Barrikade steht"); await wait(0.8); w.c_undo.rpc_id(1); ok(await until(func()->bool: return w.structs.size()==n0),"Mitspieler nimmt sein Teil zurück"); await wait(0.3); ok(p.count("wood")==w0+Build.DEFS.spikes.cost.wood,"Mit voller Rückgabe an ihn")
+	else: await until(func()->bool: return w.structs.size()==n0+1); await until(func()->bool: return w.structs.size()==n0); var wh:int=p.count("wood"); await wait(0.3); ok(p.count("wood")==wh,"Host bekommt davon nichts")
+	if host: w.c_orte.rpc_id(1,"mine","take")
+	ok(await until(func()->bool: return w.orte.state.mine.step==1),"Bergwerk-Stand bei beiden")
+	if host: w.set_level(1)
 	# Orte, Karte, Bauzustand
 	if not host: w.c_orte.rpc_id(1,"see","mill"); w.c_orte.rpc_id(1,"candle",0); w.p_way.rpc(Vector3(10,0,10),true); w.c_build.rpc_id(1,"torch",Transform3D(Basis(),w.ter.at(30,40)))
 	ok(await until(func()->bool: return w.orte.state.seen.has("mill")),"Entdeckter Ort bei beiden"); ok(await until(func()->bool: return w.orte.state.candles!=w.orte._start()),"Kerzen schalten bei beiden"); ok(await until(func()->bool: return w.hud.marks.keys().any(func(k:String)->bool: return k.begins_with("way"))),"Wegpunkt bei beiden")

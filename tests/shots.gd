@@ -109,7 +109,7 @@ func _story(n:String,c:Camera3D,p:Player)->void:
 		"y_hud": w.hud.close(); w.hud.visible=true; S.state.heard=1; p.cam.current=true; p.vmr.visible=true; w.wx.hour=11; p.position=w.ter.at(9,33,0.1); p.yaw=0.62; p.pitch=0; p.bag[2]={"id":"molotov","n":3}; p.sel=2; p.bag_changed(); S.journal.say(S._radio(0))
 
 ## Licht der Spielerlampe an die Kamera haengen
-func _torch(p:Player)->void: p.cam.global_transform=get_viewport().get_camera_3d().global_transform; p.torch=true; p.light.visible=true; p.light.top_level=true; p.light.global_transform=get_viewport().get_camera_3d().global_transform*Transform3D(Basis(),Vector3(0.2,-0.2,0))
+func _torch(p:Player)->void: p.position=get_viewport().get_camera_3d().global_position; p.show_weapon(); p.cam.global_transform=get_viewport().get_camera_3d().global_transform; p.torch=true; p.light.visible=true; p.light.top_level=true; p.light.global_transform=get_viewport().get_camera_3d().global_transform*Transform3D(Basis(),Vector3(0.2,-0.2,0))
 func _ort(n:String,c:Camera3D,p:Player)->void:
 	var w:=World; var O:=w.orte; var q:=O.pos
 	match n:
@@ -143,6 +143,8 @@ func _ort(n:String,c:Camera3D,p:Player)->void:
 		"o_ring2": w.day=4; _cam(c,p,q.ring+Vector3(7.5,2.6,7.0),q.ring+Vector3(0,1.6,0),23.0)
 		"o_sign": _cam(c,p,w.ter.at(3.4,35.4,1.7),w.ter.at(2.6,31.5,1.7))
 		"o_new": w._add_struct("baro",Transform3D(Basis(),w.ter.at(8,38))); w._add_struct("sign",Transform3D(Basis(),w.ter.at(9.4,38)),{"label":"Zum See"}); _cam(c,p,w.ter.at(8.9,40.6,1.6),w.ter.at(8.8,38,1.1))
+		"o_fire": w._add_struct("campfire",Transform3D(Basis(),w.ter.at(8,38)),{"fuel":300.0}); _cam(c,p,w.ter.at(9.6,40.6,1.1),w.ter.at(7.6,37,0.8),17.6)
+		"o_far": w._add_struct("campfire",Transform3D(Basis(),w.ter.at(6,40)),{"fuel":300.0}); _cam(c,p,w.ter.at(24,62,3.0),w.ter.at(2,28,2.4),15.5)
 		"o_parts": w.hud.visible=true; p.cam.current=true; p.position=w.ter.at(9,40,0.1); p.put("wood",9); w.hud.parts.toggle()
 		"o_menu": w.hud.visible=true; p.cam.current=true; w.hud.open_menu()
 		"o_inv": w.hud.visible=true; p.cam.current=true; p.put("wood",49); p.put("scrap",23); p.put("cloth",12); p.fixed={12:true,13:true}; w.hud.open_inv(true)

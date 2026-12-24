@@ -51,7 +51,7 @@ func _ready()->void:
 func set_label(t:String)->void:
 	label=t; if not type in ["chest","sign"]: return
 	if tag==null: tag=Label3D.new(); tag.font=Ui.head; tag.pixel_size=0.0011; tag.font_size=88; tag.outline_size=14; tag.outline_modulate=Color(0.05,0.04,0.03,0.7); tag.modulate=Color(0.93,0.90,0.82); tag.position=Vector3(0,0.30,0.312); tag.width=860; tag.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; tag.shaded=true; tag.visibility_range_end=14.0 if type=="chest" else 40.0; add_child(tag)
-	if type=="sign": tag.position=Vector3(0,1.42,0.085); tag.pixel_size=0.0013; tag.width=700
+	if type=="sign": tag.position=Vector3(0,1.42,0.085); tag.pixel_size=0.0018; tag.width=520; tag.modulate=Color(1.0,0.97,0.9); tag.outline_size=22
 	tag.text=t
 func set_open(o:bool,snd:=true)->void:
 	open=o
@@ -65,7 +65,7 @@ func set_fuel(f:float)->void:
 	if fuel>0 and fire==null:
 		fire=Build.fire_fx({"campfire":1.0,"torch":0.42}.get(type,0.8)); fire.position={"campfire":Vector3(0,0.08,0),"torch":Vector3(-0.03,1.62,0.02)}.get(type,Vector3(0,0.42,0.02))
 		if type=="torch": var l:=fire.get_node("L") as OmniLight3D; l.omni_range=9.0; l.position.y=0.35; fire.get_node("Smoke").visible=false; fire.get_child(3).visible=false
-		if type=="stove": fire.get_child(1).visible=false; fire.get_node("Smoke").position=Vector3(0,3.0,-0.16); fire.get_node("L").position=Vector3(0,0.35,0.75)
+		if type=="stove": fire.get_child(1).visible=false; fire.get_node("Sparks").visible=false; fire.get_node("Smoke").position=Vector3(0,3.0,-0.16); fire.get_node("L").position=Vector3(0,0.35,0.75)
 		add_child(fire)
 	elif fuel<=0 and fire:
 		fire.queue_free(); fire=null

@@ -143,7 +143,7 @@ static func geo(t:String)->Geo:
 			g.cyl("darksteel",Vector3(0,1.98,0),0.012,0.012,0.46); for k in 3: var a:=TAU*k/3; g.cyl("darksteel",Vector3(cos(a)*0.08,2.18,sin(a)*0.08),0.006,0.006,0.16,Vector3(0,-a,PI/2)); g.blob("rust",Vector3(cos(a)*0.17,2.18,sin(a)*0.17),Vector3(0.07,0.07,0.07))
 			g.solid(Vector3(0,0.85,0),Vector3(0.2,1.7,0.2)); g.blob("snowroof",Vector3(0,-0.02,0),Vector3(0.5,0.2,0.5))
 		"sign":
-			g.box("beam",Vector3(0,0.75,0),Vector3(0.1,1.6,0.08),Vector3.ZERO,false); g.planks("newwood_h",Transform3D(Basis(),Vector3(0,1.2,0.05)),1.0,0.44,false,0.22,0.03); g.box("snowroof",Vector3(0,1.665,0.04),Vector3(1.0,0.05,0.09),Vector3.ZERO,false); g.solid(Vector3(0,0.85,0.02),Vector3(1.0,1.6,0.12)); g.blob("snowroof",Vector3(0,-0.02,0),Vector3(0.45,0.2,0.45))
+			g.box("beam",Vector3(0,0.75,0),Vector3(0.1,1.6,0.08),Vector3.ZERO,false); g.box("newwood_h",Vector3(0,1.42,0.055),Vector3(1.0,0.44,0.035),Vector3.ZERO,false); g.box("snowroof",Vector3(0,1.665,0.04),Vector3(1.0,0.05,0.09),Vector3.ZERO,false); g.solid(Vector3(0,0.85,0.02),Vector3(1.0,1.6,0.12)); g.blob("snowroof",Vector3(0,-0.02,0),Vector3(0.45,0.2,0.45))
 		"lantern":
 			g.cyl("beam",Vector3(0,0.75,0),0.035,0.05,1.5); g.box("beam",Vector3(0.12,1.46,0),Vector3(0.34,0.05,0.05),Vector3.ZERO,false); g.cyl("darksteel",Vector3(0.24,1.36,0),0.03,0.06,0.05); g.cyl("darksteel",Vector3(0.24,1.14,0),0.065,0.07,0.04); g.cyl("lamp_warm",Vector3(0.24,1.23,0),0.035,0.04,0.12); g.solid(Vector3(0,0.75,0),Vector3(0.12,1.5,0.12))
 	return g
@@ -171,8 +171,14 @@ static func fire_fx(power:float)->Node3D:
 			m.blend_mode=BaseMaterial3D.BLEND_MODE_ADD; q.size=Vector2(0.42,0.5)*power; p.amount=34; p.lifetime=0.75; pm.emission_sphere_radius=0.13*power; pm.spread=12; pm.initial_velocity_min=0.7; pm.initial_velocity_max=1.3; pm.gravity=Vector3(0,0.6,0)
 			gr.set_color(0,Color(2.2,1.3,0.45,0.9)); gr.set_color(1,Color(0.9,0.08,0.0,0.0)); gr.add_point(0.4,Color(1.9,0.55,0.1,0.75)); cv.add_point(Vector2(0,0.7)); cv.add_point(Vector2(0.25,1)); cv.add_point(Vector2(1,0.15))
 		else:
-			q.size=Vector2(0.9,0.9); p.amount=20; p.lifetime=5.0; pm.emission_sphere_radius=0.1; pm.spread=10; pm.initial_velocity_min=0.7; pm.initial_velocity_max=1.1; pm.gravity=Vector3(0.25,0.05,0.1); gr.set_color(0,Color(0.25,0.24,0.24,0.0)); gr.set_color(1,Color(0.5,0.5,0.52,0.0)); gr.add_point(0.15,Color(0.32,0.31,0.31,0.22)); cv.add_point(Vector2(0,0.35)); cv.add_point(Vector2(1,2.4)); p.name="Smoke"; cv.max_value=3.0
-		gt.gradient=gr; pm.color_ramp=gt; ct.curve=cv; pm.scale_curve=ct; q.material=m; p.process_material=pm; p.draw_pass_1=q; p.position.y=0.18 if k==0 else 0.8; p.visibility_aabb=AABB(Vector3(-4,-1,-4),Vector3(8,10,8)); n.add_child(p)
+			q.size=Vector2(0.9,0.9); p.amount=30; p.lifetime=9.0; pm.emission_sphere_radius=0.1; pm.spread=10; pm.initial_velocity_min=0.7; pm.initial_velocity_max=1.1; pm.gravity=Vector3(0.25,0.05,0.1); gr.set_color(0,Color(0.25,0.24,0.24,0.0)); gr.set_color(1,Color(0.5,0.5,0.52,0.0)); gr.add_point(0.15,Color(0.32,0.31,0.31,0.22)); cv.add_point(Vector2(0,0.35)); cv.add_point(Vector2(1,3.6)); p.name="Smoke"; cv.max_value=4.0
+		gt.gradient=gr; pm.color_ramp=gt; ct.curve=cv; pm.scale_curve=ct; q.material=m; p.process_material=pm; p.draw_pass_1=q; p.position.y=0.18 if k==0 else 0.8; p.visibility_aabb=AABB(Vector3(-4,-1,-4),Vector3(18,16,12)); n.add_child(p)
 	var em:=MeshInstance3D.new(); var cy:=CylinderMesh.new(); cy.top_radius=0.17*power; cy.bottom_radius=0.24*power; cy.height=0.05; em.mesh=cy; em.material_override=Mats.get_m("ember"); em.position.y=0.05; n.add_child(em)
 	var a:=AudioStreamPlayer3D.new(); a.stream=Sfx.loop("fire"); a.unit_size=3.0; a.max_distance=28; a.volume_db=-6; a.max_db=-4.0; a.bus="Effekte"; a.autoplay=true; n.add_child(a)
+	# Funken, die in Schleifen aufsteigen und verglimmen
+	var s:=GPUParticles3D.new(); s.name="Sparks"; var sp:=ParticleProcessMaterial.new(); sp.direction=Vector3.UP; sp.spread=22; sp.initial_velocity_min=0.9; sp.initial_velocity_max=2.3; sp.gravity=Vector3(0.12,0.25,0.05); sp.emission_shape=ParticleProcessMaterial.EMISSION_SHAPE_SPHERE; sp.emission_sphere_radius=0.16*power
+	sp.turbulence_enabled=true; sp.turbulence_noise_strength=1.2; sp.turbulence_noise_scale=2.2; sp.turbulence_influence_min=0.05; sp.turbulence_influence_max=0.16; sp.scale_min=0.5; sp.scale_max=1.2
+	var sg:=Gradient.new(); sg.set_color(0,Color(5.0,2.4,0.7,1)); sg.set_color(1,Color(1.2,0.12,0.0,0.0)); sg.add_point(0.6,Color(3.4,1.0,0.2,1)); var st:=GradientTexture1D.new(); st.use_hdr=true; st.gradient=sg; sp.color_ramp=st
+	var sq:=QuadMesh.new(); sq.size=Vector2(0.016,0.016); var sm:=StandardMaterial3D.new(); sm.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED; sm.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA; sm.blend_mode=BaseMaterial3D.BLEND_MODE_ADD; sm.vertex_color_use_as_albedo=true; sm.billboard_mode=BaseMaterial3D.BILLBOARD_PARTICLES; sm.billboard_keep_scale=true; sq.material=sm
+	s.process_material=sp; s.draw_pass_1=sq; s.amount=int(8+16*power); s.lifetime=2.4; s.randomness=0.6; s.position.y=0.25; s.visibility_aabb=AABB(Vector3(-2,-1,-2),Vector3(4,7,4)); n.add_child(s)
 	return n
