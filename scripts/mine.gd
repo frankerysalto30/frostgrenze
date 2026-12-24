@@ -13,6 +13,8 @@ var charge:Node3D
 var pack:Node3D
 var veins:=[]
 var fuse:=-1.0
+## Nur das Bergwerk, nicht andere Raeume unter Tage
+func here(p:Vector3)->bool: return Orte.deep(p) and Vector2(p.x-base.x,p.z-base.z).length()<70.0
 func at(v:Vector3)->Vector3: return base+v
 func st()->Dictionary: return o.state.mine
 func setup(ow:Orte,t:Vector3)->void:
@@ -25,12 +27,12 @@ func ask(w:Variant,by:int)->void:
 	var s:=st(); var P:Player=World.players.get(by)
 	if w is Array and w.size()==2 and w[0]=="ore":
 		var i:=int(w[1]); if i<0 or i>5 or s.ore[i]>0 and World.day-s.ore[i]<2 or (i>2 and s.step<3): return
-		s.ore[i]=World.day; World.s_give.rpc_id(by,{"steel":1,"scrap":randi_range(1,3)}); o.push("mine","ore"); for e in World.enemies.values(): if Orte.deep(e.position): e.alert(P.position if P else base,26.0)
+		s.ore[i]=World.day; World.s_give.rpc_id(by,{"steel":1,"scrap":randi_range(1,3)}); o.push("mine","ore"); for e in World.enemies.values(): if here(e.position): e.alert(P.position if P else base,26.0)
 		return
 	match w:
 		"down":
 			if s.day==World.day: return
-			s.day=World.day; if World.enemies.values().any(func(e:Enemy)->bool: return not e.dead and Orte.deep(e.position)): return
+			s.day=World.day; if World.enemies.values().any(func(e:Enemy)->bool: return not e.dead and here(e.position)): return
 			for q in [Vector3(11.5,0,-18.4),Vector3(-13.0,0,-9.0)]+([Vector3(2.5,0,-23.0)] if World.players.size()>1 or World.day>3 else []): foe(q,"husk")
 			if s.step>=3: foe(Vector3(-3.0,0,-41.0),"husk"); foe(Vector3(4.0,0,-43.0),"howler")
 		"take": if s.step==0: s.step=1; s.by=by; o.push("mine","take")
@@ -39,7 +41,7 @@ func ask(w:Variant,by:int)->void:
 func foe(q:Vector3,k:String,sleep:=false)->void:
 	var id:=World.next_e; World.s_espawn.rpc(id,at(q+Vector3(0,0.15,0)),k); if sleep: World.e_sleep.rpc(id)
 func apply(w:Variant)->void:
-	var h:=World.hud; var near:=World.local!=null and Orte.deep(World.local.position)
+	var h:=World.hud; var near:=World.local!=null and here(World.local.position)
 	match w:
 		"take": h.msg("Die Sprengladung ist eingepackt. Der hintere Stollen ist verschüttet, dort gehört sie hin.",5)
 		"put": h.msg("Die Ladung sitzt. Jetzt zur Zündmaschine, und keiner bleibt beim Schutt.",5)
@@ -54,7 +56,7 @@ func _process(d:float)->void:
 	fuse-=d; if fuse>0: return
 	fuse=-1.0; st().step=3; o.push("mine","boom"); foe(Vector3(0,0,-43.0),"brute"); foe(Vector3(-4.0,0,-38.0),"husk"); if World.players.size()>1: foe(Vector3(4.0,0,-38.5),"husk")
 	await get_tree().create_timer(1.5).timeout
-	if World.running: for e in World.enemies.values(): if Orte.deep(e.position): e.alert(at(Vector3(0,0,-24)),60.0)
+	if World.running: for e in World.enemies.values(): if here(e.position): e.alert(at(Vector3(0,0,-24)),60.0)
 func ripe(i:int)->bool: return o.state.has("mine") and (st().ore[i]==0 or World.day-st().ore[i]>=2)
 func refresh()->void:
 	if o==null or rubble==null: return

@@ -297,7 +297,9 @@ func _vitals(d:float)->void:
 	feels=eff+heat
 	full_t=maxf(0,full_t-d); var comfort:=9.0-insul()*2.45+wet*0.13-(5.0 if full_t>0 else 0.0); var dl:=feels-comfort
 	if not downed:
-		if dl<0: body-=minf(0.028,-dl*0.00046)*World.lv().cold*(1.0-skill.f("frost"))*d; if body<36.4: skill.up("frost",d/20.0)
+		if dl<0:
+			body-=minf(0.028,-dl*0.00046)*World.lv().cold*(1.0-skill.f("frost"))*d
+			if body<36.4: skill.up("frost",d/20.0)
 		else:
 			body=move_toward(body,37.0,minf(0.06,dl*0.0036)*d)
 	body=clampf(body,24.0,37.2); cool=lerpf(cool,minf(0.0,dl*0.00046*World.lv().cold) if body<37.0 or dl<0 else 0.0,minf(1,d*1.5)); vit_t-=d; if vit_t<=0: vit_t=0.5; World.p_vitals.rpc(hp,body)

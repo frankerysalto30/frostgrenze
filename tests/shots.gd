@@ -141,6 +141,10 @@ func _ort(n:String,c:Camera3D,p:Player)->void:
 		"o_far2": _cam(c,p,w.ter.at(-70,45,1.7),w.ter.at(-160,30,22),14.6)
 		"o_far3": _cam(c,p,w.ter.at(9,36,1.7),w.ter.at(40,100,26),12.5)
 		"o_dawn": _cam(c,p,q.tower+Vector3(0.0,Orte.TOP+1.9,1.0),q.tower+Vector3(-50,-3,40),8.3)
+		"o_p1": _cam(c,p,q.post+Vector3(-11,2.6,6),q.post+Vector3(0,3.4,0))
+		"o_p2","o_p3","o_p4","o_p5","o_p6":
+			var M:Post=O.post; O.state.post.sd=5; O.state.post.k=[3,4,2]; O.state.post.goal=[5,3,0]; O.state.post.step={"o_p2":0,"o_p6":2}.get(n,1); O.state.post.round=1; O.state.post.br=0b1010; if n=="o_p2": M.sleeper(Vector3(-3.2,0,-11)); M.sleeper(Vector3(3.4,0,-10.6))
+			O.refresh(); _cam(c,p,M.at({"o_p2":Vector3(0.4,1.7,-5.4),"o_p3":Vector3(-7.2,1.7,-8.0),"o_p4":Vector3(7.4,1.7,-10.0),"o_p5":Vector3(9.8,1.6,-9.2),"o_p6":Vector3(0.2,1.7,-13.6)}[n]),M.at({"o_p2":Vector3(-0.6,1.3,-12),"o_p3":Vector3(-11.6,1.4,-9.8),"o_p4":Vector3(12,1.3,-8.6),"o_p5":Vector3(9.1,1.2,-6),"o_p6":Vector3(0,1.1,-20)}[n])); if n=="o_p2": _torch(p)
 		"o_mine": _cam(c,p,q.mine+Vector3(8,2.8,-12),q.mine+Vector3(0,4.0,0))
 		"o_mine2": _cam(c,p,q.mine+Vector3(0.6,1.75,-5.2),q.mine+Vector3(0,0.8,1.0))
 		"o_m1": _cam(c,p,O.mine.at(Vector3(0.6,1.7,0.9)),O.mine.at(Vector3(0,1.3,-12))); _torch(p)
