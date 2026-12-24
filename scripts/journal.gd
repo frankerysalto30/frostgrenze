@@ -11,6 +11,7 @@ var sub_t:=0.0
 var tab:=0
 var digits:=[0,0,0,0]
 var note_id:=""
+var stats:={}
 func _init(h:Hud)->void: hud=h; layer=6
 func _ready()->void:
 	panel=PanelContainer.new(); panel.add_theme_stylebox_override("panel",Ui.window(26)); panel.visible=false; add_child(panel); box=VBoxContainer.new(); box.add_theme_constant_override("separation",12); panel.add_child(box)
@@ -19,7 +20,7 @@ func _ready()->void:
 ## Funkspruch: jede Zeile bleibt so lange stehen, wie man zum Lesen braucht
 func say(lines:Array)->void: queue=lines.duplicate(); sub_t=0.0
 func _process(d:float)->void:
-	if panel.visible and not hud.mode in ["journal","note","code"]: panel.visible=false
+	if panel.visible and not hud.mode in ["journal","note","code","end"]: panel.visible=false
 	sub_t-=d
 	if sub_t<=0:
 		if queue.is_empty(): sub.visible=false
@@ -61,3 +62,10 @@ func code(title:String)->void:
 			v.add_child(b)
 	box.add_child(_text("Vier Ziffern. Wer hier rät, macht Lärm.",15,360)); var r:=HBoxContainer.new(); r.add_theme_constant_override("separation",12); box.add_child(r)
 	r.add_child(hud.btn("Griff drehen",func()->void: World.c_story.rpc_id(1,"code","%d%d%d%d"%digits); hud.close())); r.add_child(hud.btn("Zurück (Esc)",hud.close))
+## Uebersicht nach der Abfahrt
+func finale()->void:
+	_start("end","Der letzte Eisbrecher"); var s:=stats; box.add_child(_text("Ihr seid an Bord der NORDSTERN. Tag %d%s."%[s.get("day",1),"" if s.get("winter",0)==0 else ", Winter %d"%(s.winter+1)],20,560))
+	box.add_child(_text("Fahrt über den Pass und Kampf um den Kai: %d Minuten\nBesiegte Gegner: %d\nZu Boden gegangen: %d-mal"%[ceili(s.get("t",0)/60.0),s.get("kills",0),s.get("downs",0)],17,560))
+	box.add_child(_text("Im nächsten Winter kommt ihr zurück, denn da draußen sind noch andere. Eure Basis und eure Sachen bleiben. Es wird kälter, und es werden mehr.",16,560))
+	if multiplayer.is_server(): box.add_child(hud.btn("In den nächsten Winter",func()->void: World.c_story.rpc_id(1,"again")))
+	else: box.add_child(_text("Der Host startet den nächsten Winter.",15,560))

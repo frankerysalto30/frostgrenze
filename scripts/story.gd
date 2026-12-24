@@ -5,7 +5,7 @@ extends Node3D
 const RADIO:=[
 	["(Rauschen) … an alle, die das noch hören. Hier Eisbrecher NORDSTERN.","Wir liegen im Hafen Kaltenfjord, hinter dem Pass. Wir sind das letzte Schiff.","Solange das Eis uns lässt, warten wir. Danach kommt niemand mehr.","Euer Signal ist zu schwach. Relaisstation 7, nordöstlich von euch, würde reichen … (Rauschen)"],
 	["NORDSTERN an Relais 7: Wir hören euch! Wir dachten, das Tal ist leer.","Zu Fuß überlebt den Pass niemand. Hinter der Jagdhütte steht eine alte Pistenraupe.","Ihr fehlen Batterie, Einspritzpumpe, eine Laufkette und Diesel.","Die Passkarte liegt im Tresor des Militärlagers. Die letzte Kennung der Einheit war:","%s. Ich wiederhole: %s.","Was die Wörter bedeuten, steht auf der Kodetafel in der Fischerhütte am See. Viel Glück. NORDSTERN, Ende."],
-	["NORDSTERN: Ist das ein Motor? Das ist ein Motor!","Haltet die Raupe warm und packt ein, was ihr tragen könnt.","Der Pass ist noch zu. Wir melden uns, sobald der Sturm dort oben nachlässt."]]
+	["NORDSTERN: Ist das ein Motor? Das ist ein Motor!","Der Sturm oben am Pass lässt nach. Besser wird es nicht mehr.","Packt die Ladefläche voll: Patronen, Holz, Verbände, Schrott. Umkehren könnt ihr nicht.","Einer lenkt, die anderen halten euch den Weg frei. Der Hafen liegt gleich hinter dem Berg."]]
 const NOTES:={
 	"jaeger":["Zettel auf dem Tisch","Falls du das liest, Marta: Das Funkgerät geht wieder, wenn man lange genug hinhört.\n\nDie Raupe habe ich hinter der Hütte abgestellt. Die linke Kette ist beim Bauern im Osten, der wollte sie flicken. Geh nicht ohne Mütze. Und geh nicht nachts.\n\nJ."],
 	"wache":["Wachbuch, letzte Seite","Tag 19. Der Große steht seit dem Frost am Tresor und rührt sich nicht. Er ist im Eis, aber die Augen gehen mit.\n\nTag 20. Kugeln platzen an ihm ab, außer am Kopf. Feuer mag er nicht, da taut der Panzer.\n\nTag 21. Der Tresor bleibt zu. Jedes Mal, wenn jemand den Griff dreht, knackt das Eis."],
@@ -24,6 +24,7 @@ var state:={}
 var ter:Terrain
 var raupe:Raupe
 var journal:Journal
+var trip:Trip		## die Fahrt ueber den Pass
 var acts:=Node3D.new()
 var props:={}		## sichtbare Dinge, die verschwinden, wenn man sie nimmt
 var bowls:=[]		## [Position, Feuer oder null]
@@ -36,19 +37,26 @@ var boss_id:=0
 var sync_t:=0.0
 var hum:AudioStreamPlayer3D
 
-static func fresh()->Dictionary: return {"seed":0,"heard":0,"parts":{},"inst":{},"fuel":[false,false,false],"filled":0,"braz":[0.0,0.0,0.0],"thaw":0.0,"silo":false,"safe":false,"map":false,"notes":[],"locks":[],"boss":0,"packs":[false,false,false],"spot":0,"running":false,"lured":false}
+static func fresh()->Dictionary: return {"seed":0,"heard":0,"parts":{},"inst":{},"fuel":[false,false,false],"filled":0,"braz":[0.0,0.0,0.0],"thaw":0.0,"silo":false,"safe":false,"map":false,"notes":[],"locks":[],"boss":0,"packs":[false,false,false],"spot":0,"running":false,"lured":false,"winter":0}.merged(Trip.FRESH.duplicate(true))
 func new_game()->void:
 	state=fresh(); state.seed=randi_range(1,999999); refresh()
 func set_state(d:Dictionary)->void:
-	var sp:int=state.get("spot",0); state=fresh(); state.merge(d.duplicate(true),true)
+	var sp:int=state.get("spot",0); state=fresh(); state.merge(d.duplicate(true),true); if World.is_host() or not World.running and multiplayer.is_server(): state.seats={}; state.aboard=[]; state.ava=2 if state.ava==1 else state.ava; state.trip=mini(state.trip,2)
 	if d.is_empty():
 		# Spielstand von vor der Geschichte: Raupe dorthin, wo niemand gebaut hat
 		state.seed=randi_range(1,999999)
-		for i in SPOTS.size():
-			var free:=true; for s in World.structs.values(): if Vector2(s.position.x,s.position.z).distance_to(SPOTS[i])<5.5: free=false
-			if free: state.spot=i; break
+		state.spot=pick_spot()
 	if state.spot!=sp and raupe: _place_raupe()
 	refresh()
+func pick_spot()->int:
+	for i in SPOTS.size(): if not World.structs.values().any(func(s:Structure)->bool: return s.type!="sack" and Vector2(s.position.x,s.position.z).distance_to(SPOTS[i])<5.5): return i
+	return 0
+## Vor dem Speichern und bevor jemand dazukommt: Standort der Raupe festhalten
+func snap_state()->Dictionary:
+	if trip.pas: state.rp=[trip.x,trip.z,trip.ry]
+	return state
+func can_line(i:int)->bool: return trip.can_line(i)
+func can_board()->bool: return trip.can_board()
 
 # ---------- Kennung ----------
 func _perm()->Array:
@@ -73,7 +81,20 @@ func goals(all:=false)->Array:
 		for k in PARTS: var w:={"battery":"im Lager der Relaisstation","pump":"im Tresor des Militärlagers","track":"im zugefrorenen Silo beim Hof"}; g.append(["%s einbauen"%PARTS[k] if s.parts.has(k) else "%s holen: %s"%[PARTS[k],w[k]],s.inst.has(k)])
 		var f:int=s.fuel.count(true); g.append(["Diesel: %d von 3 Kanistern getankt%s"%[s.filled,", %d dabei"%(f-s.filled) if f>s.filled else ""],s.filled>=3])
 		if ready(): g.append(["Pistenraupe starten",s.running])
-	if s.running: g.append(["Auf das Signal der NORDSTERN warten (Fahrt über den Pass folgt im nächsten Update)",false])
+	if s.running: g.append(["Funkgerät: NORDSTERN Bescheid geben",s.heard>2])
+	if s.trip>0:
+		g=[]; var km:=maxi(0,int(trip.z-Passage.PORT_Z)); var rh:=" (Raupe %d %%)"%int(s.hp)
+		g.append(["Über den Pass zum Hafen, noch %d m%s"%[km,rh],s.trip>1])
+		if s.trip==1:
+			if s.ev.has("log") and s.log.has(false): g.append(["Bäume von der Straße räumen (%d/3)"%s.log.count(true),false])
+			if s.ice==1: g.append(["Motor auftauen: vorne kratzen oder Feuer daneben (%d %%)"%int(s.heat),false])
+			if s.dig>0: g.append(["Raupe freischaufeln (noch %d)"%s.dig,false])
+			if s.hp<=0: g.append(["Raupe flicken",false])
+			if s.ev.has("gate") and not s.gate: g.append(["Hafentor aufkurbeln oder rammen",false])
+		else:
+			g.append(["Kai halten, bis der Kessel Dampf hat: %d:%02d"%[int(s.hold)/60,int(s.hold)%60],s.hold<=0])
+			if s.hold<=0: g.append(["Leinen loseisen (%d/2)"%s.lines.count(true),not s.lines.has(false)]); if not s.lines.has(false): g.append(["Alle an Bord (%d/%d)"%[s.aboard.size(),World.players.size()],false])
+	elif s.heard>2: g.append(["Ladefläche füllen: Patronen, Holz, Verbände, Schrott",false]); g.append(["Alle einsteigen und losfahren",false])
 	if all: return g
 	# Anzeige im Spiel: nur Offenes und das zuletzt Erledigte
 	var o:=[]; for x in g: if not x[1]: o.append(x)
@@ -100,6 +121,16 @@ func _table(sep:="\n")->String:
 func marks()->Array:
 	var o:=[]; var s:=state; if s.is_empty(): return o
 	var c:=Color(0.95,0.85,0.45)
+	if s.trip>0:
+		if trip.pas==null: return o
+		if World.local.seat<0: o.append([raupe.position+Vector3(0,2.6,0),Color(0.95,0.45,0.35),"Raupe"])
+		if s.trip==1:
+			if s.ev.has("log") and s.log.has(false): o.append([trip.pas.at_.log,c,"Baumsperre"])
+			if s.ev.has("gate") and not s.gate: o.append([trip.pas.at_.gate,c,"Hafentor"])
+		elif s.hold>0: o.append([trip.pas.at_.ship,c,"NORDSTERN"])
+		elif s.lines.has(false): for i in 2: if not s.lines[i]: o.append([trip.pas.at_["line%d"%i],c,"Leine"])
+		if s.trip==2 and can_board(): o.append([trip.pas.at_.gang+Vector3(0,1.5,0),c,"An Bord"])
+		return o
 	if s.heard==0 or (s.heard==1 and World.pz.powered): return o	# Huette ist schon markiert
 	if s.heard==1: o.append([World.st.position,c,"Relaisstation 7"]); return o
 	o.append([raupe.position,Color(0.95,0.45,0.35),"Raupe"])
@@ -111,7 +142,7 @@ func marks()->Array:
 
 # ---------- Host: Bitten der Spieler ----------
 func ask(w:String,v:Variant,by:int)->void:
-	var s:=state
+	var s:=state; if trip.ask(w,v,by): return
 	match w:
 		"radio":
 			if s.heard==0: s.heard=1
@@ -145,6 +176,7 @@ func _wake_boss()->void:
 	if not World.is_host(): return
 	if World.enemies.has(boss_id) and World.enemies[boss_id].sleep: World.e_wake.rpc(boss_id); World.s_msg.rpc("Das Eis am Tresor bricht.",5); World.enemies[boss_id].alert(at_.safe,99.0)
 func tick(d:float)->void:
+	trip.tick(d); if trip.away(): return
 	var s:=state; var lit:=0
 	for i in 3:
 		if s.braz[i]>0:
@@ -172,7 +204,7 @@ func tick(d:float)->void:
 # ---------- Alle: neuer Stand ----------
 func apply(d:Dictionary,ev:String,v:Variant)->void:
 	if not multiplayer.is_server(): state=d
-	refresh(); var hud:=World.hud
+	refresh(); var hud:=World.hud; trip.event(ev,v)
 	match ev:
 		"radio": journal.say(_radio(v)); if v==1: hud.toast("Neue Ziele. Tagebuch mit J öffnen.")
 		"note": hud.toast("Im Tagebuch (J): %s"%NOTES[v][0]); if v=="fischer": hud.toast("Die Kodetafel steht jetzt im Tagebuch (J).")
@@ -192,10 +224,13 @@ func refresh()->void:
 		if on and bowls[i][1]==null: var f:=Build.fire_fx(0.9); add_child(f); f.position=bowls[i][0]+Vector3(0,0.86,0); bowls[i][1]=f
 		elif not on and bowls[i][1]: bowls[i][1].queue_free(); bowls[i][1]=null
 	if s.running and not hum.playing: hum.play()
+	elif not s.running and hum.playing: hum.stop()
+	if s.trip==0 and trip.pas or s.spot!=spot_now: _place_raupe()
+	trip.refresh()
 func heat(p:Vector3)->float:
 	var h:=0.0; if state.is_empty(): return h
 	for i in 3: if state.braz[i]>0: h=maxf(h,45.0*clampf(1.15-bowls[i][0].distance_to(p)/6.0,0,1))
-	if state.running: h=maxf(h,30.0*clampf(1.3-raupe.position.distance_to(p)/5.0,0,1))
+	if state.running and state.hp>0 and state.ice!=1: h=maxf(h,30.0*clampf(1.3-raupe.position.distance_to(p)/5.0,0,1))
 	return h
 func fire_near(p:Vector3,r:float)->Vector3:
 	for i in 3: if state.braz[i]>0 and bowls[i][0].distance_to(p)<r: return bowls[i][0]
@@ -227,10 +262,7 @@ func _note(id:String,p:Vector3,ry:=0.0,wall:=false)->void:
 	else: g.box("paper",Vector3.ZERO,Vector3(0.24,0.006,0.32),Vector3(0,0.2,0),false)
 	_mesh(g,p,ry); act(Vector3(0.45,0.4,0.45),p,func()->String: return "Lesen: "+NOTES[id][0],func()->void: World.c_story.rpc_id(1,"note",id); journal.note(NOTES[id][0],NOTES[id][1]))
 func _place_raupe()->void:
-	var c:Vector2=SPOTS[state.get("spot",0)]; var hs:=[]; var ry:=2.5
-	for o in [Vector2(-1.1,-1.8),Vector2(1.1,-1.8),Vector2(-1.1,1.8),Vector2(1.1,1.8)]: var q:Vector2=c+o.rotated(-ry); hs.append(ter.height(q.x,q.y))
-	var f:float=(hs[0]+hs[1])/2; var b:float=(hs[2]+hs[3])/2; var l:float=(hs[0]+hs[2])/2; var r:float=(hs[1]+hs[3])/2
-	raupe.transform=Transform3D(Basis(Vector3.UP,ry)*Basis(Vector3.RIGHT,atan2(f-b,3.6))*Basis(Vector3.BACK,atan2(r-l,2.2)),Vector3(c.x,(f+b)/2+0.02,c.y))
+	spot_now=state.get("spot",0); var c:Vector2=SPOTS[spot_now]; raupe.stand(ter,c.x,c.y,2.5)
 func setup(t:Terrain)->void:
 	ter=t; name="Story"; add_child(acts); journal=null; var g:=Geo.new(31)
 	# Funkgeraet in der Huette
@@ -240,7 +272,8 @@ func setup(t:Terrain)->void:
 	_note("jaeger",Vector3(2.0,hy+0.80,20.12),0.3)
 	# Pistenraupe
 	raupe=Raupe.new(); add_child(raupe); _place_raupe()
-	raupe.add_child(Act.make(Vector3(3.3,2.2,5.6),Vector3(0,1.1,-0.2),func()->String: return _raupe_label(),func()->void: if _can_build(): World.c_story.rpc_id(1,"install"),1.6))
+	raupe_act=Act.make(Vector3(3.3,2.2,4.0),Vector3(0,1.1,-1.0),func()->String: return _raupe_label(),func()->void: _raupe_use(),1.6); raupe.add_child(raupe_act)
+	raupe.add_child(Act.make(Vector3(3.3,2.2,1.5),Vector3(0,1.1,-2.5),func()->String: return trip.hood_label(),func()->void: trip.hood_use(),2.6)); trip=Trip.new(); trip.S=self; add_child(trip)
 	hum=AudioStreamPlayer3D.new(); hum.stream=Sfx.loop("engine"); hum.unit_size=5; hum.max_db=-6; hum.volume_db=-8; hum.max_distance=70; hum.bus="Effekte"; raupe.add_child(hum)
 	# Batterie im Lager der Relaisstation
 	var sp:=World.st.position; var bg:=Geo.new(); bg.box("black",Vector3.ZERO,Vector3(0.42,0.26,0.24)); for x in [-0.14,0.14]: bg.cyl("steel",Vector3(x,0.15,0),0.022,0.022,0.05)
@@ -248,12 +281,18 @@ func setup(t:Terrain)->void:
 	_camp(g); _farm(g); _shack(g)
 	for i in 3: _sled(g,i,[Vector2(-134,-24),Vector2(-24,-138),Vector2(146,16)][i])
 	add_child(g.body())
+var raupe_act:Act
+var spot_now:=0
+func _raupe_use()->void:
+	if state.running and state.heard>2: World.c_story.rpc_id(1,"seat")
+	elif _can_build(): World.c_story.rpc_id(1,"install")
 func _raupe_label()->String:
-	var s:=state
+	var s:=state; raupe_act.hold=0.3 if s.running else 1.6
+	if s.running and s.heard>2: return trip.board_label()
 	if s.heard<2: return "Alte Pistenraupe. Ohne Teile fährt sie nicht."
 	for k in PARTS: if s.parts.has(k) and not s.inst.has(k): return PARTS[k]+" einbauen"
 	if s.fuel.count(true)>s.filled: return "Diesel einfüllen"
-	if ready(): return "Motor starten" if not s.running else "Der Motor läuft"
+	if ready(): return "Motor starten" if not s.running else "Der Motor läuft. Gebt der NORDSTERN Bescheid"
 	var m:=PackedStringArray(); for k in PARTS: if not s.inst.has(k): m.append(PARTS[k])
 	if s.filled<3: m.append("Diesel (%d/3)"%s.filled)
 	return "Es fehlt: "+", ".join(m)

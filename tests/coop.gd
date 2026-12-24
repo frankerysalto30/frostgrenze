@@ -15,7 +15,9 @@ func until(f:Callable,t:=12.0)->bool:
 func wait(t:float)->void: await get_tree().create_timer(t).timeout
 func sp(a:Vector3)->Vector3: return World.st.position+a
 func run()->void:
-	host=Game.args.has("host"); var w:=World; ok(await until(func()->bool: return w.running and w.local!=null,40),"Welt geladen"); ok(await until(func()->bool: return w.players.size()==2,40),"Beide Spieler da")
+	host=Game.args.has("host"); var w:=World; ok(await until(func()->bool: return w.running and w.local!=null,40),"Welt geladen")
+	if Game.args.get("part","")=="trip": await trip(w); return
+	ok(await until(func()->bool: return w.players.size()==2,40),"Beide Spieler da")
 	var p:=w.local; w.storm_in=9999; await wait(1.0); var other:Player; for q in w.players.values(): if q!=p: other=q
 	ok(p.is_on_floor(),"Steht auf dem Boden"); ok(w.structs.size()==1 and w.structs.values()[0].type=="stove","Ofen vorhanden")
 	# Bewegung
@@ -117,3 +119,22 @@ func run()->void:
 	if not host: get_tree().quit(fails); return
 	ok(await until(func()->bool: return w.players.size()==1,15),"Mitspieler abgemeldet"); var ns:=w.structs.size(); Game.leave(); await wait(0.5); ok(not w.running,"Spiel beendet"); ok(Game.host(true),"Spielstand geladen"); await wait(0.5); ok(w.structs.size()==ns and w.pz.powered and w.forest.gone.has(0) and w.local.cloth.body==3,"Spielstand vollständig (%d Bauteile)"%w.structs.size())
 	print("RESULT [H2] fails=",fails); get_tree().quit(fails)
+
+## Finale zu zweit: Der Mitspieler kommt erst unterwegs dazu und lenkt
+func trip(w:Node)->void:
+	var S:Story=w.story; var T:Trip=S.trip; var s:Dictionary=S.state
+	if host: s.heard=3; s.running=true; s.filled=3; s.inst={"battery":true,"pump":true,"track":true}; T.depart(); T.put(Passage.cx(-60),-60.0,Passage.dir(-60)); w.local.position=T.beside(1.0)
+	ok(await until(func()->bool: return w.players.size()==2,60),"Beide Spieler da"); var p:Player=w.local; var other:Player; for q in w.players.values(): if q!=p: other=q
+	ok(T.away() and T.pas!=null and p.position.x>2900,"Beide am Pass"); ok(await until(func()->bool: return absf(T.z+60.0)<2.0),"Raupe steht bei beiden gleich (z %.1f)"%T.z)
+	if not host: w.c_story.rpc_id(1,"seat")
+	ok(await until(func()->bool: return S.state.seats.size()>=1),"Mitspieler sitzt am Steuer"); await wait(0.5); if host: w.c_story.rpc_id(1,"seat")
+	ok(await until(func()->bool: return p.seat==(1 if host else 0) and other.seat==(0 if host else 1)),"Sitze verteilt"); T.auto=not host
+	ok(await until(func()->bool: return T.z<-110.0,30),"Raupe fährt bei beiden (z %.0f)"%T.z); ok(p.position.distance_to(S.raupe.position)<2.0 and other.position.distance_to(S.raupe.position)<2.0,"Beide fahren mit"); if host: S.push("",null); await wait(0.3)
+	if host: for i in 3: w.c_story.rpc_id(1,"log",i); await wait(0.1)
+	ok(await until(func()->bool: return not S.state.log.has(false)),"Bäume bei beiden weg"); if host: S.state.ice=2; S.state.ava=2; S.push("",null)
+	await until(func()->bool: return S.state.ice==2); await wait(0.5); if not host: T.put(Passage.cx(-870),-870.0,Passage.dir(-870))
+	ok(await until(func()->bool: return S.state.gate,30),"Tor gerammt"); ok(await until(func()->bool: return S.state.trip==2,30),"Hafen bei beiden"); T.auto=false; w.c_story.rpc_id(1,"unseat"); await wait(0.6); ok(p.seat<0 and p.position.x>2900,"Ausgestiegen"); p.position=w.ter.at(Passage.OX+(2 if host else -2),-1010,0.2)
+	if host: await wait(1.0); S.state.hold=0.5
+	ok(await until(func()->bool: return S.state.hold<=0,15),"Dampf ist da"); w.c_story.rpc_id(1,"line",0 if host else 1); ok(await until(func()->bool: return T.can_board()),"Beide Leinen los"); if not host: await wait(0.8)
+	w.c_story.rpc_id(1,"board"); ok(await until(func()->bool: return S.state.aboard.size()==2,10),"Beide an Bord"); ok(await until(func()->bool: return w.hud.mode=="end",30),"Schlussbild bei beiden"); if host: await wait(4.0); w.c_story.rpc_id(1,"again")
+	ok(await until(func()->bool: return S.state.winter==1 and T.pas==null and w.hud.mode=="" and p.position.x<100,10),"Beide im nächsten Winter"); await wait(0.5); print("RESULT ","[H]" if host else "[C]"," fails=",fails); await wait(0.5 if not host else 5.0); get_tree().quit(fails)

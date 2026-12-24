@@ -91,7 +91,7 @@ func _draw_compass()->void:
 	for m in all_marks(): var v:Vector3=m[0]-p.position; var a2:=fposmod(rad_to_deg(atan2(v.x,-v.z)),360.0); var x2:=clampf(260+wrapf(a2-deg,-180,180)*4.2,6,514); compass.draw_colored_polygon(PackedVector2Array([Vector2(x2-5,0),Vector2(x2+5,0),Vector2(x2,8)]),m[1])
 ## Alles, was der Kompass zeigt: [Ort, Farbe, Text, auch auf dem Bildschirm]
 func all_marks()->Array:
-	var p:=World.local; var a:=[[Vector3(0,World.ter.pad_y["cabin"]+1.0,20),Color(1,0.75,0.35),"Hütte",false]]
+	var p:=World.local; var a:=[]; if not World.story.trip.away(): a.append([Vector3(0,World.ter.pad_y["cabin"]+1.0,20),Color(1,0.75,0.35),"Hütte",false])
 	for q in World.players.values(): if q!=p: a.append([q.position+Vector3(0,1.2,0),Color(0.5,0.9,1.0) if not q.downed else Color(1,0.3,0.2),q.pname,q.downed])
 	for s in World.structs.values(): if s.type=="sack" and s.label==p.pname: a.append([s.position+Vector3(0,0.5,0),Color(0.80,0.62,1.0),"Deine Vorräte",true])
 	for k in marks: a.append([marks[k].pos,marks[k].color,marks[k].text,true])
@@ -119,6 +119,9 @@ func _draw_mate(c:Control)->void:
 	var col:=Color(1,0.4,0.3) if q.downed else DIM; var t:=q.pname+("  am Boden!" if q.downed else ""); c.draw_string_outline(Ui.font,Vector2(0,14),t,HORIZONTAL_ALIGNMENT_LEFT,-1,15,4,Color(0,0,0,0.6)); c.draw_string(Ui.font,Vector2(0,14),t,HORIZONTAL_ALIGNMENT_LEFT,-1,15,col)
 	c.draw_rect(Rect2(0,21,130,5),Color(0,0,0,0.5)); c.draw_rect(Rect2(0,21,130*clampf(q.hp/100.0,0,1),5),Color(0.72,0.18,0.14)); var bt:=("%.1f °C"%q.body).replace(".",","); c.draw_string_outline(Ui.font,Vector2(140,28),bt,HORIZONTAL_ALIGNMENT_LEFT,-1,13,4,Color(0,0,0,0.6)); c.draw_string(Ui.font,Vector2(140,28),bt,HORIZONTAL_ALIGNMENT_LEFT,-1,13,DIM if q.body>35.0 else Color(0.5,0.72,1.0))
 func msg(t:String,s:float)->void: l_msg.text=t; msg_t=s
+## Kurz abblenden, etwa bei der Abfahrt
+func fade(sec:float,c:=Color.BLACK)->void:
+	var r:=ColorRect.new(); r.color=c; r.set_anchors_preset(Control.PRESET_FULL_RECT); r.mouse_filter=Control.MOUSE_FILTER_IGNORE; add_child(r); var tw:=create_tween(); tw.tween_interval(0.35); tw.tween_property(r,"modulate:a",0.0,sec); tw.tween_callback(r.queue_free)
 func toast(t:String)->void: l_toast.text=t; toast_t=3.0
 func hitmark(h:bool)->void: hm_t=0.25; hm_head=h
 func prompt(t:String,k:float)->void: l_prompt.text=t; p_bar.visible=k>0.001; p_bar.value=k
@@ -141,12 +144,14 @@ func _process(d:float)->void:
 	l_clock.text="Tag %d   %02d:%02d Uhr"%[World.day,int(World.wx.hour),int(fmod(World.wx.hour,1.0)*60)]; l_goal.text=_goals(p)
 	post.set_shader_parameter("frost",clampf((36.0-p.body)/4.0,0,1)); post.set_shader_parameter("hurt",maxf(p.hurt_fx,clampf((30-p.hp)/60.0,0,0.5))); post.set_shader_parameter("grey",clampf((35-p.hp)/50.0,0,0.6) if not p.downed else 0.9)
 	if p.downed and mode=="inv": close()
-	if p.downed: l_prompt.text="Am Boden. Erwachen in der Hütte in %d s"%ceili(p.down_t); p_bar.visible=false
+	if p.downed: l_prompt.text="Am Boden. Du kommst in %d s wieder zu dir"%ceili(p.down_t); p_bar.visible=false
 	if p.build_i>=0:
 		var t:String=Build.ORDER[p.build_i]; var df=Build.DEFS[t]; l_build.text="◄  %s  ►\n%s   |   %s\nLinksklick bauen   Mausrad wechseln   Q drehen   X abreißen   B schließen%s"%[df.name,Build.cost_text(df.cost),df.info,"\n"+p.ghost_msg if p.ghost_msg!="" else ""]; l_build.add_theme_color_override("font_color",DIM if p.ghost_ok else Color(1.0,0.6,0.5))
 func _goals(p:Player)->String:
 	var has_f:=false; var o:=""; for s in World.structs.values(): if s.type=="foundation": has_f=true
-	var g:=World.story.goals(); if World.day<3 and not has_f: g.append(["Eigene Basis bauen (B)",false])
+	var g:=World.story.goals(); if World.story.trip.away(): for x in g: o+=("✓ " if x[1] else "○ ")+x[0]+"\n"
+	if World.story.trip.away(): return o
+	if World.day<3 and not has_f: g.append(["Eigene Basis bauen (B)",false])
 	if World.day<4 and p.insul()<5: g.append(["Warme Kleidung nähen (Werkbank)",false])
 	for x in g: o+=("✓ " if x[1] else "○ ")+x[0]+"\n"
 	return o+"Tagebuch: J" if World.story.state.get("heard",0)>0 else o

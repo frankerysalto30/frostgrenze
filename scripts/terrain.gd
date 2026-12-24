@@ -15,6 +15,7 @@ var pad_y:={}
 var _n1:=FastNoiseLite.new()
 var _n2:=FastNoiseLite.new()
 var lake_y:=-4.0
+var far:Passage	## zweite Karte: Pass und Hafen, nur waehrend der Fahrt
 
 func base(x:float,z:float)->float:
 	var h:=_n1.get_noise_2d(x,z)*13.0+_n2.get_noise_2d(x,z)*2.0
@@ -60,18 +61,22 @@ func generate()->void:
 func hi(i:int,j:int)->float: return H[clampi(j,0,N-1)*N+clampi(i,0,N-1)]
 ## exakt passend zur Dreiecksteilung der Kollision
 func height(x:float,z:float)->float:
+	if far and x>1000.0: return far.height(x,z)
 	var fx:=clampf((x+HALF)/STEP,0,N-1.001); var fz:=clampf((z+HALF)/STEP,0,N-1.001); var i:=int(fx); var j:=int(fz); fx-=i; fz-=j
 	var a:=hi(i,j); var b:=hi(i+1,j); var c:=hi(i,j+1); var d:=hi(i+1,j+1)
 	if fx+fz<1.0: return a+(b-a)*fx+(c-a)*fz
 	return d+(c-d)*(1-fx)+(b-d)*(1-fz)
 func normal(x:float,z:float)->Vector3:
 	return Vector3(height(x-1,z)-height(x+1,z),2.0,height(x,z-1)-height(x,z+1)).normalized()
-func is_ice(x:float,z:float)->bool: return Vector2(x,z).distance_to(LAKE)<LAKE_R+4 and col[clampi(roundi((z+HALF)/STEP),0,N-1)*N+clampi(roundi((x+HALF)/STEP),0,N-1)].g>0.45
+func is_ice(x:float,z:float)->bool: return far.is_ice(x,z) if far and x>1000.0 else Vector2(x,z).distance_to(LAKE)<LAKE_R+4 and col[clampi(roundi((z+HALF)/STEP),0,N-1)*N+clampi(roundi((x+HALF)/STEP),0,N-1)].g>0.45
 func at(x:float,z:float,o:=0.0)->Vector3: return Vector3(x,height(x,z)+o,z)
 
-func _build()->void:
+static func mat()->ShaderMaterial:
 	var m:=ShaderMaterial.new(); m.shader=preload("res://shaders/terrain.gdshader")
 	m.set_shader_parameter("t_noise",Mats.noise()); m.set_shader_parameter("s_nrm",load("res://assets/tex/Snow006_n.jpg")); m.set_shader_parameter("r_col",load("res://assets/tex/Rock030_c.jpg")); m.set_shader_parameter("r_nrm",load("res://assets/tex/Rock030_n.jpg"))
+	return m
+func _build()->void:
+	var m:=mat()
 	const C:=64
 	for cj in (N-1)/C:
 		for ci in (N-1)/C:

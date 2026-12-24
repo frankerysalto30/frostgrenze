@@ -64,6 +64,7 @@ var spawn_grace:=2.0
 var full_t:=0.0		## warme Mahlzeit im Bauch, haelt Kaelte ab
 var bed:=Vector3.ZERO	## Aufwachort, ZERO: Huette
 var sleeping:=false
+var seat:=-1			## Sitz in der Raupe, setzt trip.gd: 0 Fahrer, 1 Beifahrer, 2 und 3 Ladeflaeche
 var hand3:Node3D		## sichtbarer Wurfgegenstand
 var hand_id:=""
 var cool:=0.0		## geglaettete Aenderung der Koerpertemperatur pro Sekunde
@@ -205,7 +206,7 @@ func _unhandled_input(e:InputEvent)->void:
 	if e.is_action_pressed("stash"): stash()
 	if e.is_action_pressed("mark"): mark()
 	if e.is_action_pressed("light"): torch=not torch; light.visible=torch; Sfx.ui("empty",-12)
-	if e.is_action_pressed("build"): set_build(-1 if build_i>=0 else 0)
+	if e.is_action_pressed("build") and seat<0: set_build(-1 if build_i>=0 else 0)
 	if e.is_action_pressed("rotate"): ghost_rot+=PI/4
 	if e.is_action_pressed("heal"): heal()
 	if e.is_action_pressed("eat"): eat()
@@ -214,6 +215,7 @@ func switch(w:int)->void:
 	for i in Bag.HOT: if WPN.get(bag[i].get("id",""),0)==w: select(i); return
 func _physics_process(d:float)->void:
 	if not mine: return
+	if seat>=0: spawn_grace-=d; stamina=minf(100,stamina+9.0*d); return
 	spawn_grace-=d; var mv:=Vector2.ZERO; var cold:=clampf((35.2-body)/3.0,0,1)
 	if not lock and not downed: mv=Input.get_vector("left","right","fwd","back")
 	if sleeping and mv.length()>0.3: wake_up()
@@ -278,6 +280,10 @@ func _sense()->void:
 	for s in World.structs.values(): if s.fuel>0: heat=maxf(heat,s.heat(position+Vector3(0,0.5,0)))
 	heat=maxf(heat,World.warm(position+Vector3(0,0.5,0)))
 	if World.pz.powered and World.st.to_local(position).abs().x<8 and absf(World.st.to_local(position).z+1)<6: heat=maxf(heat,30.0)
+	if seat>=0:
+		var run:bool=World.story.state.hp>0 and World.story.state.ice!=1
+		if seat<2: roofed=true; shelter=0.95; heat=maxf(heat,42.0 if run else 6.0)
+		else: roofed=false; shelter=0.35; heat=maxf(heat,14.0 if run else 0.0)
 func hurt(a:float,from:Vector3)->void:
 	if downed or spawn_grace>0: return
 	hurt_fx=minf(1.0,hurt_fx+0.35+a/60.0); recoil+=0.03; regen_block=9.0; Sfx.ui("hurt",-6); World.hud.hit_from(from); damage(a)
@@ -285,14 +291,14 @@ func hurt(a:float,from:Vector3)->void:
 func damage(a:float)->void:
 	hp-=a
 	if hp<=0 and not downed:
-		hp=0; downed=true; down_t=45.0 if World.players.size()>1 else 4.0; set_build(-1); release(); World.hud.msg("Du bist am Boden. %s"%("Dein Mitspieler kann dir aufhelfen." if World.players.size()>1 else ""),5)
+		hp=0; downed=true; down_t=45.0 if World.players.size()>1 else 4.0; set_build(-1); release(); World.hud.msg("Du bist am Boden. %s"%("Dein Mitspieler kann dir aufhelfen." if World.players.size()>1 else ""),5); World.c_story.rpc_id(1,"downed")
 func revive()->void: if downed: downed=false; hp=35; body=maxf(body,34.5); spawn_grace=2.0; World.hud.msg("Du bist wieder auf den Beinen.",3)
 func respawn()->void:
 	downed=false; hp=70; body=36.5; wet=0; spawn_grace=4.0; velocity=Vector3.ZERO
 	var lost:={}; for k in ["wood","scrap","cloth","ammo"]: var g:=Bag.take(bag,k,count(k)/2); if g>0: lost[k]=g
 	bag_changed(); if lost: World.c_lost.rpc_id(1,lost,position)
-	position=World.spawn_pos(); var home:=has_bed(); if home: position=bed+Vector3(0,0.3,0)
-	World.hud.msg("Du wachst %s auf.%s"%["in deinem Bett" if home else "in der Hütte"," Ein Teil deiner Vorräte liegt noch dort, wo du gefallen bist. Der Kompass zeigt die Stelle." if lost else ""],8)
+	var far:=World.story.trip.away(); position=World.spawn_pos(); var home:=has_bed() and not far; if home: position=bed+Vector3(0,0.3,0)
+	World.hud.msg("Du wachst %s auf.%s"%["in deinem Bett" if home else ("neben der Raupe" if far else "in der Hütte")," Ein Teil deiner Vorräte liegt noch dort, wo du gefallen bist. Der Kompass zeigt die Stelle." if lost else ""],8)
 func has_bed()->bool: return bed!=Vector3.ZERO and World.structs.values().any(func(s:Structure)->bool: return s.type=="bed" and s.position.distance_to(bed)<1.0)
 ## Schrei des Heulers: Waerme und Atem weg
 func chill()->void:
@@ -355,6 +361,12 @@ func add_fuel(s:Structure)->void:
 func _interact(d:float)->void:
 	if lock or downed: target=null; release(); World.hud.prompt("",0); return
 	var o:=cam.global_position; var f:=-cam.global_basis.z; target=null; revive_t=maxf(0,revive_t-d*2)
+	if seat>=0:
+		var t:=find_target(o,f) if seat>1 else null; var box_:bool=t!=null and t.get_parent()==World.structs.get(World.story.state.cargo)
+		World.hud.prompt("[E] Ladefläche öffnen" if box_ else World.story.trip.hint(self),0)
+		if Input.is_action_just_pressed("use"): if box_: t.use.call()
+		if Input.is_action_just_pressed("use") and not box_: World.c_story.rpc_id(1,"unseat")
+		return
 	for p in World.players.values():
 		if p!=self and p.downed and p.position.distance_to(position)<2.3 and f.dot((p.position+Vector3(0,0.5,0)-o).normalized())>0.6:
 			World.hud.prompt("[E] halten: %s aufhelfen"%p.pname,revive_t/3.0)
@@ -400,7 +412,7 @@ func _view(d:float)->void:
 	var w:=ray(cam.global_position,-cam.global_basis.z,1.15,1); wall_near=lerpf(wall_near,1.0-cam.global_position.distance_to(w.position)/1.15 if w else 0.0,minf(1,d*9))
 	busy=maxf(0,busy-d); if busy<=0 and act_kind!="": if act_kind=="reload": _reloaded()
 	if busy<=0: act_kind=""
-	if can and busy<=0 and Input.is_action_pressed("fire") and not Game.args.has("bot"): attack()
+	if can and busy<=0 and Input.is_action_pressed("fire") and not Game.args.has("bot") and not seat in [0,1]: attack()
 	# Haltung der Waffe
 	var sway:=Vector3(sin(bob*0.5)*0.010,-absf(cos(bob*0.5))*0.009,0)*mvk*(1-aim*0.85)+Vector3(sin(t*1.1)*0.0016,sin(t*1.7)*0.0022,0)*(1-aim*0.6)+Vector3(shake.x,shake.y,0)*1.5
 	var p:=sway; var rot:=Vector3.ZERO
@@ -489,7 +501,7 @@ func net(p:Vector3,y:float,pi:float,sp:float,w:int,l:bool,dn:bool,c:Dictionary)-
 	if c!=cloth: cloth=c.duplicate(); hum.player_look(cloth,color)
 func anim(n:String)->void: if hum: hum.play(n,1.3,true); anim_t=0.45
 func _other(d:float)->void:
-	var ov:=position; position=position.lerp(net_pos,minf(1,d*14)); yaw=lerp_angle(yaw,net_yaw,minf(1,d*14)); hum.rotation.y=yaw; light.visible=torch and not downed; light.rotation=Vector3(pitch,yaw,0); light.position=Vector3(0.2,1.55,0)+Basis(Vector3.UP,yaw)*Vector3(0,0,-0.45)
+	var ov:=position; position=position.lerp(net_pos,minf(1,d*14)) if seat<0 else World.story.raupe.transform*Trip.SEATS[seat]; yaw=lerp_angle(yaw,net_yaw,minf(1,d*14)); hum.rotation.y=yaw; light.visible=torch and not downed; light.rotation=Vector3(pitch,yaw,0); light.position=Vector3(0.2,1.55,0)+Basis(Vector3.UP,yaw)*Vector3(0,0,-0.45)
 	gun3.visible=wpn==1 and not downed; axe3.visible=wpn==2 and not downed; anim_t-=d; tag.modulate=Color(1,0.4,0.3) if downed else Color(0.9,0.9,0.85,0.8); tag.text=pname+(" (am Boden)" if downed else ""); tag.visible=true
 	var gb:=Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,pitch*0.8)*Basis(Vector3.UP,PI); gun3.global_transform=Transform3D(gb,hum.hand.global_position+gb*Vector3(0.0,0.05,0.06))
 	if axe_b==Basis(): var hb:=hum.sk.get_bone_global_rest(hum.sk.find_bone("hand_r")).basis.orthonormalized(); axe_b=hb.inverse()*Basis(Vector3(0,-1,0),Vector3(0,0,1),Vector3(-1,0,0)); axe_o=hb.inverse()*Vector3(-0.085,-0.03,-0.14)
