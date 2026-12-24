@@ -60,7 +60,7 @@ func run()->void:
 		p.position=chest.position+Vector3(2,0.3,0); await wait(0.4); var c1:int=p.count("cloth"); var h1:int=p.have("cloth"); p.pay({"cloth":c1+3}); ok(p.have("cloth")==h1-c1-3 and h1==c1+7,"Zahlen aus der Truhe wirkt sofort"); w.c_label.rpc_id(1,chest.id,"  Lager Nord "); p.hp=61; w.p_mark.rpc(chest.position,false)
 	ok(await until(func()->bool: return Bag.count(chest.items,"cloth")==4),"Truhe nach Bauen bei beiden gleich"); ok(await until(func()->bool: return chest.label=="Lager Nord"),"Truhenname bei beiden"); ok(await until(func()->bool: return w.hud.marks.size()==1),"Markierung bei beiden")
 	if host: ok(await until(func()->bool: return absf(other.hp-61)<4),"Leben des Mitspielers sichtbar (%.0f)"%other.hp)
-	else: p.put("cloth",5,22); p.stash(); await wait(0.3); ok(p.count("cloth")==0,"Einlagern vom Mitspieler"); p.hp=100
+	else: p.put("cloth",5,22); p.stash(); await wait(0.3); ok(p.count("cloth")==0,"Einlagern vom Mitspieler"); await wait(1.7); p.hp=100	# der Status geht nur alle 0,5 s hinaus, der Host muss die 61 sehen koennen
 	ok(await until(func()->bool: return Bag.count(chest.items,"cloth")==9),"Eingelagertes bei beiden")
 	# Beutel am Boden
 	await wait(0.6)
