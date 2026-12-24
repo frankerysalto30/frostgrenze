@@ -53,6 +53,13 @@ func run()->void:
 		w.c_put.rpc_id(1,ck,3,"quatsch",5,21); w.c_take.rpc_id(1,ck,99,"cloth",5,21)
 	ok(await until(func()->bool: return a_scrap.call()==0 and chest.items[3].get("id","")=="cloth" and chest.items[3].n==7),"Truhe nach Tausch gleich")
 	if host: w.hud.close()
+	# Nahe Truhe: Mitspieler baut mit Material des Hosts, Name, Status, Markierung
+	if not host:
+		p.position=chest.position+Vector3(2,0.3,0); await wait(0.4); var c1:int=p.count("cloth"); var h1:int=p.have("cloth"); p.pay({"cloth":c1+3}); ok(p.have("cloth")==h1-c1-3 and h1==c1+7,"Zahlen aus der Truhe wirkt sofort"); w.c_label.rpc_id(1,chest.id,"  Lager Nord "); p.hp=61; w.p_mark.rpc(chest.position,false)
+	ok(await until(func()->bool: return Bag.count(chest.items,"cloth")==4),"Truhe nach Bauen bei beiden gleich"); ok(await until(func()->bool: return chest.label=="Lager Nord"),"Truhenname bei beiden"); ok(await until(func()->bool: return w.hud.marks.size()==1),"Markierung bei beiden")
+	if host: ok(await until(func()->bool: return absf(other.hp-61)<4),"Leben des Mitspielers sichtbar (%.0f)"%other.hp)
+	else: p.put("cloth",5,22); p.stash(); await wait(0.3); ok(p.count("cloth")==0,"Einlagern vom Mitspieler"); p.hp=100
+	ok(await until(func()->bool: return Bag.count(chest.items,"cloth")==9),"Eingelagertes bei beiden")
 	# Beutel am Boden
 	await wait(0.6)
 	if not host: var c0:int=p.count("wood"); var g:=Bag.take(p.bag,"wood",3); w.c_drop.rpc_id(1,"wood",g,p.drop_pos()); ok(c0==p.count("wood")+3,"Holz weggelegt")

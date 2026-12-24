@@ -60,6 +60,9 @@ var ghost_xf:=Transform3D()
 var ghost_rot:=0.0
 var ghost_msg:=""
 var spawn_grace:=2.0
+var cool:=0.0		## geglaettete Aenderung der Koerpertemperatur pro Sekunde
+var vit_t:=0.0
+var breath:GPUParticles3D
 # Abbild
 var hum:Human
 var net_pos:=Vector3.ZERO
@@ -83,7 +86,7 @@ func _setup_own()->void:
 	for k in [[1,"fp_rifle"],[2,"fp_axe"]]:
 		var n:Node3D=(load("res://assets/models/%s.glb"%k[1]) as PackedScene).instantiate(); n.rotation.y=PI; var h:=Node3D.new(); h.add_child(n); vmr.add_child(h); vm[k[0]]=h; dress(n)
 	muzzle=OmniLight3D.new(); muzzle.light_color=Color(1,0.75,0.4); muzzle.omni_range=12; muzzle.light_energy=0; muzzle.position=Vector3(0.12,-0.1,-1.2); cam.add_child(muzzle)
-	ghost=MeshInstance3D.new(); ghost.visible=false; ghost.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; World.add_child(ghost); show_weapon()
+	ghost=MeshInstance3D.new(); ghost.visible=false; ghost.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; World.add_child(ghost); show_weapon(); _breath(cam,Vector3(0,-0.13,-0.32),0.16)
 func dress(n:Node)->void:
 	for m in n.find_children("*","MeshInstance3D",true,false):
 		m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -96,21 +99,30 @@ static func weapon_mat(n:String)->Material:
 	match n:
 		"M_Gloves": r=Human.cloth(Color(0.075,0.055,0.04),0.7); r.set_shader_parameter("frost",0.0); r.set_shader_parameter("weave",0.4)
 		"M_Parka": r=Human.cloth(Color(0.10,0.13,0.10)); r.set_shader_parameter("frost",0.0)
-		"Material_2","Material_4","GunWood": r=Mats.surf("w_wood","Wood060",{"scale":5.0,"normal_strength":0.3,"tint":Color(0.44,0.26,0.16),"saturation":0.9,"local_space":true,"rough_add":-0.15,"swap_xy":true})
+		"Material_2","Material_4","GunWood": r=Mats.surf("w_wood","Wood060",{"scale":5.0,"normal_strength":0.3,"tint":Color(0.50,0.29,0.17),"saturation":0.9,"local_space":true,"rough_add":0.12,"spec":0.2,"swap_xy":true})
 		"Edge": r=Mats.surf("w_edge","Metal063",{"scale":3.0,"tint":Color(0.85,0.87,0.9),"metallic":0.9,"local_space":true,"rough_add":0.1})
-		_: r=Mats.surf("w_metal","Metal063",{"scale":2.5,"tint":Color(0.20,0.20,0.21),"metallic":0.85,"local_space":true,"rough_add":0.16})
+		_: r=Mats.surf("w_metal","Metal063",{"scale":2.5,"tint":Color(0.24,0.24,0.25),"metallic":0.55,"spec":0.35,"local_space":true,"rough_add":0.25})
 	if not n.begins_with("Material") : wm[n]=r
 	return r
 func _setup_other()->void:
 	hum=Human.new(); add_child(hum); add_child(light); light.position=Vector3(0.2,1.55,-0.25); color=[Color(0.10,0.13,0.10),Color(0.09,0.12,0.17),Color(0.17,0.10,0.07),Color(0.14,0.13,0.09)][World.pidx(pid)%4]; hum.player_look(cloth,color)
 	gun3=(load("res://assets/models/rifle.glb") as PackedScene).instantiate(); axe3=(load("res://assets/models/axe.glb") as PackedScene).instantiate()
 	for g in [gun3,axe3]: hum.hand.add_child(g); dress(g); for m in g.find_children("*","MeshInstance3D",true,false): m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	tag=Label3D.new(); tag.text=pname; tag.billboard=BaseMaterial3D.BILLBOARD_ENABLED; tag.position.y=2.12; tag.pixel_size=0.0032; tag.font_size=40; tag.outline_size=8; tag.modulate=Color(0.9,0.9,0.85,0.8); add_child(tag); net_pos=position
+	tag=Label3D.new(); tag.text=pname; tag.billboard=BaseMaterial3D.BILLBOARD_ENABLED; tag.position.y=2.12; tag.pixel_size=0.0032; tag.font_size=40; tag.outline_size=8; tag.modulate=Color(0.9,0.9,0.85,0.8); add_child(tag); net_pos=position; _breath(self,Vector3(0,1.62,-0.22),0.5)
+## Atemwolke, bei eigenem Blick nur angedeutet
+func _breath(par:Node3D,at_p:Vector3,al:float)->void:
+	breath=GPUParticles3D.new(); breath.amount=9; breath.lifetime=1.5; breath.one_shot=true; breath.explosiveness=0.55; breath.emitting=false; breath.position=at_p; breath.local_coords=false; breath.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var pm:=ParticleProcessMaterial.new(); pm.direction=Vector3(0,-0.1,-1); pm.spread=14; pm.initial_velocity_min=0.25; pm.initial_velocity_max=0.55; pm.damping_min=0.3; pm.damping_max=0.4; pm.gravity=Vector3(0.06,0.10,0.03); pm.scale_min=0.6; pm.scale_max=1.3; pm.angle_min=-180; pm.angle_max=180
+	var c:=Curve.new(); c.add_point(Vector2(0,0.25)); c.add_point(Vector2(1,1)); var ct:=CurveTexture.new(); ct.curve=c; pm.scale_curve=ct; var g:=Gradient.new(); g.set_color(0,Color(1,1,1,0)); g.set_color(1,Color(1,1,1,0)); g.add_point(0.25,Color(1,1,1,1)); var gt:=GradientTexture1D.new(); gt.gradient=g; pm.color_ramp=gt
+	var q:=QuadMesh.new(); q.size=Vector2(0.24,0.24); var m:=StandardMaterial3D.new(); m.albedo_texture=load("res://assets/tex/puff.png"); m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA; m.vertex_color_use_as_albedo=true; m.albedo_color=Color(0.9,0.94,1.0,al); m.billboard_mode=BaseMaterial3D.BILLBOARD_PARTICLES; m.billboard_keep_scale=true; m.shading_mode=BaseMaterial3D.SHADING_MODE_PER_VERTEX; q.material=m; breath.process_material=pm; breath.draw_pass_1=q; par.add_child(breath)
+	var t:=Timer.new(); t.wait_time=randf_range(3.0,3.8); t.autostart=true; t.timeout.connect(func()->void: if not downed and World.wx.indoor<0.6 and aim<0.2: breath.restart()); add_child(t)
 static func start_bag()->Array:
 	var b:=Bag.empty(Bag.SIZE); var i:=0
 	for e in [["rifle",1],["axe",1],["bandage",1],["food",1]]: b[i]={"id":e[0],"n":e[1]}; i+=1
 	b[10]={"id":"wood","n":6}; b[11]={"id":"ammo","n":10}; return b
 func count(id:String)->int: return Bag.count(bag,id)
+## Eigene Menge plus alles in nahen Truhen. Damit wird gebaut, hergestellt und geheizt.
+func have(id:String)->int: return count(id)+World.near_count(position,id)
 func in_hand()->String: return bag[sel].get("id","")
 ## Nach jeder Aenderung am Rucksack: Hand und Anzeige nachziehen
 func bag_changed()->void:
@@ -126,7 +138,7 @@ func select(i:int)->void:
 	sel=i; bag_changed(); Sfx.ui("pickup",-16); World.hud.show_name(Bag.title(in_hand()) if in_hand()!="" else "")
 ## Legt in den Rucksack; was nicht passt, faellt als Beutel zu Boden
 func put(id:String,n:int,want:=-1)->void:
-	var r:=Bag.add(bag,id,n,want,Bag.HOT)
+	var r:=Bag.add(bag,id,n,want,Bag.HOT); if want<0 and World.hud: World.hud.feed(id,n-r)
 	if r>0: World.c_drop.rpc_id(1,id,r,drop_pos()); World.hud.msg("Der Rucksack ist voll. Der Rest liegt vor dir.",3)
 	bag_changed()
 func drop_pos()->Vector3:
@@ -178,6 +190,8 @@ func _unhandled_input(e:InputEvent)->void:
 	if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]: select(posmod(sel+(-1 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1),Bag.HOT))
 	for i in Bag.HOT: if e.is_action_pressed("slot%d"%i): select(i)
 	if e.is_action_pressed("reload"): reload()
+	if e.is_action_pressed("stash"): stash()
+	if e.is_action_pressed("mark"): mark()
 	if e.is_action_pressed("light"): torch=not torch; light.visible=torch; Sfx.ui("empty",-12)
 	if e.is_action_pressed("build"): set_build(-1 if build_i>=0 else 0)
 	if e.is_action_pressed("rotate"): ghost_rot+=PI/4
@@ -230,7 +244,7 @@ func _vitals(d:float)->void:
 		if dl<0: body-=minf(0.028,-dl*0.00046)*d
 		else:
 			body=move_toward(body,37.0,minf(0.06,dl*0.0036)*d)
-	body=clampf(body,24.0,37.2)
+	body=clampf(body,24.0,37.2); cool=lerpf(cool,minf(0.0,dl*0.00046) if body<37.0 or dl<0 else 0.0,minf(1,d*1.5)); vit_t-=d; if vit_t<=0: vit_t=0.5; World.p_vitals.rpc(hp,body)
 	if not roofed: wet=minf(100,wet+d*(0.22*wx.storm+0.015))
 	wet=maxf(0,wet-d*(heat*0.035+(0.12 if roofed else 0.0)))
 	if body<32.5 and not downed: damage((32.5-body)*0.55*d+0.25*d)
@@ -252,7 +266,7 @@ func _sense()->void:
 	if World.pz.powered and World.st.to_local(position).abs().x<8 and absf(World.st.to_local(position).z+1)<6: heat=maxf(heat,30.0)
 func hurt(a:float,from:Vector3)->void:
 	if downed or spawn_grace>0: return
-	hurt_fx=minf(1.0,hurt_fx+0.35+a/60.0); recoil+=0.03; regen_block=9.0; Sfx.ui("hurt",-6); damage(a)
+	hurt_fx=minf(1.0,hurt_fx+0.35+a/60.0); recoil+=0.03; regen_block=9.0; Sfx.ui("hurt",-6); World.hud.hit_from(from); damage(a)
 	if from!=Vector3.ZERO: velocity+=(position-from).normalized()*2.5
 func damage(a:float)->void:
 	hp-=a
@@ -261,28 +275,41 @@ func damage(a:float)->void:
 func revive()->void: if downed: downed=false; hp=35; body=maxf(body,34.5); spawn_grace=2.0; World.hud.msg("Du bist wieder auf den Beinen.",3)
 func respawn()->void:
 	downed=false; hp=70; body=36.5; wet=0; spawn_grace=4.0; velocity=Vector3.ZERO
-	for k in ["wood","scrap","cloth","ammo"]: Bag.take(bag,k,count(k)/2)
-	bag_changed()
-	position=World.spawn_pos(); World.hud.msg("Du wachst in der Hütte auf. Die Hälfte deiner Vorräte ist verloren.",6)
+	var lost:={}; for k in ["wood","scrap","cloth","ammo"]: var g:=Bag.take(bag,k,count(k)/2); if g>0: lost[k]=g
+	bag_changed(); if lost: World.c_lost.rpc_id(1,lost,position)
+	position=World.spawn_pos(); World.hud.msg("Du wachst in der Hütte auf.%s"%(" Ein Teil deiner Vorräte liegt noch dort, wo du gefallen bist. Der Kompass zeigt die Stelle." if lost else ""),8)
 func heal()->void: if count("bandage")>0 and hp<98: Bag.take(bag,"bandage",1); bag_changed(); hp=minf(100,hp+45); Sfx.ui("pickup"); World.hud.msg("Verband angelegt",2)
 func eat()->void: if count("food")>0: Bag.take(bag,"food",1); bag_changed(); hp=minf(100,hp+15); body=minf(37.0,body+0.7); stamina=100; Sfx.ui("empty",-6); World.hud.msg("Konserve gegessen: +0,7 °C",2)
 func give(it:Dictionary)->void:
-	var a:=PackedStringArray()
-	for k in it:
-		if not Game.INFO.has(k): continue
-		put(k,it[k]); a.append("+%d %s"%[it[k],Bag.title(k)])
-	if a.size(): World.hud.toast(", ".join(a)); Sfx.ui("pickup",-4)
+	var any:=false
+	for k in it: if Game.INFO.has(k): put(k,it[k]); any=true
+	if any: Sfx.ui("pickup",-4)
 func has(c:Dictionary)->bool:
 	for k in c:
-		if count(k)<c[k]:
+		if have(k)<c[k]:
 			return false
 	return true
 func pay(c:Dictionary)->void:
-	for k in c: Bag.take(bag,k,c[k])
+	var rest:={}; for k in c: var g:=Bag.take(bag,k,c[k]); if g<c[k]: rest[k]=c[k]-g
+	# Fehlendes aus nahen Truhen. Beim Mitspieler vorab abziehen, der Host schickt danach den gueltigen Stand
+	if rest: if not multiplayer.is_server(): World.near_take(position,rest.duplicate())
+	if rest: World.c_use.rpc_id(1,rest,position)
 	bag_changed()
+## Alles aus dem Rucksack, wovon in nahen Truhen schon etwas liegt, dort einlagern. Schnellleiste und Patronen bleiben.
+func stash()->void:
+	var o:={}
+	for i in range(Bag.HOT,Bag.SIZE):
+		var id:String=bag[i].get("id",""); if id in ["","ammo"] or World.near_count(position,id)<1: continue
+		o[id]=o.get(id,0)+Bag.take_at(bag,i,bag[i].n)
+	if o.is_empty(): World.hud.msg("Keine Truhe in der Nähe, in der davon schon etwas liegt." if World.near_chests(position).size() else "Hier ist keine Truhe in der Nähe.",3); return
+	bag_changed(); World.c_stash.rpc_id(1,o,position); Sfx.ui("pickup",-8)
+## Markierung fuer alle an die Stelle setzen, auf die man schaut
+func mark()->void:
+	var r:=ray(cam.global_position,-cam.global_basis.z,260,1|4|8); if r.is_empty(): return
+	World.p_mark.rpc(r.position,r.collider is Enemy and not r.collider.dead)
 func add_fuel(s:Structure)->void:
-	if count("wood")<1: World.hud.msg("Kein Holz. Mit der Axt Bäume fällen.",3); return
-	if s.fuel>540: World.hud.msg("Mehr passt nicht hinein.",2); return
+	if have("wood")<1: World.hud.msg("Kein Holz. Mit der Axt Bäume fällen.",3); return
+	if s.fuel>World.FUEL_MAX-60: World.hud.msg("Mehr passt nicht hinein.",2); return
 	pay({"wood":1}); World.c_fuel.rpc_id(1,s.id); Sfx.ui("wood1",-6)
 
 func _interact(d:float)->void:
@@ -397,7 +424,7 @@ func _building(_d:float)->void:
 	if ghost_t!=ty: ghost_t=ty; ghost.mesh=Build.get_mesh(ty)
 	var o:=cam.global_position; var f:=-cam.global_basis.z; var r:=ray(o,f,6.0,1); var p:Vector3=r.position if r else o+f*5.0
 	var res:=World.snap(ty,p,yaw+ghost_rot,r); ghost_xf=res[0]; ghost_msg=res[1]; ghost_ok=ghost_msg=="" and has(Build.DEFS[ty].cost)
-	if ghost_msg=="" and not ghost_ok: ghost_msg="Es fehlt Material: "+Build.cost_text(Build.DEFS[ty].cost)
+	if ghost_msg=="" and not ghost_ok: ghost_msg="Es fehlt Material: "+Build.cost_have(Build.DEFS[ty].cost,self)
 	ghost.visible=true; ghost.global_transform=ghost_xf; ghost.scale=Vector3.ONE*1.005; ghost.material_override=Mats.get_m("ghost_ok" if ghost_ok else "ghost_bad")
 func place()->void:
 	if not ghost_ok: World.hud.msg(ghost_msg,2); Sfx.ui("empty",-6); return

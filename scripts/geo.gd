@@ -51,6 +51,16 @@ func mesh()->ArrayMesh:
 	if am==null: am=ArrayMesh.new()
 	for i in mats.size(): am.surface_set_material(i,Mats.get_m(mats[i]))
 	return am
+## Wie mesh(), aber nach Orten aufgeteilt, damit nur gezeichnet wird, was in der Naehe ist
+func split(par:Node3D,cell:=48.0)->void:
+	var full:=mesh()
+	for i in full.get_surface_count():
+		var arr:=full.surface_get_arrays(i); var v:PackedVector3Array=arr[Mesh.ARRAY_VERTEX]; var ix:PackedInt32Array=arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] else PackedInt32Array(range(v.size())); var parts:={}
+		for t in range(0,ix.size(),3):
+			var k:=Vector2i(floori(v[ix[t]].x/cell),floori(v[ix[t]].z/cell)); if not parts.has(k): parts[k]=PackedInt32Array()
+			parts[k].append(ix[t]); parts[k].append(ix[t+1]); parts[k].append(ix[t+2])
+		for k in parts:
+			var src:=SurfaceTool.new(); var one:=ArrayMesh.new(); arr[Mesh.ARRAY_INDEX]=parts[k]; one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr); src.create_from(one,0); src.deindex(); src.index(); var mi:=MeshInstance3D.new(); mi.mesh=src.commit(); mi.mesh.surface_set_material(0,full.surface_get_material(i)); par.add_child(mi)
 func body(layer:=1)->StaticBody3D:
 	var b:=StaticBody3D.new(); b.collision_layer=layer; b.collision_mask=0
 	add_shapes(b); var mi:=MeshInstance3D.new(); mi.name="M"; mi.mesh=mesh(); b.add_child(mi); return b

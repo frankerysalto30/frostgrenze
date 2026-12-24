@@ -48,6 +48,10 @@ static func move(a:Array,f:int,t:int,n:int)->void:
 	if a[t].is_empty() or a[t].id==id: var rest:=_fill(a,t,id,n); take_at(a,f,n-rest)
 	elif n==a[f].n:
 		var x=a[t]; a[t]=a[f]; a[f]=x
+## Gleiche Mengen, nach Art geordnet und gestapelt
+static func sorted(a:Array)->Array:
+	var d:=totals(a); var b:=empty(a.size()); for id in Game.INFO: if d.has(id): add(b,id,d[id])
+	return b
 static func from_dict(d:Dictionary,n:int)->Array:
 	var a:=empty(n); for k in d: add(a,k,int(d[k]))
 	return a

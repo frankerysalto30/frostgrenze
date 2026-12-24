@@ -27,9 +27,9 @@ void sky(){
 	// Nordlicht: senkrecht verschmierte Baender im Norden
 	if(aurora>0.001&&d.y>0.02){
 		vec2 a=vec2(atan(d.x,-d.z)*0.55,d.y); float w=texture(t_noise,vec2(a.x*0.35+TIME*0.0016,0.3)).r; float band=0.16+w*0.42;
-		float ray=texture(t_noise,vec2(a.x*3.2+w*0.7,TIME*0.004)).r*0.6+texture(t_noise,vec2(a.x*9.0-TIME*0.003,0.7)).r*0.4; ray=smoothstep(0.30,0.72,ray);
+		float ray=texture(t_noise,vec2(a.x*1.5+w*0.7,TIME*0.004)).r*0.6+texture(t_noise,vec2(a.x*4.0-TIME*0.003,0.7)).r*0.4; ray=smoothstep(0.18,0.85,ray);
 		float up=a.y-band; float v=smoothstep(-0.035,0.0,up)*exp(-max(up,0.0)*(5.5-3.0*ray)); float w2=texture(t_noise,vec2(a.x*0.6-TIME*0.0021,0.85)).r; float up2=a.y-0.08-w2*0.3; v+=0.5*smoothstep(-0.03,0.0,up2)*exp(-max(up2,0.0)*9.0)*ray;
-		vec3 ac=mix(vec3(0.10,0.85,0.42),vec3(0.35,0.22,0.75),smoothstep(0.02,0.42,up)); c+=ac*v*(0.25+ray)*aurora*0.42*(1.0-shade*0.8)*smoothstep(-0.55,0.25,-d.z);
+		vec3 ac=mix(vec3(0.10,0.85,0.42),vec3(0.35,0.22,0.75),smoothstep(0.02,0.42,up)); c+=ac*v*(0.25+ray)*aurora*0.60*(1.0-shade*0.8)*smoothstep(-0.55,0.25,-d.z);
 	}
 	COLOR=c*energy;
 }

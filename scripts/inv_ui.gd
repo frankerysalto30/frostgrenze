@@ -51,13 +51,13 @@ func _ready()->void:
 	for i in Bag.HOT: var s:=Slot.new(self,"bag",i); hotbar.add_child(s); slots.append(s)
 	var w:=S*10+45; hotbar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); hotbar.offset_left=-w/2; hotbar.offset_right=w/2; hotbar.offset_top=-S-22; hotbar.offset_bottom=-22
 	name_l=hud.lab(17); name_l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; add_child(name_l); name_l.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); name_l.offset_left=-300; name_l.offset_right=300; name_l.offset_top=-S-52; name_l.offset_bottom=-S-28
-	panel=PanelContainer.new(); panel.add_theme_stylebox_override("panel",Hud.style(Color(0.045,0.052,0.058,0.95),24)); panel.visible=false; add_child(panel)
+	panel=PanelContainer.new(); panel.add_theme_stylebox_override("panel",Ui.window(24)); panel.visible=false; add_child(panel)
 	var all:=VBoxContainer.new(); all.add_theme_constant_override("separation",14); panel.add_child(all); var h:=HBoxContainer.new(); h.add_theme_constant_override("separation",30); all.add_child(h)
 	var e:=_col(h,"Kleidung"); e.custom_minimum_size.x=190
 	for k in Game.SLOTS:
 		var r:=HBoxContainer.new(); r.add_theme_constant_override("separation",10); var s:=Slot.new(self,"eq",0,k); slots.append(s); r.add_child(s); var l:=hud.lab(14,Color(0.7,0.73,0.73)); l.name="L"; l.size_flags_vertical=Control.SIZE_SHRINK_CENTER; r.add_child(l); s.set_meta("l",l); e.add_child(r)
 	stats=hud.lab(14); e.add_child(stats)
-	var b:=_col(h,"Rucksack"); b.add_child(_grid("bag",Bag.HOT,Bag.SIZE,6)); var so:=hud.btn("Sortieren",_sort); so.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN; b.add_child(so)
+	var b:=_col(h,"Rucksack"); b.add_child(_grid("bag",Bag.HOT,Bag.SIZE,6)); var hb:=HBoxContainer.new(); hb.add_theme_constant_override("separation",8); b.add_child(hb); hb.add_child(hud.btn("Sortieren",_sort)); hb.add_child(hud.btn("In nahe Truhen einlagern (V)",func()->void: World.local.stash()))
 	right=_col(h,""); right.custom_minimum_size.x=S*5+20
 	info=hud.lab(14,Color(0.7,0.73,0.73)); all.add_child(info)
 	cur=Control.new(); cur.mouse_filter=Control.MOUSE_FILTER_IGNORE; cur.z_index=10; add_child(cur); cur.draw.connect(_draw_cur)
@@ -69,7 +69,9 @@ func _grid(src:String,a:int,b:int,cols:int)->GridContainer:
 	for i in range(a,b): var s:=Slot.new(self,src,i); g.add_child(s); slots.append(s)
 	return g
 func show_open(k:String,b:bool)->void: open=true; box=k; bench=b; held={}; panel.visible=true; name_t=0; _fill_right(); refresh()
-func shut()->void: open=false; panel.visible=false; held={}; hover=null; pressed=null; box=""; cur.queue_redraw(); refresh()
+func shut()->void:
+	if open and get_viewport().gui_get_focus_owner(): get_viewport().gui_get_focus_owner().release_focus()
+	open=false; panel.visible=false; held={}; hover=null; pressed=null; box=""; cur.queue_redraw(); refresh()
 func refresh()->void:
 	var p:=World.local; if p==null: return
 	if held and (held.slot.item().get("id","")!=held.id or held.slot.item().n<held.n): held={}; cur.queue_redraw()
@@ -88,25 +90,30 @@ func _fill_right()->void:
 	var p:=World.local; var l:=hud.lab(22); right.add_child(l)
 	if box!="":
 		l.text=_box_title(); right.add_child(_grid("box",0,Bag.BOX,5)); var h:=HBoxContainer.new(); h.add_theme_constant_override("separation",8); right.add_child(h)
-		h.add_child(hud.btn("Alles nehmen (R)",take_all)); h.add_child(hud.btn("Gleiches einlagern",store_same)); return
+		h.add_child(hud.btn("Alles nehmen (R)",take_all)); h.add_child(hud.btn("Gleiches hinein",store_same)); h.add_child(hud.btn("Sortieren",func()->void: World.c_sort.rpc_id(1,box)))
+		var id:=int(box.substr(1))
+		if box.begins_with("s") and World.structs.has(id) and World.structs[id].type=="chest":
+			l.text="Truhe"; var e:=LineEdit.new(); e.name="Name"; e.max_length=24; e.text=World.structs[id].label; e.placeholder_text="Truhe beschriften, z. B. Holz"; right.add_child(e); right.move_child(e,1)
+			var send:=func()->void: if World.structs.has(id) and e.text.strip_edges()!=World.structs[id].label: World.c_label.rpc_id(1,id,e.text)
+			e.text_submitted.connect(func(_t:String)->void: send.call(); e.release_focus()); e.focus_exited.connect(send)
+		return
 	l.text="Werkbank" if bench else "Herstellen"
 	var rs:=[]
 	for s in Game.SLOTS: var lv:int=p.cloth[s]; if lv<Game.CRAFT_CLOTH[s].size(): rs.append(["%s%d"%[s,lv+1],1,Game.CRAFT_CLOTH[s][lv],true,func()->void: p.cloth[s]+=1; p.bag_changed()])
 	rs.append(["ammo",6,{"scrap":3},true,func()->void: p.put("ammo",6)]); rs.append(["bandage",1,{"cloth":2},false,func()->void: p.put("bandage",1)])
 	for r in rs:
 		var h:=HBoxContainer.new(); h.add_theme_constant_override("separation",10); var t:=TextureRect.new(); t.texture=Bag.icon(r[0]); t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; t.custom_minimum_size=Vector2(42,42); h.add_child(t)
-		var x:=hud.lab(14); x.text="%s%s\n%s"%["" if r[1]==1 else "%d "%r[1],Bag.title(r[0]),Build.cost_text(r[2])]; x.custom_minimum_size.x=165; h.add_child(x); var en:bool=p.has(r[2]) and (bench or not r[3])
+		var x:=hud.lab(14); x.text="%s%s\n%s"%["" if r[1]==1 else "%d "%r[1],Bag.title(r[0]),Build.cost_have(r[2],p)]; x.custom_minimum_size.x=205; h.add_child(x); var en:bool=p.has(r[2]) and (bench or not r[3])
 		var b:=hud.btn("Herstellen",func()->void: if p.has(r[2]): p.pay(r[2]); r[4].call(); Sfx.ui("build",-12),en); b.size_flags_vertical=Control.SIZE_SHRINK_CENTER; h.add_child(b); right.add_child(h)
 	if not bench: var n:=hud.lab(13,Color(0.7,0.73,0.73)); n.text="Kleidung und Patronen nur an der Werkbank."; right.add_child(n)
 func _box_title()->String:
 	var i:=int(box.substr(1))
 	match box.left(1):
-		"s": return "Truhe" if World.structs.has(i) and World.structs[i].type=="chest" else "Beutel"
+		"s": return "Truhe" if World.structs.has(i) and World.structs[i].type=="chest" else ("Vorräte von %s"%World.structs[i].label if World.structs.has(i) and World.structs[i].label!="" else "Beutel")
 		"e": return "Erfrorener"
 	return {"locker":"Schließfach","sack":"Rucksack im Schnee","vault":"Lagerkiste"}.get(World.loot_acts[i].get_meta("kind"),"Kiste")
 func _sort()->void:
-	var p:=World.local; var d:=Bag.totals(p.bag.slice(Bag.HOT)); for i in range(Bag.HOT,Bag.SIZE): p.bag[i]={}
-	for id in Game.INFO: if d.has(id): Bag.add(p.bag,id,d[id],-1,Bag.HOT)
+	var p:=World.local; var b:=Bag.sorted(p.bag.slice(Bag.HOT)); for i in b.size(): p.bag[Bag.HOT+i]=b[i]
 	p.bag_changed()
 func take_all()->void:
 	var a:=World.box(box); for i in a.size(): if a[i]: World.c_take.rpc_id(1,box,i,a[i].id,a[i].n,-1)
@@ -137,11 +144,13 @@ func _input(e:InputEvent)->void:
 	if not open: return
 	if e is InputEventMouseButton and e.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
 		var s:=slot_at(e.position)
+		if e.pressed and get_viewport().gui_get_focus_owner() is LineEdit: get_viewport().gui_get_focus_owner().release_focus()
 		if s==null and held.is_empty(): return	# Knoepfe usw.
 		if e.pressed: _press(s,e)
 		else: _release(s,e)
 		refresh(); cur.queue_redraw(); get_viewport().set_input_as_handled()
-	elif e is InputEventKey and e.pressed and not e.echo:
+	elif e is InputEventKey and e.pressed and not e.echo and not get_viewport().gui_get_focus_owner() is LineEdit:
+		if e.is_action("stash"): World.local.stash(); get_viewport().set_input_as_handled()
 		if e.is_action("reload") and box!="": take_all(); get_viewport().set_input_as_handled()
 		for i in Bag.HOT:
 			if e.is_action("slot%d"%i):

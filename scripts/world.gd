@@ -2,6 +2,9 @@ extends Node3D
 ## Spielwelt und saemtliche Netzwerk-Nachrichten.
 ## Regel: c_* = Bitte an den Host, s_* = Entscheidung des Hosts an alle, p_* = Spieler an alle.
 const SAVE_V:=1
+const NEAR:=20.0	## so weit reichen nahe Truhen beim Bauen, Herstellen und Einlagern
+const FUEL_MAX:=1200.0
+const WOOD_BURN:={"campfire":150.0,"stove":240.0}	## Sekunden pro Holz
 var running:=false
 var players:={}
 var enemies:={}
@@ -17,6 +20,8 @@ var order:=[]
 var looted:={}
 var boxes:={}	## Inhalt geoeffneter Fundkisten ("l"+Nummer) und Gegner ("e"+Nummer); Truhen und Beutel ("s"+Nummer) liegen in structs
 var loot_acts:=[]
+var kept:={}	## Fundkisten, in die jemand selbst etwas gelegt hat: werden nicht neu gefuellt
+var tracks:Tracks
 var pz:={"gate":0.0,"gate_open":false,"cr":[false,false],"pattern":0,"brk":0,"show":false,"powered":false,"alarm":0.0}
 var day:=1
 # nur Host
@@ -24,7 +29,7 @@ var saved_players:={}
 var next_id:=1
 var next_e:=1
 var tree_hp:={}
-var storm_in:=420.0
+var storm_in:=540.0
 var storm_left:=0.0
 var tick:=0.0
 var etick:=0.0
@@ -51,7 +56,7 @@ func _build_world()->void:
 	forest=Forest.new(); building.add_child(forest); forest.generate(ter,Game.cfg.quality==0)
 	Places.build_all(building,ter)
 	st=Station.new(); building.add_child(st); st.setup(ter)
-	wx=Weather.new(); building.add_child(wx)
+	wx=Weather.new(); building.add_child(wx); tracks=Tracks.new(); building.add_child(tracks)
 	loot_acts.clear(); var spots:=Places.loot_spots(ter)
 	for s in [[Vector3(-6.5,0.35,-3.0),0.0,"boxi","mil"],[Vector3(-6.5,0.35,-4.6),0.0,"boxi","cloth"],[Vector3(-3.4,0.02,-6.2),0.0,"vault","parka"],[Vector3(5.2,0.44,4.2),PI,"boxi","scrap"]]: spots.append([st.position+s[0],s[1],s[2],s[3]])
 	for i in spots.size():
@@ -61,12 +66,12 @@ func _build_world()->void:
 func stop()->void:
 	running=false; local=null; ter=null; forest=null; st=null; wx=null; hud=null
 	for c in get_children(): remove_child(c); c.queue_free()
-	players.clear(); enemies.clear(); structs.clear(); names.clear(); order.clear(); looted.clear(); boxes.clear(); saved_players.clear(); tree_hp.clear(); next_id=1; next_e=1; day=1; storm_in=420; storm_left=0; night_wave=false; warned=false; spawn_t=5.0; solo_show=0; solo_cr=[0.0,0.0]
+	players.clear(); enemies.clear(); structs.clear(); names.clear(); order.clear(); looted.clear(); boxes.clear(); kept.clear(); saved_players.clear(); tree_hp.clear(); next_id=1; next_e=1; day=1; storm_in=540; storm_left=0; night_wave=false; warned=false; spawn_t=5.0; solo_show=0; solo_cr=[0.0,0.0]
 	pz={"gate":0.0,"gate_open":false,"cr":[false,false],"pattern":0,"brk":0,"show":false,"powered":false,"alarm":0.0}
 func start_host(load_save:bool)->void:
 	stop(); _build_world(); running=true; new_pattern()
 	var ok:=load_save and _load()
-	if not ok: _add_struct("stove",Transform3D(Basis(Vector3.UP,0),Vector3(-0.6,ter.pad_y["cabin"]+0.18,18.0)),{"fuel":420.0})
+	if not ok: _add_struct("stove",Transform3D(Basis(Vector3.UP,0),Vector3(-0.6,ter.pad_y["cabin"]+0.18,18.0)),{"fuel":600.0})
 	_add_player(1,Game.cfg.name,saved_players.get(Game.cfg.name,{})); multiplayer.multiplayer_peer.refuse_new_connections=false
 	hud.msg("Bleibt warm. Inventar: Tab. Bauen: B.",7)
 func _add_player(id:int,n:String,d:Dictionary)->void:
@@ -78,10 +83,10 @@ func _add_player(id:int,n:String,d:Dictionary)->void:
 	elif running:
 		hud.msg("%s ist dabei"%n,4)
 func _add_struct(ty:String,xf:Transform3D,o:={})->Structure:
-	var id:int=o.get("id",next_id); next_id=maxi(next_id,id+1); var s:=Structure.make(id,ty,xf); s.fuel=o.get("fuel",0.0); s.open=o.get("open",false); s.items=_slots(o.get("items",[]),ty); s.hp=o.get("hp",s.hp); add_child(s); structs[id]=s; return s
+	var id:int=o.get("id",next_id); next_id=maxi(next_id,id+1); var s:=Structure.make(id,ty,xf); s.fuel=o.get("fuel",0.0); s.open=o.get("open",false); s.label=o.get("label",""); s.items=_slots(o.get("items",[]),ty); s.hp=o.get("hp",s.hp); add_child(s); structs[id]=s; return s
 func _struct_data()->Array:
 	var a:=[]
-	for s in structs.values(): a.append({"id":s.id,"type":s.type,"xf":s.transform,"hp":s.hp,"fuel":s.fuel,"open":s.open,"items":s.items})
+	for s in structs.values(): a.append({"id":s.id,"type":s.type,"xf":s.transform,"hp":s.hp,"fuel":s.fuel,"open":s.open,"items":s.items,"label":s.label})
 	return a
 
 # ---------- Verbinden ----------
@@ -154,6 +159,10 @@ func roll(tab:String)->Dictionary:
 		"mil": return {"ammo":randi_range(5,10),"bandage":randi_range(0,2),"cloth":randi_range(0,2),"scrap":randi_range(1,3)}
 		"parka": return {"body3":maxi(2,players.size()),"ammo":40,"scrap":16,"bandage":4}
 	return {"scrap":randi_range(4,8),"ammo":randi_range(0,3)}
+## Mehr Spieler finden mehr Stoff, Schrott, Patronen und Essen: 35 % je weiterem Spieler
+func share(d:Dictionary)->Dictionary:
+	for k in ["cloth","scrap","ammo","food"]: if d.has(k): d[k]=roundi(d[k]*(1.0+0.35*(players.size()-1)))
+	return d
 func clean(d:Dictionary)->Dictionary:
 	for k in d.keys(): if d[k]<=0: d.erase(k)
 	return d
@@ -161,7 +170,7 @@ func clean(d:Dictionary)->Dictionary:
 func _mark_looted(i:int,on:bool)->void:
 	if on: looted[i]=true
 	else:
-		looted.erase(i); boxes.erase("l%d"%i)
+		looted.erase(i); boxes.erase("l%d"%i); kept.erase(i); if hud: hud.box_changed("l%d"%i)
 	for a in loot_acts[i].find_children("*","Act",true,false): a.hold=0.0 if on else 0.9
 
 # ---------- Behaelter ----------
@@ -186,7 +195,7 @@ func open_box(k:String)->void: c_open.rpc_id(1,k)
 	if not is_host() or not box_there(k): return
 	var i:=int(k.substr(1)); var by:=sid()
 	if k.begins_with("l"):
-		if not looted.has(i): boxes[k]=Bag.from_dict(clean(roll(loot_acts[i].get_meta("tab"))),Bag.BOX); s_looted.rpc(i,true)
+		if not looted.has(i): boxes[k]=Bag.from_dict(clean(roll(loot_acts[i].get_meta("tab")) if loot_acts[i].get_meta("tab") in ["start","parka"] else share(roll(loot_acts[i].get_meta("tab")))),Bag.BOX); s_looted.rpc(i,true)
 		elif not boxes.has(k): boxes[k]=Bag.empty(Bag.BOX)
 	elif k.begins_with("e") and not boxes.has(k):
 		boxes[k]=Bag.from_dict(clean({"cloth":randi_range(1,3),"ammo":randi_range(0,3),"scrap":randi_range(0,1),"food":1 if randf()<0.2 else 0}),Bag.BOX)
@@ -201,7 +210,8 @@ func open_box(k:String)->void: c_open.rpc_id(1,k)
 		boxes[k]=a; if k.begins_with("e") and Bag.is_empty(a) and enemies.has(i): enemies[i].looted()
 	hud.box_changed(k)
 func _box_done(k:String)->void:
-	s_box.rpc(k,box(k)); var i:=int(k.substr(1)); if k.begins_with("s") and structs.has(i) and structs[i].type=="sack" and box_empty(k): s_remove.rpc(i)
+	s_box.rpc(k,box(k)); var i:=int(k.substr(1)); if k.begins_with("l") and box_empty(k): kept.erase(i)
+	if k.begins_with("s") and structs.has(i) and structs[i].type=="sack" and box_empty(k): s_remove.rpc(i)
 ## Hineinlegen in Fach to. Liegt dort etwas anderes, kommt es im Tausch ins Rucksackfach back.
 @rpc("any_peer","call_local","reliable") func c_put(k:String,to:int,id:String,n:int,back:int)->void:
 	if not is_host() or not Game.INFO.has(id) or n<1: return
@@ -209,6 +219,7 @@ func _box_done(k:String)->void:
 	if a.is_empty(): s_back.rpc_id(by,id,n,back); return
 	if to>=0 and to<a.size() and a[to] and a[to].id!=id and back>=0: var o:Dictionary=a[to]; a[to]={}; s_back.rpc_id(by,o.id,o.n,back)
 	var r:=Bag.add(a,id,n,to); if r>0: s_back.rpc_id(by,id,r,back)
+	if k.begins_with("l"): kept[int(k.substr(1))]=true
 	_box_done(k)
 @rpc("any_peer","call_local","reliable") func c_take(k:String,from:int,id:String,n:int,to:int)->void:
 	if not is_host(): return
@@ -223,7 +234,48 @@ func _box_done(k:String)->void:
 	for s in structs.values():
 		if n>0 and s.type=="sack" and s.position.distance_to(p)<1.6: n=Bag.add(s.items,id,n); s_box.rpc("s%d"%s.id,s.items)
 	if n>0: var a:=Bag.empty(Bag.BOX); Bag.add(a,id,n); _sack(a,p)
-func _sack(a:Array,p:Vector3)->void: s_build.rpc({"id":next_id,"type":"sack","xf":Transform3D(Basis(Vector3.UP,randf()*TAU),p),"items":a})
+func _sack(a:Array,p:Vector3,own:="")->void: s_build.rpc({"id":next_id,"type":"sack","xf":Transform3D(Basis(Vector3.UP,randf()*TAU),p),"items":a,"label":own})
+## Vorraete, die nach dem Tod am Ort liegen bleiben
+@rpc("any_peer","call_local","reliable") func c_lost(d:Dictionary,p:Vector3)->void:
+	if not is_host() or not p.is_finite(): return
+	p.y=maxf(p.y,ter.height(p.x,p.z)); var a:=Bag.empty(Bag.BOX); for k in d: if d[k] is int: Bag.add(a,k,clampi(d[k],0,2000))
+	if not Bag.is_empty(a): _sack(a,p,names.get(sid(),"?"))
+@rpc("any_peer","call_local","reliable") func c_sort(k:String)->void:
+	if not is_host() or not box_there(k): return
+	var a:=box(k); if a.is_empty(): return
+	var b:=Bag.sorted(a); for i in a.size(): a[i]=b[i]
+	s_box.rpc(k,a)
+@rpc("any_peer","call_local","reliable") func c_label(id:int,t:String)->void: if is_host() and structs.has(id) and structs[id].type=="chest": s_label.rpc(id,t.strip_edges().left(24))
+@rpc("authority","call_local","reliable") func s_label(id:int,t:String)->void: if structs.has(id): structs[id].set_label(t)
+# Nahe Truhen: naechste zuerst
+func near_chests(p:Vector3,r:=NEAR)->Array:
+	var a:=[]; for s in structs.values(): if s.type=="chest" and s.position.distance_to(p)<r: a.append(s)
+	a.sort_custom(func(x:Structure,y:Structure)->bool: return x.position.distance_squared_to(p)<y.position.distance_squared_to(p)); return a
+func near_count(p:Vector3,id:String)->int:
+	var n:=0; for s in structs.values(): if s.type=="chest" and s.position.distance_to(p)<NEAR: n+=Bag.count(s.items,id)
+	return n
+## Nimmt aus nahen Truhen, liefert die geaenderten
+func near_take(p:Vector3,c:Dictionary,r:=NEAR)->Array:
+	var o:=[]
+	for s in near_chests(p,r):
+		for k in c: if c[k]>0: var g:=Bag.take(s.items,k,c[k]); c[k]-=g; if g>0 and not o.has(s): o.append(s)
+	return o
+@rpc("any_peer","call_local","reliable") func c_use(c:Dictionary,p:Vector3)->void:
+	if is_host(): for s in near_take(p,c.duplicate(),NEAR+3.0): s_box.rpc("s%d"%s.id,s.items)
+@rpc("any_peer","call_local","reliable") func c_stash(d:Dictionary,p:Vector3)->void:
+	if not is_host(): return
+	var by:=sid(); var ch:=near_chests(p,NEAR+3.0); var t:=PackedStringArray(); var used:={}
+	for id in d:
+		if not Game.INFO.has(id) or int(d[id])<1: continue
+		var n:int=d[id]; var had:=ch.filter(func(s:Structure)->bool: return Bag.count(s.items,id)>0)
+		for s in had:
+			var r:=Bag.add(s.items,id,n); if r<n: used[s]=true
+			n=r
+		if n<d[id]: t.append("%d %s"%[d[id]-n,Bag.title(id)])
+		if n>0: s_back.rpc_id(by,id,n,-1)
+	for s in used: s_box.rpc("s%d"%s.id,s.items)
+	s_toast.rpc_id(by,"Eingelagert: "+", ".join(t) if t.size() else "Die Truhen sind voll.")
+@rpc("authority","call_local","reliable") func s_toast(t:String)->void: if running: hud.toast(t)
 
 # ---------- Bauen ----------
 ## Rasterlogik fuer Vorschau und Host-Pruefung: liefert [Transform, Fehlertext]
@@ -275,7 +327,7 @@ func _wall_under(e:Transform3D)->bool:
 	if not is_host() or not Build.ORDER.has(ty): return
 	for s in structs.values(): if s.position.distance_to(xf.origin)<0.35 and _cls(s.type)==_cls(ty): s_give.rpc_id(sid(),Build.DEFS[ty].cost); return
 	if structs.size()>1500: s_give.rpc_id(sid(),Build.DEFS[ty].cost); s_msg.rpc_id(sid(),"Baulimit erreicht",3); return
-	s_build.rpc({"id":next_id,"type":ty,"xf":xf,"fuel":180.0 if ty=="campfire" else 0.0})
+	s_build.rpc({"id":next_id,"type":ty,"xf":xf,"fuel":300.0 if ty=="campfire" else 0.0})
 @rpc("authority","call_local","reliable") func s_build(d:Dictionary)->void: if running: _add_struct(d.type,d.xf,d); Sfx.at("pickup" if d.type=="sack" else "build",d.xf.origin,-5,24)
 @rpc("any_peer","call_local","reliable") func c_demolish(id:int)->void:
 	if not is_host() or not structs.has(id): return
@@ -290,7 +342,7 @@ func hurt_struct(id:int,a:float)->void:
 	structs[id].hp-=a; p_impact.rpc(structs[id].position+Vector3(0,1.2,0),Vector3.UP,"chop%d"%(randi()%3)); if structs[id].hp<=0: var it:Array=structs[id].items; var at:Vector3=structs[id].position; s_remove.rpc(id); if not Bag.is_empty(it): _sack(it,at)
 @rpc("any_peer","call_local","reliable") func c_door(id:int)->void: if is_host() and structs.has(id): s_door.rpc(id,not structs[id].open)
 @rpc("authority","call_local","reliable") func s_door(id:int,o:bool)->void: if structs.has(id): structs[id].set_open(o)
-@rpc("any_peer","call_local","reliable") func c_fuel(id:int)->void: if is_host() and structs.has(id): s_fuel.rpc(id,minf(600,structs[id].fuel+(75.0 if structs[id].type=="campfire" else 110.0)))
+@rpc("any_peer","call_local","reliable") func c_fuel(id:int)->void: if is_host() and structs.has(id): s_fuel.rpc(id,minf(FUEL_MAX,structs[id].fuel+WOOD_BURN.get(structs[id].type,0.0)))
 @rpc("authority","call_local","reliable") func s_fuel(id:int,f:float)->void: if structs.has(id): structs[id].set_fuel(f)
 
 # ---------- Gegner ----------
@@ -392,7 +444,7 @@ func _process(d:float)->void:
 		if save_t<=0: save_t=15.0; c_save_me.rpc_id(1,local.data()); if is_host(): save_game()
 	wx.hour+=d*(1.0/60.0 if wx.dayl>0.05 else 1.0/36.0)
 	if not is_host(): return
-	if wx.hour>=24: wx.hour-=24; day+=1; for i in looted.keys(): if loot_acts[i].get_meta("tab")!="parka" and box_empty("l%d"%i) and randf()<0.6: s_looted.rpc(i,false)
+	if wx.hour>=24: wx.hour-=24; day+=1; _new_day()
 	# Wetter
 	if storm_left>0:
 		storm_left-=d
@@ -406,7 +458,7 @@ func _process(d:float)->void:
 	tick-=d; if tick<=0: tick=1.0; s_time.rpc(wx.hour,wx.storm_t,wx.temp,day)
 	# Feuer
 	fuel_t-=d
-	for s in structs.values(): if s.fuel>0: s.fuel-=d*(1.0+(0.8*wx.storm if s.type=="campfire" else 0.0)); if s.fuel<=0: s_fuel.rpc(s.id,0.0)
+	for s in structs.values(): if s.fuel>0: s.fuel-=d*(1.0+(0.4*wx.storm if s.type=="campfire" else 0.0)); if s.fuel<=0: s_fuel.rpc(s.id,0.0)
 	if fuel_t<=0: fuel_t=5.0; for s in structs.values(): if s.fuel>0: s_fuel.rpc(s.id,s.fuel)
 	_puzzle(d); if not Game.args.has("nospawn"): _spawner(d)
 	etick-=d
@@ -414,13 +466,29 @@ func _process(d:float)->void:
 		etick=0.1; var a:=PackedFloat32Array(); for e in enemies.values(): if not e.dead: a.append_array([e.id,e.position.x,e.position.y,e.position.z,e.rotation.y])
 		if a.size() and players.size()>1: s_epos.rpc(a)
 
+## Neuer Tag: Fundkisten fuellen sich, ausser jemand lagert dort etwas. Weit weg von Basen wachsen Baeume nach.
+func _new_day()->void:
+	for i in looted.keys(): if loot_acts[i].get_meta("tab")!="parka" and not kept.has(i) and randf()<0.6: s_looted.rpc(i,false)
+	var g:=[]
+	for i in forest.gone:
+		var p:Vector3=forest.trees[i][0]; if randf()>0.15: continue
+		if structs.values().any(func(s:Structure)->bool: return s.type!="sack" and s.position.distance_to(p)<12.0) or players.values().any(func(q:Player)->bool: return q.position.distance_to(p)<25.0): continue
+		g.append(i); tree_hp.erase(i)
+	if g: s_grow.rpc(g)
+@rpc("authority","call_local","reliable") func s_grow(a:Array)->void: if running: for i in a: forest.grow(i)
+# ---------- Mitspieler-Status und Markierungen ----------
+@rpc("any_peer","call_remote","unreliable_ordered") func p_vitals(h:float,b:float)->void: if running and players.has(sid()) and sid()!=multiplayer.get_unique_id(): players[sid()].hp=h; players[sid()].body=b
+@rpc("any_peer","call_local","reliable") func p_mark(p:Vector3,foe:bool)->void:
+	if not running or not p.is_finite() or not names.has(sid()): return
+	hud.marks["ping%d"%sid()]={"pos":p+Vector3(0,0.4,0),"color":Color(1.0,0.35,0.25) if foe else Color(1.0,0.85,0.4),"text":("Gegner! " if foe else "")+names[sid()],"left":14.0}; Sfx.ui("empty",-14,1.3)
+
 # ---------- Speichern ----------
 func save_game()->void:
 	if not is_host(): return
 	if local: saved_players[local.pname]=local.data()
 	var p:=pz.duplicate(true); p.cr=[false,false]; p.show=false; p.alarm=0.0; var keep:={}; for k in boxes: if k.begins_with("l"): keep[k]=boxes[k]
 	var f:=FileAccess.open(Game.save_path()+".neu",FileAccess.WRITE); if f==null: return
-	f.store_var({"v":SAVE_V,"hour":wx.hour,"day":day,"structs":_struct_data(),"trees":forest.gone.keys(),"looted":looted.keys(),"boxes":keep,"pz":p,"players":saved_players,"storm_in":storm_in}); f.close()
+	f.store_var({"v":SAVE_V,"hour":wx.hour,"day":day,"structs":_struct_data(),"trees":forest.gone.keys(),"looted":looted.keys(),"boxes":keep,"kept":kept.keys(),"pz":p,"players":saved_players,"storm_in":storm_in}); f.close()
 	DirAccess.rename_absolute(Game.save_path()+".neu",Game.save_path())
 func _load()->bool:
 	var f:=FileAccess.open(Game.save_path(),FileAccess.READ); if f==null: return false
@@ -430,4 +498,5 @@ func _load()->bool:
 	for t in d.trees: forest.fell(t,Vector3.FORWARD,false)
 	for l in d.looted: _mark_looted(l,true)
 	var bx:Dictionary=d.get("boxes",{}); for k in bx: boxes[k]=Bag.clean(bx[k],Bag.BOX)
+	for i in d.get("kept",[]): kept[i]=true
 	st.refresh(); return true

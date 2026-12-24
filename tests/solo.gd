@@ -62,6 +62,7 @@ func run()->void:
 		var gy=w.ter.at(-20,60); w._add_struct("wall",Transform3D(Basis(),gy)); w.hurt_struct(w.structs.keys()[-1],9999); await wait(0.1); ok(not w.structs.values().any(func(s:Structure)->bool: return s.type=="wall"),"Wand zerstörbar")
 		w.storm_in=1.0; await wait(1.5); ok(w.wx.storm_t==1.0,"Sturm beginnt nach Zeitplan"); w.storm_left=0.5; await wait(1.0); ok(w.wx.storm_t==0.0,"Sturm endet wieder"); w.wx.hour=23.98; var d0=w.day; await wait(4); ok(w.day==d0+1,"Neuer Tag zählt hoch")
 	if part in ["all","inv"]: await inventory(w)
+	if part in ["all","chest"]: await chests(w)
 	if part=="old":
 		# Spielstand aus 0.2 (Mengen statt Faecher, Truhen als Mengenliste)
 		ok(p.count("rifle")==1 and p.count("axe")==1 and p.in_hand()=="rifle","Waffen nach Umstellung da"); ok(p.count("wood")>0 and p.count("ammo")>0,"Vorräte übernommen: %s"%Bag.totals(p.bag)); ok(p.cloth.body==3,"Parka noch an"); ok(w.structs.values().any(func(x:Structure)->bool: return x.type=="chest" and Bag.count(x.items,"scrap")==4),"Truheninhalt übernommen"); ok(w.looted.has(0) and w.box_empty("l0"),"Geöffnetes Schließfach bleibt leer")
@@ -91,3 +92,31 @@ func inventory(w:Node)->void:
 	for i in 45: p.put("scrap",50)
 	await wait(0.4); ok(w.structs.values().any(func(x:Structure)->bool: return x.type=="sack" and Bag.count(x.items,"scrap")>0),"Voller Rucksack: Rest fällt zu Boden"); var all:int=p.count("scrap"); for x in w.structs.values(): if x.type=="sack": all+=Bag.count(x.items,"scrap")
 	ok(all>=2250,"Dabei geht nichts verloren (%d)"%all)
+func mk(w:Node,at_p:Vector3,it:Dictionary)->Structure: return w._add_struct("chest",Transform3D(Basis(),at_p),{"items":it})
+func chests(w:Node)->void:
+	get_tree().root.size=Vector2i(1600,900); var o:Vector3=w.ter.at(9,40,0.2); p.position=o; p.bag=Player.start_bag(); p.bag_changed(); await wait(0.5)
+	var a:=mk(w,o+Vector3(3,0,0),{"wood":10,"scrap":4,"ammo":5}); var b:=mk(w,o+Vector3(0,0,6),{"wood":30,"cloth":8}); var far:=mk(w,o+Vector3(0,0,40),{"scrap":50})
+	ok(p.have("wood")==46 and p.have("scrap")==4,"Nahe Truhen zählen mit, ferne nicht (%d Holz, %d Schrott)"%[p.have("wood"),p.have("scrap")])
+	ok(p.has({"wood":20}) and not p.has({"scrap":5}),"Bauen mit Material aus Truhen möglich"); p.pay({"wood":20}); await wait(0.2); ok(p.count("wood")==0 and p.have("wood")==26 and Bag.count(a.items,"wood")==0,"Erst Rucksack, dann nächste Truhe (%d übrig)"%p.have("wood"))
+	p.put("cloth",12,15); p.put("scrap",7,16); p.put("bandage",3,17); p.put("ammo",9,18); p.stash(); await wait(0.3); ok(Bag.count(b.items,"cloth")==20 and Bag.count(a.items,"scrap")==11 and p.count("cloth")==0,"Einlagern verteilt in die passenden Truhen"); ok(p.count("bandage")==4 and p.count("ammo")==19,"Rest und Patronen bleiben im Rucksack")
+	for i in b.items.size(): b.items[i]={}
+	b.items[7]={"id":"cloth","n":5}; b.items[2]={"id":"cloth","n":9}; b.items[12]={"id":"wood","n":3}; w.open_box("s%d"%b.id); await wait(0.3); w.c_sort.rpc_id(1,"s%d"%b.id); await wait(0.1); ok(b.items[0]=={"id":"wood","n":3} and b.items[1]=={"id":"cloth","n":14} and b.items[2].is_empty(),"Truhe sortieren")
+	var u:InvUI=w.hud.inv; ok(Rect2(Vector2.ZERO,u.size).encloses(u.panel.get_global_rect()),"Truhenfenster passt %s"%u.panel.get_global_rect()); var e:LineEdit=u.right.find_child("Name",true,false); e.grab_focus(); e.text="Holz und Stoff"; var ke:=InputEventKey.new(); ke.physical_keycode=KEY_R; ke.pressed=true; u._input(ke); ok(not w.box_empty("s%d"%b.id),"Tippen im Namensfeld löst keine Tasten aus"); e.text_submitted.emit(e.text); await wait(0.2)
+	ok(b.label=="Holz und Stoff" and b.tag.text==b.label and w._struct_data().any(func(d:Dictionary)->bool: return d.label==b.label),"Truhe beschriftet und im Spielstand"); w.hud.close()
+	# Fundkisten: Reste blockieren nicht, eigene Ablage bleibt
+	w.open_box("l3"); w.open_box("l4"); await wait(0.3); w.hud.close(); w.c_put.rpc_id(1,"l4",-1,"wood",2,-1); await wait(0.1); ok(w.kept.has(4) and not w.kept.has(3),"Eigene Ablage gemerkt"); for i in 25: w._new_day()
+	ok(not w.looted.has(3) and w.looted.has(4),"Kiste mit Resten füllt sich neu, eigene Ablage bleibt")
+	# Baeume wachsen nach
+	var t:int=-1; for i in w.forest.trees.size(): if w.forest.trees[i][0].distance_to(p.position)>80: t=i; break
+	w.forest.fell(t,Vector3.RIGHT,false); w.forest.fell(0,Vector3.RIGHT,false); var near:=-1; for i in w.forest.trees.size(): if w.forest.trees[i][0].distance_to(p.position)<15: near=i; break
+	w.forest.fell(near,Vector3.RIGHT,false); for i in 60: w._new_day()
+	ok(not w.forest.gone.has(t) and w.forest.bodies.has(t),"Ferner Baum nachgewachsen"); ok(w.forest.gone.has(near),"Neben der Basis wächst nichts nach")
+	# Feuer
+	var f:Structure=w._add_struct("campfire",Transform3D(Basis(),o+Vector3(-3,0,0)),{"fuel":10.0}); p.put("wood",3); p.add_fuel(f); await wait(0.1); ok(f.fuel>150 and f.fuel<165,"Ein Holz brennt 2,5 Minuten (%.0f)"%f.fuel)
+	# Tod: Beutel mit der Haelfte, Markierung, Spielstand
+	var dp:Vector3=w.ter.at(30,60,0.1); p.position=dp; p.bag=Player.start_bag(); p.put("wood",14); p.spawn_grace=0; p.damage(500); await wait(5.0); ok(not p.downed and p.position.distance_to(dp)>20,"Erwacht in der Hütte"); var sk:Array=w.structs.values().filter(func(x:Structure)->bool: return x.type=="sack" and x.label==p.pname)
+	ok(sk.size()==1 and Bag.count(sk[0].items,"wood")==10 and p.count("wood")==10,"Hälfte der Vorräte liegt am Todesort"); ok(w.hud.all_marks().any(func(m:Array)->bool: return m[2]=="Deine Vorräte"),"Kompass zeigt die Stelle")
+	w.p_mark.rpc(dp,false); await wait(0.2); ok(w.hud.marks.size()==1,"Markierung gesetzt"); w.save_game(); var fa:=FileAccess.open(Game.save_path(),FileAccess.READ); var d:Dictionary=fa.get_var(); ok(d.kept.has(4) and d.structs.any(func(x:Dictionary)->bool: return x.label=="Holz und Stoff"),"Spielstand enthält Namen und Ablage")
+	# Spuren
+	p.position=w.ter.at(9,40,0.05); for i in 12: p.position=w.ter.at(9+i*0.8,40,0.05); await wait(0.05)
+	ok(w.tracks.n>=8,"Fußspuren entstehen (%d)"%w.tracks.n)

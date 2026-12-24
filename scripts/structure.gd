@@ -7,6 +7,8 @@ var hp:=100.0
 var fuel:=0.0
 var open:=false
 var items:=[]
+var label:=""	## Name einer Truhe, bei Beuteln nach dem Tod der Besitzer
+var tag:Label3D
 var fire:Node3D
 var leaf:Node3D
 var t:=0.0
@@ -24,11 +26,15 @@ func _ready()->void:
 			leaf.add_child(b); var a:=Act.make(Vector3(1.0,2.0,0.2),Vector3(0.51,1.0,0),func()->String: return "Tür schließen" if open else "Tür öffnen",func()->void: World.c_door.rpc_id(1,id)); leaf.add_child(a); set_open(open,false)
 		"campfire","stove":
 			act(Vector3(0.9,0.6,0.9) if type=="campfire" else Vector3(0.72,0.95,0.62),Vector3(0,0.3 if type=="campfire" else 0.5,0),func()->String: return "Holz nachlegen (%s, noch %d min)"%["brennt",ceili(fuel/60.0)] if fuel>0 else "Feuer entfachen (1 Holz)",func()->void: World.local.add_fuel(self),0.0 if fuel>0 else 0.4); set_fuel(fuel)
-		"chest": act(Vector3(1.1,0.7,0.62),Vector3(0,0.32,0),func()->String: return "Truhe öffnen",func()->void: World.open_box("s%d"%id))
-		"sack": collision_layer=0; act(Vector3(0.7,0.6,0.7),Vector3(0,0.25,0),func()->String: return "Beutel öffnen",func()->void: World.open_box("s%d"%id))
+		"chest": act(Vector3(1.1,0.7,0.62),Vector3(0,0.32,0),func()->String: return "Truhe öffnen" if label=="" else "„%s“ öffnen"%label,func()->void: World.open_box("s%d"%id)); set_label(label)
+		"sack": collision_layer=0; act(Vector3(0.7,0.6,0.7),Vector3(0,0.25,0),func()->String: return "Beutel öffnen" if label=="" else "Vorräte von %s"%label,func()->void: World.open_box("s%d"%id))
 		"bench": act(Vector3(1.75,1.0,0.75),Vector3(0,0.5,0),func()->String: return "Werkbank benutzen",func()->void: World.hud.open_inv(true))
 		"lantern":
-			var l:=OmniLight3D.new(); l.light_color=Color(1,0.68,0.36); l.light_energy=1.3; l.omni_range=8; l.position=Vector3(0.24,1.23,0); l.shadow_enabled=true; add_child(l)
+			var l:=OmniLight3D.new(); l.light_color=Color(1,0.68,0.36); l.light_energy=1.3; l.omni_range=8; l.position=Vector3(0.24,1.23,0); l.shadow_enabled=true; l.distance_fade_enabled=true; l.distance_fade_begin=60; l.distance_fade_shadow=18; add_child(l)
+func set_label(t:String)->void:
+	label=t; if type!="chest": return
+	if tag==null: tag=Label3D.new(); tag.font=Ui.head; tag.pixel_size=0.0011; tag.font_size=88; tag.outline_size=14; tag.outline_modulate=Color(0.05,0.04,0.03,0.7); tag.modulate=Color(0.93,0.90,0.82); tag.position=Vector3(0,0.30,0.312); tag.width=860; tag.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; tag.shaded=true; tag.visibility_range_end=14.0; add_child(tag)
+	tag.text=t
 func set_open(o:bool,snd:=true)->void:
 	open=o
 	if leaf:

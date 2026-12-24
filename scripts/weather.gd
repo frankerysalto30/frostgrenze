@@ -41,7 +41,7 @@ func _ready()->void:
 	wind_a=AudioStreamPlayer.new(); wind_a.stream=Sfx.loop("wind"); wind_a.autoplay=true; wind_a.volume_db=-20; add_child(wind_a); storm_a=AudioStreamPlayer.new(); storm_a.stream=Sfx.loop("storm"); storm_a.autoplay=true; storm_a.volume_db=-60; add_child(storm_a); apply_quality(); _look(1.0)
 func apply_quality()->void:
 	var q:int=Game.cfg.quality; env.ssao_enabled=q>=1; env.ssao_intensity=2.2; env.ssao_radius=1.2; env.ssil_enabled=q>=2; env.volumetric_fog_enabled=q>=1; env.volumetric_fog_length=48; env.volumetric_fog_gi_inject=0.0; env.volumetric_fog_ambient_inject=0.35; env.volumetric_fog_sky_affect=0.0; env.ssr_enabled=q>=2
-	snow.amount=[1800,4500,8000][q]; gust.amount=[2500,5000,9000][q]; drift.amount=[25,50,80][q]; sun.directional_shadow_max_distance=[50,85,130][q]; RenderingServer.directional_shadow_atlas_set_size([2048,4096,4096][q],true)
+	snow.amount=[1800,4500,8000][q]; gust.amount=[2500,5000,9000][q]; drift.amount=[25,50,80][q]; sun.directional_shadow_max_distance=[45,70,130][q]; sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if q>=2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; sun.directional_shadow_split_1=0.10 if q>=2 else 0.22; RenderingServer.directional_shadow_atlas_set_size([2048,4096,4096][q],true)
 func daylight(h:float)->float: return smoothstep(7.0,9.2,h)*(1.0-smoothstep(15.6,17.6,h))
 ## Bewoelkung: haengt nur von Tag und Stunde ab, ist also bei allen gleich. 1 = klar
 func clearness()->float: var t:=World.day*24.0+hour; return smoothstep(-0.35,0.75,sin(t*0.23-6.9)+0.55*sin(t*0.61+1.0))*(1.0-storm)
@@ -52,11 +52,11 @@ func _look(d:float)->void:
 	var k:=clampf((hour-7.0)/(17.4-7.0),0,1); var el:=6.0+20.0*sin(k*PI); var az:=lerpf(-130.0,-230.0,k)
 	if dayl<=0.02: el=38.0; az=-160.0
 	sun.rotation_degrees=Vector3(-el,az,0)
-	var cl:=clearness(); var dc:=Color(1.0,0.95,0.89).lerp(Color(1.0,0.89,0.75),cl).lerp(Color(1.0,0.62,0.36),low); sun.light_color=dc.lerp(Color(0.55,0.68,1.0),1.0-smoothstep(0.0,0.15,dayl)); sun.light_energy=lerpf(0.07+0.09*cl,lerpf(1.05,2.35,cl),dayl)*(1.0-storm*0.85); sun.light_volumetric_fog_energy=0.6
+	var cl:=clearness(); var dc:=Color(1.0,0.95,0.89).lerp(Color(1.0,0.89,0.75),cl).lerp(Color(1.0,0.62,0.36),low); sun.light_color=dc.lerp(Color(0.55,0.68,1.0),1.0-smoothstep(0.0,0.15,dayl)); sun.light_energy=lerpf(0.10+0.12*cl,lerpf(1.05,2.35,cl),dayl)*(1.0-storm*0.85); sun.light_volumetric_fog_energy=0.6
 	var hz:=Color(0.035,0.045,0.065).lerp(Color(0.60,0.655,0.72),dayl).lerp(Color(0.70,0.52,0.44),low*0.45); var zn:=Color(0.010,0.014,0.026).lerp(Color(0.32,0.385,0.47).lerp(Color(0.13,0.25,0.47),cl),dayl); hz=hz.lerp(Color(0.62,0.70,0.80),cl*dayl*(1.0-low)*0.7)
 	hz=hz.lerp(Color(0.05,0.055,0.065).lerp(Color(0.52,0.55,0.59),dayl),storm); zn=zn.lerp(hz*0.85,storm)
 	sky.set_shader_parameter("horizon",hz); sky.set_shader_parameter("zenith",zn); sky.set_shader_parameter("cover",lerpf(lerpf(0.86,0.36,cl),1.0,storm)); sky.set_shader_parameter("night",1.0-smoothstep(0.0,0.3,dayl)); sky.set_shader_parameter("glow",Color(1.0,0.78,0.52).lerp(Color(1.0,0.52,0.24),low)*dayl*(1.0-storm)); sky.set_shader_parameter("aurora",aurora())
-	env.ambient_light_color=Color(0.40,0.50,0.70).lerp(Color(0.62,0.70,0.83).lerp(Color(0.46,0.62,0.92),cl),dayl).lerp(Color(0.30,0.72,0.55),aurora()*0.5); env.ambient_light_energy=lerpf(0.075+0.05*aurora(),lerpf(0.68,0.50,cl),dayl)*(1.0-storm*0.25)*lerpf(1.0,0.42,indoor)
+	env.ambient_light_color=Color(0.40,0.50,0.70).lerp(Color(0.62,0.70,0.83).lerp(Color(0.46,0.62,0.92),cl),dayl).lerp(Color(0.30,0.72,0.55),aurora()*0.5); env.ambient_light_energy=lerpf(0.115+0.05*aurora(),lerpf(0.68,0.50,cl),dayl)*(1.0-storm*0.25)*lerpf(1.0,0.42,indoor)
 	env.fog_sky_affect=lerpf(lerpf(0.5,0.12,cl),0.95,storm); env.background_energy_multiplier=1.0; env.fog_light_color=hz; env.fog_light_energy=1.0; env.fog_density=lerpf(lerpf(0.0046,0.0021,cl),0.060,storm*storm); env.volumetric_fog_density=lerpf(0.004,0.03,storm)*lerpf(1.0,0.35,indoor); env.volumetric_fog_albedo=Color(0.8,0.85,0.92)
 	RenderingServer.global_shader_parameter_set("g_wind",wind())
 	snow.amount_ratio=lerpf(0.10,1.0,storm); snow.speed_scale=lerpf(0.8,1.5,storm); var w:=Vector3(0.9,0,0.45)*(0.35+storm*8.5); pmat.gravity=Vector3.ZERO; pmat.direction=(w+Vector3.DOWN*1.4).normalized(); var v:=(w+Vector3.DOWN*1.4).length(); pmat.initial_velocity_min=v*0.8; pmat.initial_velocity_max=v*1.2; pmat.spread=lerpf(16,7,storm); pmat.emission_box_extents=Vector3(16,9,16)

@@ -81,7 +81,7 @@ static func build_all(w:Node3D,t:Terrain)->void:
 	h.box("paper",Vector3(2.0,0.812,0.15),Vector3(0.42,0.004,0.3),Vector3(0,0.3,0),false); h.cyl("darksteel",Vector3(2.45,0.86,-0.05),0.045,0.045,0.11); h.cyl("darksteel",Vector3(1.6,0.83,0.0),0.06,0.065,0.04); h.cyl("lamp_warm",Vector3(1.6,0.91,0.0),0.035,0.04,0.1); h.cyl("darksteel",Vector3(1.6,0.98,0.0),0.02,0.06,0.05)
 	h.box("planks_in",Vector3(0.6,1.5,-2.33),Vector3(1.6,0.04,0.25),Vector3.ZERO,false)
 	for i in 5: h.cyl("rust_in",Vector3(0.05+i*0.23,1.58,-2.33),0.04,0.04,0.11)
-	merge(g,h,Transform3D(Basis(),c)); var ll:=OmniLight3D.new(); ll.light_color=Color(1,0.66,0.34); ll.light_energy=1.1; ll.omni_range=6.5; ll.position=c+Vector3(1.6,1.05,0.0); ll.shadow_enabled=true; w.add_child(ll)
+	merge(g,h,Transform3D(Basis(),c)); var ll:=OmniLight3D.new(); ll.light_color=Color(1,0.66,0.34); ll.light_energy=1.1; ll.omni_range=6.5; ll.position=c+Vector3(1.6,1.05,0.0); ll.shadow_enabled=true; ll.distance_fade_enabled=true; ll.distance_fade_begin=60; ll.distance_fade_shadow=22; w.add_child(ll)
 	for i in 14: g.cyl("bark",t.at(4.0,18.6+(i%5)*0.0)+Vector3(0,0.13+(i/5)*0.21,-0.0+(i%5)*0.24),0.11,0.12,1.3,Vector3(0,0,PI/2)) # Holzstapel
 	# Schneewehen und Eiszapfen an der Huette (eigener Zufall, damit alles andere gleich bleibt)
 	var r:=RandomNumberGenerator.new(); r.seed=404; var gy:float=t.pad_y["cabin"]
@@ -119,7 +119,7 @@ static func build_all(w:Node3D,t:Terrain)->void:
 	# Fischerhuetten-Reste am See
 	var l:=t.at(-52,58); for i in 6: g.box("planks",Vector3(-54-i*2.0,t.lake_y+0.45,56),Vector3(1.96,0.08,1.5),Vector3(0,0,g.rng.randf_range(-.04,.04))); g.cyl("beam",Vector3(-54-i*2.0,t.lake_y,56.7),0.07,0.07,1.2); g.cyl("beam",Vector3(-54-i*2.0,t.lake_y,55.3),0.07,0.07,1.2)
 	crate(g,Vector3(-64,t.lake_y+0.49,56.2),0.5,0.5); fence(g,t,Vector2(l.x+6,l.z-8),Vector2(l.x+14,l.z+4))
-	w.add_child(g.body())
+	var sb:=StaticBody3D.new(); sb.collision_layer=1; sb.collision_mask=0; g.add_shapes(sb); w.add_child(sb); g.split(sb)
 ## Durchsuchbare Behaelter: [Position, Drehung, Art, Tabelle]
 static func loot_spots(t:Terrain)->Array:
 	var cy:float=t.pad_y["cabin"]+0.18; var c:=Vector2(-78,-98); var f:=Vector2(96,92); var a:=[]

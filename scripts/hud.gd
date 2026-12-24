@@ -28,29 +28,48 @@ var hm_t:=0.0
 var hm_head:=false
 var mode:=""
 var inv:InvUI
+## Markierungen auf Kompass und Bildschirm: Schluessel -> {"pos":Vector3,"color":Color,"text":String}, mit "left" (Sekunden) verschwinden sie von selbst
+var marks:={}
+var screen:Control
+var vit:Control
+var team:VBoxContainer
+var feedb:VBoxContainer
+var feeds:={}	# Gegenstand -> [Zeile, Menge, Restzeit]
+var hits:=[]	# [Richtung zum Angreifer, Restzeit]
+var l_fps:Label
 const DIM:=Color(0.80,0.82,0.82,0.92)
 static func style(c:Color,pad:=0)->StyleBoxFlat: var s:=StyleBoxFlat.new(); s.bg_color=c; s.set_content_margin_all(pad); s.set_corner_radius_all(2); return s
-func lab(sz:int,col:=DIM)->Label: var l:=Label.new(); l.add_theme_font_size_override("font_size",sz); l.add_theme_color_override("font_color",col); l.add_theme_color_override("font_shadow_color",Color(0,0,0,0.75)); l.add_theme_constant_override("shadow_offset_x",1); l.add_theme_constant_override("shadow_offset_y",1); l.add_theme_constant_override("shadow_outline_size",4); l.mouse_filter=Control.MOUSE_FILTER_IGNORE; return l
+func lab(sz:int,col:=DIM)->Label: var l:=Label.new(); l.add_theme_font_size_override("font_size",sz); l.add_theme_color_override("font_color",col); l.add_theme_color_override("font_outline_color",Color(0.02,0.03,0.04,0.55)); l.add_theme_constant_override("outline_size",5); l.mouse_filter=Control.MOUSE_FILTER_IGNORE; return l
 func bar(c:Color)->ProgressBar: var b:=ProgressBar.new(); b.show_percentage=false; b.custom_minimum_size=Vector2(230,7); b.size_flags_vertical=Control.SIZE_SHRINK_CENTER; b.add_theme_stylebox_override("background",style(Color(0,0,0,0.5))); b.add_theme_stylebox_override("fill",style(c)); b.mouse_filter=Control.MOUSE_FILTER_IGNORE; return b
 func place(c:Control,preset:int,off:Rect2)->Control: root.add_child(c); c.set_anchors_preset(preset); c.offset_left=off.position.x; c.offset_top=off.position.y; c.offset_right=off.end.x; c.offset_bottom=off.end.y; return c
 func _ready()->void:
 	layer=5; var pl:=CanvasLayer.new(); pl.layer=1; add_child(pl); var r:=ColorRect.new(); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.mouse_filter=Control.MOUSE_FILTER_IGNORE; post=ShaderMaterial.new(); post.shader=preload("res://shaders/post.gdshader"); post.set_shader_parameter("t_frost",load("res://assets/tex/frost.png")); r.material=post; pl.add_child(r)
 	root=Control.new(); root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter=Control.MOUSE_FILTER_IGNORE; add_child(root)
-	var v:=VBoxContainer.new(); v.add_theme_constant_override("separation",5); v.mouse_filter=Control.MOUSE_FILTER_IGNORE; place(v,Control.PRESET_BOTTOM_LEFT,Rect2(36,-178,420,150))
-	l_temp=lab(30); v.add_child(l_temp); l_feel=lab(15,Color(0.72,0.76,0.80,0.9)); v.add_child(l_feel)
+	screen=Control.new(); screen.mouse_filter=Control.MOUSE_FILTER_IGNORE; root.add_child(screen); screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); screen.draw.connect(_draw_marks)
+	var v:=VBoxContainer.new(); v.grow_vertical=Control.GROW_DIRECTION_BEGIN; v.alignment=BoxContainer.ALIGNMENT_END; v.add_theme_constant_override("separation",6); v.mouse_filter=Control.MOUSE_FILTER_IGNORE; place(v,Control.PRESET_BOTTOM_LEFT,Rect2(36,-190,420,164))
+	l_temp=lab(38); l_temp.add_theme_font_override("font",Ui.head); v.add_child(l_temp); l_feel=lab(15,Color(0.72,0.76,0.80,0.9)); v.add_child(l_feel)
 	b_body=bar(Color(0.92,0.55,0.22)); b_hp=bar(Color(0.68,0.16,0.13)); b_st=bar(Color(0.72,0.72,0.68)); b_wet=bar(Color(0.28,0.48,0.68)); b_body.min_value=30; b_body.max_value=37; b_body.step=0.01
-	for e in [["Körper",b_body],["Leben",b_hp],["Ausdauer",b_st],["Nässe",b_wet]]: var h:=HBoxContainer.new(); h.mouse_filter=Control.MOUSE_FILTER_IGNORE; var l:=lab(14); l.text=e[0]; l.custom_minimum_size.x=74; h.add_child(l); h.add_child(e[1]); v.add_child(h)
-	l_ammo=lab(34); l_ammo.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT; place(l_ammo,Control.PRESET_BOTTOM_RIGHT,Rect2(-340,-110,304,44)); l_inv=lab(15); l_inv.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT; place(l_inv,Control.PRESET_BOTTOM_RIGHT,Rect2(-640,-60,604,24))
-	l_clock=lab(15); place(l_clock,Control.PRESET_TOP_LEFT,Rect2(36,28,420,24)); l_goal=lab(15); place(l_goal,Control.PRESET_TOP_LEFT,Rect2(36,56,420,120))
+	for e in [["thermo",b_body],["herz",b_hp],["blitz",b_st],["tropfen",b_wet]]:
+		var h:=HBoxContainer.new(); h.mouse_filter=Control.MOUSE_FILTER_IGNORE; h.add_theme_constant_override("separation",10); var c:=Control.new(); c.custom_minimum_size=Vector2(16,17); c.mouse_filter=Control.MOUSE_FILTER_IGNORE; var col:Color=(e[1].get_theme_stylebox("fill") as StyleBoxFlat).bg_color.lightened(0.25)
+		c.draw.connect(func()->void: Ui.sign(c,e[0],Vector2(9,10),Color(0,0,0,0.6)); Ui.sign(c,e[0],Vector2(8,9),col)); h.add_child(c); h.add_child(e[1]); v.add_child(h)
+	l_ammo=lab(40); l_ammo.add_theme_font_override("font",Ui.head); l_ammo.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT; place(l_ammo,Control.PRESET_BOTTOM_RIGHT,Rect2(-340,-84,304,54)); l_inv=lab(15); l_inv.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT; place(l_inv,Control.PRESET_BOTTOM_RIGHT,Rect2(-640,-112,604,24))
+	l_clock=lab(20); l_clock.add_theme_font_override("font",Ui.head); place(l_clock,Control.PRESET_TOP_LEFT,Rect2(36,28,420,24)); l_goal=lab(15); place(l_goal,Control.PRESET_TOP_LEFT,Rect2(36,56,420,120))
+	team=VBoxContainer.new(); team.mouse_filter=Control.MOUSE_FILTER_IGNORE; team.add_theme_constant_override("separation",10); place(team,Control.PRESET_CENTER_LEFT,Rect2(36,-60,230,200))
+	feedb=VBoxContainer.new(); feedb.mouse_filter=Control.MOUSE_FILTER_IGNORE; feedb.alignment=BoxContainer.ALIGNMENT_END; feedb.add_theme_constant_override("separation",4); place(feedb,Control.PRESET_BOTTOM_RIGHT,Rect2(-300,-420,264,290))
+	l_fps=lab(14); l_fps.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT; place(l_fps,Control.PRESET_TOP_RIGHT,Rect2(-336,24,300,22))
 	l_prompt=lab(19,Color(0.95,0.95,0.92)); l_prompt.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; place(l_prompt,Control.PRESET_CENTER,Rect2(-320,62,640,28)); p_bar=bar(Color(0.9,0.9,0.85)); place(p_bar,Control.PRESET_CENTER,Rect2(-90,96,180,5)); p_bar.max_value=1; p_bar.step=0.001
 	l_msg=lab(24,Color(0.95,0.93,0.88)); l_msg.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; l_msg.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; place(l_msg,Control.PRESET_CENTER_TOP,Rect2(-440,120,880,70)); l_toast=lab(18,Color(0.86,0.90,0.78)); l_toast.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; place(l_toast,Control.PRESET_CENTER_BOTTOM,Rect2(-400,-152,800,26))
 	l_build=lab(18); l_build.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; place(l_build,Control.PRESET_CENTER_BOTTOM,Rect2(-480,-262,960,100)); l_build.visible=false
 	cross=Control.new(); cross.mouse_filter=Control.MOUSE_FILTER_IGNORE; place(cross,Control.PRESET_CENTER,Rect2(0,0,0,0)); cross.draw.connect(_draw_cross); compass=Control.new(); compass.mouse_filter=Control.MOUSE_FILTER_IGNORE; compass.clip_contents=true; place(compass,Control.PRESET_CENTER_TOP,Rect2(-260,22,520,40)); compass.draw.connect(_draw_compass)
-	panel=PanelContainer.new(); panel.add_theme_stylebox_override("panel",style(Color(0.045,0.052,0.058,0.94),26)); root.add_child(panel); panel.visible=false; pbox=VBoxContainer.new(); pbox.add_theme_constant_override("separation",8); panel.add_child(pbox)
+	panel=PanelContainer.new(); panel.add_theme_stylebox_override("panel",Ui.window(26)); root.add_child(panel); panel.visible=false; pbox=VBoxContainer.new(); pbox.add_theme_constant_override("separation",8); panel.add_child(pbox)
 	inv=InvUI.new(self); root.add_child(inv); root.move_child(inv,panel.get_index())
 	Game.net_info.connect(func(_i:String)->void: if mode=="menu": open_menu())
+## Pfeile am Rand der Bildmitte zeigen, woher ein Treffer kam
+func hit_from(from:Vector3)->void: if from!=Vector3.ZERO: hits.append([from,1.4])
 func _draw_cross()->void:
 	var p:=World.local; if p==null or mode!="": return
+	for h in hits:
+		var v:Vector3=h[0]-p.position; var a:=-wrapf(atan2(-v.x,-v.z)-p.yaw,-PI,PI); var c:=Color(0.85,0.12,0.07,clampf(h[1],0,1)*0.8); cross.draw_arc(Vector2.ZERO,118,a-PI/2-0.32,a-PI/2+0.32,18,c,7.0,true); cross.draw_arc(Vector2.ZERO,126,a-PI/2-0.16,a-PI/2+0.16,12,c,6.0,true)
 	if p.downed: return
 	if p.aim<0.5 and p.build_i<0:
 		var c:=Color(1,1,1,0.65)
@@ -61,7 +80,7 @@ func _draw_cross()->void:
 	if hm_t>0: var c2:=Color(1,0.25,0.2) if hm_head else Color(1,1,1); c2.a=hm_t*4; for v in [Vector2(1,1),Vector2(-1,1),Vector2(1,-1),Vector2(-1,-1)]: cross.draw_line(v*7,v*13,c2,2.0)
 func _draw_compass()->void:
 	var p:=World.local; if p==null: return
-	var f:=ThemeDB.fallback_font; var deg:=fposmod(-rad_to_deg(p.yaw),360.0)
+	var f:=Ui.head; var deg:=fposmod(-rad_to_deg(p.yaw),360.0)
 	for i in 24:
 		var a:=i*15.0; var x:=260+wrapf(a-deg,-180,180)*4.2
 		if x<0 or x>520:
@@ -69,8 +88,36 @@ func _draw_compass()->void:
 		var al:=1.0-pow(absf(x-260)/260,2.0); var t:String={0:"N",6:"O",12:"S",18:"W"}.get(i,"")
 		compass.draw_line(Vector2(x,0),Vector2(x,8 if t=="" else 12),Color(1,1,1,al*0.7),1.5)
 		if t!="": compass.draw_string(f,Vector2(x-20,30),t,HORIZONTAL_ALIGNMENT_CENTER,40,17,Color(1,1,1,al))
-	var marks:=[[Vector3(0,0,20),Color(1,0.75,0.35),"Hütte"]]; for q in World.players.values(): if q!=p: marks.append([q.position,Color(0.5,0.9,1.0) if not q.downed else Color(1,0.3,0.2),q.pname])
-	for m in marks: var v:Vector3=m[0]-p.position; var a2:=fposmod(rad_to_deg(atan2(v.x,-v.z)),360.0); var x2:=clampf(260+wrapf(a2-deg,-180,180)*4.2,6,514); compass.draw_colored_polygon(PackedVector2Array([Vector2(x2-5,0),Vector2(x2+5,0),Vector2(x2,8)]),m[1])
+	for m in all_marks(): var v:Vector3=m[0]-p.position; var a2:=fposmod(rad_to_deg(atan2(v.x,-v.z)),360.0); var x2:=clampf(260+wrapf(a2-deg,-180,180)*4.2,6,514); compass.draw_colored_polygon(PackedVector2Array([Vector2(x2-5,0),Vector2(x2+5,0),Vector2(x2,8)]),m[1])
+## Alles, was der Kompass zeigt: [Ort, Farbe, Text, auch auf dem Bildschirm]
+func all_marks()->Array:
+	var p:=World.local; var a:=[[Vector3(0,World.ter.pad_y["cabin"]+1.0,20),Color(1,0.75,0.35),"Hütte",false]]
+	for q in World.players.values(): if q!=p: a.append([q.position+Vector3(0,1.2,0),Color(0.5,0.9,1.0) if not q.downed else Color(1,0.3,0.2),q.pname,q.downed])
+	for s in World.structs.values(): if s.type=="sack" and s.label==p.pname: a.append([s.position+Vector3(0,0.5,0),Color(0.80,0.62,1.0),"Deine Vorräte",true])
+	for k in marks: a.append([marks[k].pos,marks[k].color,marks[k].text,true])
+	var st=World.get("story"); if st: for m in st.marks(): a.append([m[0],m[1],m[2],true])
+	return a
+func _draw_marks()->void:
+	var p:=World.local; var c:=get_viewport().get_camera_3d(); if p==null or c==null or mode!="": return
+	for m in all_marks():
+		if not m[3] or c.is_position_behind(m[0]): continue
+		var s:Vector2=c.unproject_position(m[0]); if not Rect2(Vector2(20,20),(screen.size-Vector2(40,40)).max(Vector2.ONE)).has_point(s): continue
+		var dist:float=p.position.distance_to(m[0]); if dist<1.8: continue
+		var col:Color=m[1]; col.a=lerpf(0.9,0.35,clampf(1.0-s.distance_to(screen.size/2)/60.0,0,1)); var r:=6.0; screen.draw_colored_polygon(PackedVector2Array([s+Vector2(0,-r-2),s+Vector2(r+2,0),s+Vector2(0,r+2),s+Vector2(-r-2,0)]),Color(0,0,0,col.a*0.55)); screen.draw_colored_polygon(PackedVector2Array([s+Vector2(0,-r),s+Vector2(r,0),s+Vector2(0,r),s+Vector2(-r,0)]),col)
+		var t:="%s  %d m"%[m[2],roundi(dist)]; screen.draw_string_outline(Ui.font,s+Vector2(-150,-14),t,HORIZONTAL_ALIGNMENT_CENTER,300,14,4,Color(0,0,0,col.a*0.7)); screen.draw_string(Ui.font,s+Vector2(-150,-14),t,HORIZONTAL_ALIGNMENT_CENTER,300,14,col)
+## Meldung rechts: aufgenommene Gegenstaende, gleiche werden zusammengezaehlt
+func feed(id:String,n:int)->void:
+	if n<=0: return
+	if not feeds.has(id):
+		var h:=HBoxContainer.new(); h.alignment=BoxContainer.ALIGNMENT_END; h.mouse_filter=Control.MOUSE_FILTER_IGNORE; h.add_child(lab(17)); var t:=TextureRect.new(); t.texture=Bag.icon(id); t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; t.custom_minimum_size=Vector2(30,30); t.mouse_filter=Control.MOUSE_FILTER_IGNORE; h.add_child(t); feedb.add_child(h); feeds[id]=[h,0,0.0]
+	feeds[id][1]+=n; feeds[id][2]=4.0; feeds[id][0].get_child(0).text="+%d  %s"%[feeds[id][1],Bag.title(id)]
+func _team()->void:
+	var ps:=World.players.values().filter(func(q:Player)->bool: return q!=World.local); while team.get_child_count()<ps.size(): var c:=Control.new(); c.custom_minimum_size=Vector2(220,40); c.mouse_filter=Control.MOUSE_FILTER_IGNORE; c.draw.connect(_draw_mate.bind(c)); team.add_child(c)
+	for i in team.get_child_count(): var c:=team.get_child(i) as Control; c.visible=i<ps.size(); if c.visible: c.set_meta("id",ps[i].pid); c.queue_redraw()
+func _draw_mate(c:Control)->void:
+	var q:Player=World.players.get(c.get_meta("id",0)); if q==null: return
+	var col:=Color(1,0.4,0.3) if q.downed else DIM; var t:=q.pname+("  am Boden!" if q.downed else ""); c.draw_string_outline(Ui.font,Vector2(0,14),t,HORIZONTAL_ALIGNMENT_LEFT,-1,15,4,Color(0,0,0,0.6)); c.draw_string(Ui.font,Vector2(0,14),t,HORIZONTAL_ALIGNMENT_LEFT,-1,15,col)
+	c.draw_rect(Rect2(0,21,130,5),Color(0,0,0,0.5)); c.draw_rect(Rect2(0,21,130*clampf(q.hp/100.0,0,1),5),Color(0.72,0.18,0.14)); var bt:=("%.1f °C"%q.body).replace(".",","); c.draw_string_outline(Ui.font,Vector2(140,28),bt,HORIZONTAL_ALIGNMENT_LEFT,-1,13,4,Color(0,0,0,0.6)); c.draw_string(Ui.font,Vector2(140,28),bt,HORIZONTAL_ALIGNMENT_LEFT,-1,13,DIM if q.body>35.0 else Color(0.5,0.72,1.0))
 func msg(t:String,s:float)->void: l_msg.text=t; msg_t=s
 func toast(t:String)->void: l_toast.text=t; toast_t=3.0
 func hitmark(h:bool)->void: hm_t=0.25; hm_head=h
@@ -78,12 +125,19 @@ func prompt(t:String,k:float)->void: l_prompt.text=t; p_bar.visible=k>0.001; p_b
 func build_changed(i:int)->void: l_build.visible=i>=0
 func _process(d:float)->void:
 	var p:=World.local; if p==null: return
-	msg_t-=d; toast_t-=d; hm_t=maxf(0,hm_t-d); l_msg.modulate.a=clampf(msg_t,0,1); l_toast.modulate.a=clampf(toast_t,0,1); cross.queue_redraw(); compass.queue_redraw()
+	msg_t-=d; toast_t-=d; hm_t=maxf(0,hm_t-d); l_msg.modulate.a=clampf(msg_t,0,1); l_toast.modulate.a=clampf(toast_t,0,1); cross.queue_redraw(); compass.queue_redraw(); screen.queue_redraw(); _team()
+	for h in hits.duplicate(): h[1]-=d; if h[1]<=0: hits.erase(h)
+	for k in marks.keys(): if marks[k].has("left"): marks[k].left-=d; if marks[k].left<=0: marks.erase(k)
+	for k in feeds.keys():
+		feeds[k][2]-=d; feeds[k][0].modulate.a=clampf(feeds[k][2],0,1)
+		if feeds[k][2]<=0: feeds[k][0].queue_free(); feeds.erase(k)
+	l_fps.visible=Game.cfg.fps; if l_fps.visible: l_fps.text="%d Bilder/s"%Engine.get_frames_per_second()
+	b_st.get_parent().modulate.a=move_toward(b_st.get_parent().modulate.a,1.0 if p.stamina<98 else 0.0,d*2.0); b_wet.get_parent().modulate.a=move_toward(b_wet.get_parent().modulate.a,1.0 if p.wet>4 else 0.0,d*2.0)
 	var tr:="▲" if p.feels>9.0-p.insul()*2.45+p.wet*0.13 and p.body<36.95 else ("▼" if p.feels<9.0-p.insul()*2.45+p.wet*0.13 else "")
 	l_temp.text=("%.1f °C %s"%[p.body,tr]).replace(".",","); l_temp.add_theme_color_override("font_color",Color(0.90,0.90,0.87) if p.body>35.5 else (Color(0.62,0.80,1.0) if p.body>33 else Color(0.45,0.62,1.0)))
-	l_feel.text="Gefühlt %d °C   Außen %d °C%s"%[roundi(p.feels),roundi(World.wx.temp),"   Windgeschützt" if p.shelter>0.8 else ("   Sturm!" if World.wx.storm>0.5 else "")]
+	l_feel.text="Gefühlt %d °C   Außen %d °C%s"%[roundi(p.feels),roundi(World.wx.temp),"   Windgeschützt" if p.shelter>0.8 else ("   Sturm!" if World.wx.storm>0.5 else "")]; if p.cool<-0.0004 and p.body>32.5 and (p.body-32.5)/-p.cool<900: l_feel.text+="\nUnterkühlt in etwa %d min"%ceili((p.body-32.5)/-p.cool/60.0)
 	b_body.value=p.body; b_hp.value=p.hp; b_st.value=p.stamina; b_wet.value=p.wet
-	l_ammo.text="%d / %d"%[p.mag,p.count("ammo")] if p.wpn==1 else ""; l_inv.visible=p.build_i>=0; if l_inv.visible: l_inv.text="Holz %d   Schrott %d"%[p.count("wood"),p.count("scrap")]
+	l_ammo.text="%d / %d"%[p.mag,p.count("ammo")] if p.wpn==1 else ""; l_inv.visible=p.build_i>=0; if l_inv.visible: l_inv.text="Holz %d   Schrott %d%s"%[p.have("wood"),p.have("scrap"),"   (mit nahen Truhen)" if World.near_chests(p.position).size() else ""]
 	l_clock.text="Tag %d   %02d:%02d Uhr"%[World.day,int(World.wx.hour),int(fmod(World.wx.hour,1.0)*60)]; l_goal.text=_goals(p)
 	post.set_shader_parameter("frost",clampf((36.0-p.body)/4.0,0,1)); post.set_shader_parameter("hurt",maxf(p.hurt_fx,clampf((30-p.hp)/60.0,0,0.5))); post.set_shader_parameter("grey",clampf((35-p.hp)/50.0,0,0.6) if not p.downed else 0.9)
 	if p.downed and mode=="inv": close()
@@ -114,7 +168,7 @@ func _lock(m:String)->void: mode=m; World.local.lock=true; World.local.release()
 func _open(m:String,title:String)->void:
 	_lock(m); inv.shut()
 	for c in pbox.get_children(): pbox.remove_child(c); c.queue_free()
-	var t:=lab(26); t.text=title; pbox.add_child(t); panel.visible=true; _center.call_deferred()
+	var t:=lab(30); t.add_theme_font_override("font",Ui.head); t.text=title; pbox.add_child(t); panel.visible=true; _center.call_deferred()
 func _center()->void: panel.reset_size(); panel.position=(root.size-panel.size)/2
 func btn(t:String,f:Callable,en:=true)->Button:
 	var b:=Button.new(); b.text=t; b.disabled=not en; b.add_theme_font_size_override("font_size",16); b.focus_mode=Control.FOCUS_NONE
@@ -141,5 +195,5 @@ func open_menu()->void:
 	_open("menu","Pause (das Spiel läuft weiter)")
 	if multiplayer.is_server():
 		var l:=lab(16); l.text="Mitspieler im selben Netzwerk/VPN geben ein: %s\n%s"%["  oder  ".join(Game.local_ips()),"Über das Internet: "+Game.ext_ip if Game.ext_ip!="" else "Internet: Port %d (UDP) nicht automatisch geöffnet, siehe Anleitung"%Game.PORT]; pbox.add_child(l)
-	Settings.add(pbox); var k:=lab(15,Color(0.7,0.73,0.73)); k.text="WASD laufen   Umschalt rennen   Leertaste springen   E benutzen   Linksklick angreifen   Rechtsklick zielen\nR nachladen   Mausrad oder 1 bis 0 Schnellleiste   F Lampe   B bauen   Tab Inventar   G essen   H verbinden"; pbox.add_child(k)
+	Settings.add(pbox); var k:=lab(15,Color(0.7,0.73,0.73)); k.text="WASD laufen   Umschalt rennen   Leertaste springen   E benutzen   Linksklick angreifen   Rechtsklick zielen\nR nachladen   Mausrad oder 1 bis 0 Schnellleiste   F Lampe   B bauen   Tab Inventar   G essen   H verbinden\nV in nahe Truhen einlagern   Mausrad drücken: Stelle für alle markieren"; pbox.add_child(k)
 	pbox.add_child(btn("Weiter (Esc)",close)); pbox.add_child(btn("Speichern und zum Hauptmenü" if multiplayer.is_server() else "Zum Hauptmenü",func()->void: World.c_save_me.rpc_id(1,World.local.data()); await get_tree().create_timer(0.2).timeout; Game.leave()))

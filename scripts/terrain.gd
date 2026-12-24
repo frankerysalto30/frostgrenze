@@ -66,6 +66,7 @@ func height(x:float,z:float)->float:
 	return d+(c-d)*(1-fx)+(b-d)*(1-fz)
 func normal(x:float,z:float)->Vector3:
 	return Vector3(height(x-1,z)-height(x+1,z),2.0,height(x,z-1)-height(x,z+1)).normalized()
+func is_ice(x:float,z:float)->bool: return Vector2(x,z).distance_to(LAKE)<LAKE_R+4 and col[clampi(roundi((z+HALF)/STEP),0,N-1)*N+clampi(roundi((x+HALF)/STEP),0,N-1)].g>0.45
 func at(x:float,z:float,o:=0.0)->Vector3: return Vector3(x,height(x,z)+o,z)
 
 func _build()->void:
