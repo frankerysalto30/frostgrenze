@@ -135,6 +135,7 @@ func story(w:Node3D)->void:
 	w.save_game(); var keep:Dictionary=S.state.duplicate(true); Game.leave(); await wait(1.0); ok(Game.host(true),"Neu geladen"); await wait(1.0); ok(World.story.state.running and World.story.state.seed==keep.seed and World.story.raupe.show_.track.visible,"Geschichte bleibt gespeichert"); p=World.local
 	World.story.set_state({}); ok(World.story.state.heard==0 and World.story.state.seed>0,"Alter Spielstand ohne Geschichte beginnt am Funkgerät")
 func trip(w:Node3D)->void:
+	w.lvl=0; ok(Trip.sized(["brute","husk","husk"]).size()==2 and Trip.sized(["brute","husk","husk"]).has("brute") and Trip.sized(["brute"]).size()==1,"Leicht: weniger Gegner"); w.lvl=2; ok(Trip.sized(["wolf","wolf","husk"]).size()==4,"Schwer: mehr Gegner"); w.lvl=1
 	var S:Story=w.story; var T:Trip=S.trip; p=World.local; p.bag=Player.start_bag(); p.cloth={"head":2,"body":3,"hands":2,"feet":2}; w.wx.hour=20.0
 	S.state.merge({"heard":3,"running":true,"filled":3,"fuel":[true,true,true],"parts":{"battery":true,"pump":true,"track":true},"inst":{"battery":true,"pump":true,"track":true}},true); w.s_story(S.state,"",null); await wait(0.5)
 	var c:Structure=w.structs.get(S.state.cargo); ok(c!=null and c.label=="Ladefläche","Ladefläche an der Raupe"); w.c_put("s%d"%c.id,-1,"wood",20,-1); ok(p.have("wood")==6,"Reisevorrat zählt zu Hause nicht mit")
@@ -352,7 +353,7 @@ func _aim_bot(w:Node3D,dt:float,sight:float,skill:float,melee:bool)->void:
 	var q:=tp+off-o; p.yaw=atan2(-q.x,-q.z); p.pitch=atan2(q.y,Vector2(q.x,q.z).length()); p.aim=1.0; p.recoil=0; p.velocity.x=0; p.velocity.z=0; p._view(0.0); p.shoot(); p.busy=1.15
 ## Messung: Bohrloch halten und den Saenger besiegen (braucht --story, --lures=N Lockbojen)
 func _saenger()->void:
-	var w:=World; var S:Story=w.story; var H:Heart=S.heart; var skill:=float(Game.args.get("skill","0.5")); seed(int(Game.args.get("day","1"))); S.state.winter=2; S.state.heard=2; S.state.boss=2; w.pz.powered=true; w.s_story(S.state,"",null)
+	World.lvl=int(Game.args.get("lvl","1")); var w:=World; var S:Story=w.story; var H:Heart=S.heart; var skill:=float(Game.args.get("skill","0.5")); seed(int(Game.args.get("day","1"))); S.state.winter=2; S.state.heard=2; S.state.boss=2; w.pz.powered=true; w.s_story(S.state,"",null)
 	p.bag=Player.start_bag(); p.cloth={"head":2,"body":3,"hands":2,"feet":2}; p.put("ammo",120); p.put("bandage",5); p.put("steel",6); p.put("scrap",12); var o:=H.at()+Vector3(0,0.2,8); p.position=o; p.select(0); p.mag=5; p.torch=true; p.spawn_grace=0; H._use(); w.wx.hour=12.0
 	Engine.time_scale=4.0; var t:=0.0; var tb:=0.0; var downs:=0; var lost:=0.0; var lh:=p.hp; var a0:=p.count("ammo"); var was:=false; var lures:=int(Game.args.get("lures","3")); var next:=6.0; var most:=0; var d1:=0
 	while S.state.h!=3 and t<330:
@@ -367,7 +368,7 @@ func _saenger()->void:
 	Input.action_release("back"); print("INFO Bohrloch: %d s, davon Sänger %d s, besiegt %s, am Boden %d (davor %d), Schaden %d, Schuss %d, höchstens %d Gegner, Rest HP %d"%[t,tb,S.state.h==3,downs,d1,lost,a0-p.count("ammo"),most,w.enemies[H.boss].hp if w.enemies.has(H.boss) else -1.0])
 ## Messung: die drei Ueberfaelle am Pass, jeweils neben der stehenden Raupe (braucht --story)
 func _pass()->void:
-	var w:=World; var S:Story=w.story; var T:Trip=S.trip; var skill:=float(Game.args.get("skill","0.5")); seed(int(Game.args.get("day","1")))
+	World.lvl=int(Game.args.get("lvl","1")); var w:=World; var S:Story=w.story; var T:Trip=S.trip; var skill:=float(Game.args.get("skill","0.5")); seed(int(Game.args.get("day","1")))
 	S.state.merge({"heard":3,"running":true,"filled":3,"trip":1,"winter":int(Game.args.get("winter","0")),"parts":{"battery":true,"pump":true,"track":true},"inst":{"battery":true,"pump":true,"track":true}},true); w.s_story(S.state,"",null); Engine.time_scale=4.0
 	for e in [["Baumsperre",Passage.LOG_Z+10.0],["Passhöhe",Passage.ICE_Z-1.0],["Hafentor",Passage.GATE_Z+14.0]]:
 		S.state.ava=0 if e[1]>Passage.AVA_Z else 2; if e[0]=="Hafentor": S.state.ice=2
@@ -383,7 +384,7 @@ func _pass()->void:
 		for x in w.enemies.keys(): w.s_egone(x)
 ## Messung: allein den Kai halten, bis der Kessel laeuft (--day=N ist der Startwert des Zufalls, --winter=1 der zweite Winter, braucht --story)
 func _hafen()->void:
-	var w:=World; var S:Story=w.story; var T:Trip=S.trip; var skill:=float(Game.args.get("skill","0.6")); seed(int(Game.args.get("day","1")))
+	World.lvl=int(Game.args.get("lvl","1")); var w:=World; var S:Story=w.story; var T:Trip=S.trip; var skill:=float(Game.args.get("skill","0.6")); seed(int(Game.args.get("day","1")))
 	var host:=multiplayer.is_server(); if Game.args.has("zwei"): Engine.time_scale=1.0; await until(func()->bool: return w.players.size()==2,60.0)
 	if host: S.state.merge({"heard":3,"running":true,"filled":3,"trip":1,"gate":true,"ava":2,"ice":2,"log":[true,true,true],"winter":int(Game.args.get("winter","0")),"parts":{"battery":true,"pump":true,"track":true},"inst":{"battery":true,"pump":true,"track":true}},true); S.state.ev={"log":true,"gate":true}; w.s_story.rpc(S.state,"",null); T.put(Passage.OX,Passage.PORT_Z-6.0,0.0)
 	else: await until(func()->bool: return S.state.get("trip",0)==2,60.0)

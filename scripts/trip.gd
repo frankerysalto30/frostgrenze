@@ -183,12 +183,22 @@ func heat_up(a:float)->void:
 func _extra(k:String)->Array:
 	var a:=[]; for i in World.players.size()-1+st().winter: a.append(k)
 	return a
+## Schwierigkeit der Welt: weniger oder mehr Gegner, besondere Arten bleiben erhalten
+static func sized(k:Array)->Array:
+	var o:=k.duplicate(); var n:=maxi(1,roundi(k.size()*World.lv().num))
+	while o.size()<n: o.append("husk")
+	while o.size()>n:
+		var i:=o.rfind("husk")
+		if i>=0: o.remove_at(i)
+		else: o.pop_back()
+	return o
 ## Ab der dritten Welle kommt je weiterem Spieler noch einer dazu, allein bleibt es milder
 func _more(n:int)->Array:
 	var a:=[]; if n>=3: for i in World.players.size()-1: a.append(["wolf","husk"][(n+i)%2])
 	return a
 ## Gegner links und rechts der Strasse, nach einer hoerbaren Ankuendigung
 func _pack(k:Array,pz:float,t:String,wait:=4.0)->void:
+	k=sized(k)
 	var sd:=1.0 if randf()<0.5 else -1.0; World.s_msg.rpc(t,5); World.s_far.rpc(S.ter.at(Passage.cx(pz)+sd*30.0,pz)); await get_tree().create_timer(wait).timeout
 	if not World.is_host() or st().trip!=1: return
 	for i in k.size():
@@ -244,6 +254,7 @@ func _port(d:float)->void:
 	else:
 		idle_t-=d; if idle_t<=0: idle_t=40.0; _wave(["husk","wolf"]+_extra("husk"))
 func _wave(k:Array)->void:
+	k=sized(k)
 	if Game.args.has("nospawn") and not Game.args.has("story"): return
 	var i:=randi()%3; var o:Vector3=[Vector3(Passage.OX,0,-930),Vector3(Passage.OX-66.0,0,-972),Vector3(Passage.OX+66.0,0,-978)][i]
 	World.s_msg.rpc("Sie kommen %s."%["durch das Tor","vom Westhang","vom Osthang"][i],6); World.s_far.rpc(S.ter.at(o.x,o.z)); await get_tree().create_timer(5.0).timeout

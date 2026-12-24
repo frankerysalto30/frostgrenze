@@ -140,4 +140,4 @@ func _draw()->void:
 	var v:=panel.size; var o:=Vector2(v.x/2-150,v.y-235); panel.draw_style_box(Ui.window(8),Rect2(o,Vector2(300,84))); var l:float=S.state.npos[ch].distance_to(World.local.position); var deg:=roundi(fposmod(-rad_to_deg(World.local.yaw),360.0))%360
 	panel.draw_string(Ui.head,o+Vector2(14,26),"Notruf %d"%(ch+1),HORIZONTAL_ALIGNMENT_LEFT,-1,19,Ui.ACC); panel.draw_string(Ui.head,o+Vector2(14,26),"%d°"%deg,HORIZONTAL_ALIGNMENT_RIGHT,272,19,Color(0.9,0.9,0.86))
 	for i in 20: var on_:=level*20.0>i; panel.draw_rect(Rect2(o+Vector2(14+i*13.7,36),Vector2(10,20)),(Color(0.95,0.74,0.42) if i<16 else Color(1.0,0.45,0.3)) if on_ else Color(1,1,1,0.10))
-	panel.draw_string(Ui.font,o+Vector2(14,75),("ganz nah" if l<45 else ("nah" if l<110 else "weit weg"))+"     T: nächster Notruf oder aus",HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color(0.75,0.78,0.78))
+	panel.draw_string(Ui.font,o+Vector2(14,75),("ganz nah" if l<45 else ("nah" if l<110 else "weit weg"))+Game.txt("     {finder}: nächster Notruf oder aus"),HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color(0.75,0.78,0.78))

@@ -25,7 +25,7 @@ func _process(d:float)->void:
 	if sub_t<=0:
 		if queue.is_empty(): sub.visible=false
 		else:
-			var t:String=queue.pop_front(); sub_l.text=t; sub_t=2.2+t.length()*0.055; sub.visible=true; sub.reset_size(); Sfx.ui("radio",-14,randf_range(0.95,1.05))
+			var t:String=Game.txt(queue.pop_front()); sub_l.text=t; sub_t=2.2+t.length()*0.055; sub.visible=true; sub.reset_size(); Sfx.ui("radio",-14,randf_range(0.95,1.05))
 	if sub.visible: var v:=get_viewport().get_visible_rect().size; sub.position=Vector2((v.x-sub.size.x)/2,v.y-285)
 func _unhandled_input(e:InputEvent)->void:
 	if World.local==null: return

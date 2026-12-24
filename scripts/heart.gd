@@ -66,13 +66,14 @@ func tick(d:float)->void:
 		if s.ht<=0: s.ht=0.0; s.h=2; boss=0; S.push("rise",null)
 	elif s.h==2:
 		if not World.enemies.has(boss):
-			var e:=World.spawn_enemy(at()+Vector3(2.0,0,2.0),Vector3.ZERO,"singer"); boss=e.id; e.hp=(750.0+500.0*(World.players.size()-1))*float(World.lv().hp if World.has_method("lv") else 1.0); e.alert(at()+Vector3(0,0,8),99)
+			var e:=World.spawn_enemy(at()+Vector3(2.0,0,2.0),Vector3.ZERO,"singer"); boss=e.id; e.hp=(750.0+500.0*(World.players.size()-1))*float(World.lv().hp); e.alert(at()+Vector3(0,0,8),99)
 			return
 		var b:Enemy=World.enemies[boss]
 		if b.dead: s.h=3; S.push("quiet",null); return
 		for t:Thrown in World.thrown.values(): if t.kind=="lure" and t.lit and not used.has(t.id) and t.position.distance_to(b.position)<22.0: used[t.id]=true; daze(10.0)
 func _come(k:Array)->void:
 	for i in World.players.size()-1: k.append("husk")
+	k=Trip.sized(k)
 	if Game.args.has("nospawn") and not Game.args.has("story"): return
 	var a:=randf()*TAU; World.s_far.rpc(at()+Vector3(cos(a),0,sin(a))*45.0); World.s_msg.rpc("Sie kommen über das Eis.",5); await get_tree().create_timer(4.0).timeout
 	if not World.is_host() or not S.state.h in [1,2] or not on(): return
