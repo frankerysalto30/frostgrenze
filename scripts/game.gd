@@ -29,7 +29,7 @@ func _ready()->void:
 	if args.has("q"): cfg.quality=int(args.q)
 	if cfg.name=="": cfg.name="Überlebender %d"%randi_range(10,99)
 	apply()
-	var keys:={"fwd":KEY_W,"back":KEY_S,"left":KEY_A,"right":KEY_D,"jump":KEY_SPACE,"sprint":KEY_SHIFT,"use":KEY_E,"reload":KEY_R,"light":KEY_F,"inv":KEY_TAB,"build":KEY_B,"heal":KEY_H,"eat":KEY_G,"demolish":KEY_X,"menu":KEY_ESCAPE,"rotate":KEY_Q,"stash":KEY_V,"journal":KEY_J}
+	var keys:={"fwd":KEY_W,"back":KEY_S,"left":KEY_A,"right":KEY_D,"jump":KEY_SPACE,"sprint":KEY_SHIFT,"use":KEY_E,"reload":KEY_R,"light":KEY_F,"inv":KEY_TAB,"build":KEY_B,"heal":KEY_H,"eat":KEY_G,"demolish":KEY_X,"menu":KEY_ESCAPE,"rotate":KEY_Q,"stash":KEY_V,"journal":KEY_J,"finder":KEY_T}
 	for k in keys: InputMap.add_action(k); var e:=InputEventKey.new(); e.physical_keycode=keys[k]; InputMap.action_add_event(k,e)
 	for i in 10: InputMap.add_action("slot%d"%i); var e:=InputEventKey.new(); e.physical_keycode=KEY_0+(i+1)%10; InputMap.action_add_event("slot%d"%i,e)
 	for k in [["fire",MOUSE_BUTTON_LEFT],["aim",MOUSE_BUTTON_RIGHT],["mark",MOUSE_BUTTON_MIDDLE]]: InputMap.add_action(k[0]); var e:=InputEventMouseButton.new(); e.button_index=k[1]; InputMap.action_add_event(k[0],e)

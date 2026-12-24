@@ -365,6 +365,7 @@ func _mk_enemy(id:int,p:Vector3,k:="husk")->Enemy: var e:=Enemy.make(id,p,k); e.
 	if is_host(): get_tree().create_timer(90).timeout.connect(func()->void: if is_host() and enemies.has(id): s_egone.rpc(id))
 @rpc("authority","call_local","reliable") func s_egone(id:int)->void: if enemies.has(id): enemies[id].queue_free(); enemies.erase(id); boxes.erase("e%d"%id); hud.box_changed("e%d"%id)
 @rpc("any_peer","call_local","reliable") func c_hit(id:int,dmg:float,dir:Vector3)->void: if is_host() and enemies.has(id): enemies[id].take(clampf(dmg,0,250),dir,sid())
+@rpc("authority","call_remote","unreliable_ordered") func s_npc(a:PackedVector3Array)->void: if running: story.rescue.got(a)
 ## Fahrt der Raupe, vom Fahrer an alle
 @rpc("any_peer","call_remote","unreliable_ordered") func p_raupe(x:float,z:float,ry:float,v:float)->void: if running: story.trip.net(sid(),x,z,ry,v)
 func alive()->int:
@@ -556,6 +557,7 @@ func _step(d:float)->void:
 
 ## Neuer Tag: Fundkisten fuellen sich, ausser jemand lagert dort etwas. Weit weg von Basen wachsen Baeume nach.
 func _new_day()->void:
+	story.rescue.daily()
 	for i in looted.keys(): if loot_acts[i].get_meta("tab")!="parka" and not kept.has(i) and randf()<0.6: s_looted.rpc(i,false)
 	var g:=[]
 	for i in forest.gone:

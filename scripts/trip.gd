@@ -12,6 +12,7 @@ const FRESH:={"trip":0,"hp":100.0,"rp":[],"cargo":0,"log":[false,false,false],"i
 const WAVES:=[["husk","husk"],["wolf","wolf","husk"],["howler","husk","husk"],["wolf","wolf","husk","howler"],["brute","husk","husk"],["wolf","husk","howler","husk","wolf"]]
 const PORT_RADIO:=["NORDSTERN: Wir sehen eure Lichter! Ihr seid wirklich gekommen.","Der Kessel ist kalt. Wir brauchen ein paar Minuten, bis die Schraube dreht.","In der Lagerhalle steht eine Kiste für euch. Haltet den Kai, sie haben euch gehört."]
 const STEAM_RADIO:=["NORDSTERN: Dampf ist da! Die Leinen sind festgefroren.","Schlagt beide Poller frei, dann kommt an Bord. Alle!"]
+const END_RADIO2:=["Leinen los. Langsam voraus.","Unter Deck kocht Marta. Karl zeigt allen das Licht über dem Pass.","Ilse schläft zum ersten Mal seit Wochen durch.","Und irgendwo im Tal rauscht noch immer ein Funkgerät."]
 const END_RADIO:=["Leinen los. Langsam voraus.","Hinter euch wird der Kai kleiner, und das Heulen auch.","Fünf Tage später seht ihr zum ersten Mal wieder grünes Land.","Und irgendwo im Tal rauscht noch immer ein Funkgerät."]
 var S:Story
 var pas:Passage
@@ -260,9 +261,9 @@ func event(ev:String,a:Variant)->void:
 		"free": hud.msg("Die Raupe ist frei.",4)
 		"port": Sfx.at("horn",pas.at_.ship,8,320); S.journal.say(PORT_RADIO)
 		"steam": Sfx.at("horn",pas.at_.ship,8,320); S.journal.say(STEAM_RADIO)
-		"end": ending=0.001; S.journal.stats=a; hud.fade(2.0); Sfx.at("horn",pas.at_.ship,8,320); S.journal.say(END_RADIO)
+		"end": ending=0.001; S.journal.stats=a; hud.fade(2.0); Sfx.at("horn",pas.at_.ship,8,320); S.journal.say(END_RADIO if S.state.winter==0 else END_RADIO2)
 		"home":
-			var p:=World.local; hud.close(); hud.root.visible=true; p.cam.current=true; p.vmr.visible=true; p.position=World.spawn_pos(); p.velocity=Vector3.ZERO; p.hp=100; p.body=37.0; p.downed=false; p.wet=0; seat_was=-1; hud.fade(2.5); hud.msg("Ein neuer Winter. Eure Basis steht noch. Es ist kälter geworden.",9)
+			var p:=World.local; hud.close(); hud.root.visible=true; p.cam.current=true; p.vmr.visible=true; p.position=World.spawn_pos(); p.velocity=Vector3.ZERO; p.hp=100; p.body=37.0; p.downed=false; p.wet=0; seat_was=-1; hud.fade(2.5); hud.msg("Ein neuer Winter. Eure Basis steht noch, und das Funkgerät rauscht wieder.",9)
 ## Schlussbild: Das Schiff legt ab, danach die Uebersicht
 func _end(d:float)->void:
 	if pas==null: return
@@ -277,7 +278,10 @@ func _next_winter()->void:
 	if World.structs.has(old.cargo): keep=World.structs[old.cargo].items.duplicate(true)
 	for id in World.structs.keys(): if id==old.cargo or World.structs[id].position.x>1000.0: World.s_remove.rpc(id)
 	for id in World.enemies.keys(): World.s_egone.rpc(id)
-	S.state=Story.fresh(); var s:=S.state; s.seed=randi_range(1,999999); s.winter=old.winter+1; s.notes=[]; s.spot=S.pick_spot(); S.boss_id=0
+	S.state=Story.fresh(); var s:=S.state; s.seed=randi_range(1,999999); s.winter=old.winter+1; s.notes=old.notes; s.spot=S.pick_spot(); S.boss_id=0
+	# Die Raupe ist repariert und braucht nur Diesel, Tresor und Silo stehen offen
+	for k in Story.PARTS: s.parts[k]=true; s.inst[k]=true
+	s.safe=true; s.silo=true; s.map=true; s.boss=2; S.rescue.choose()
 	World.pz={"gate":0.0,"gate_open":false,"cr":[false,false],"pattern":0,"brk":0,"show":false,"powered":false,"alarm":0.0}; World.new_pattern(); World._pz()
 	for i in World.looted.keys(): if not World.kept.has(i): World.s_looted.rpc(i,false)
 	World.day+=1; World._new_day(); World.wx.hour=8.6; World.storm_in=540.0; World.storm_left=0.0; World.warned=false; World.night_wave=false; World.wx.storm_t=0.0; World.s_time.rpc(8.6,0.0,-14.0,World.day)

@@ -65,6 +65,7 @@ func run()->void:
 	if part in ["all","story"]: await story(w)
 	if part in ["all","foes"]: await foes(w)
 	if part in ["all","trip"]: await trip(w)
+	if part in ["all","rescue"]: await rescue(w)
 	if part in ["all","chest"]: await chests(w)
 	if part=="old":
 		# Spielstand aus 0.2 (Mengen statt Faecher, Truhen als Mengenliste)
@@ -141,8 +142,18 @@ func trip(w:Node3D)->void:
 	var dn:Vector3=p.position; p.spawn_grace=0; p.damage(500); p.down_t=0.1; await wait(0.6); ok(p.position.x>2900 and not p.downed,"Erwachen neben der Raupe"); S.state.hold=0.4; ok(await until(func()->bool: return S.state.hold<=0,5),"Dampf ist da")
 	for a in T.pas.acts.get_children(): var l:String=a.label.call(); if l.begins_with("Leine"): ok(await _near(a),"Erreichbar: %s"%l)
 	w.c_story("line",0); w.c_story("line",1); ok(T.can_board(),"Gangway frei"); w.c_story("board"); await wait(0.5); ok(S.state.trip==3,"Alle an Bord, das Schiff legt ab"); ok(await until(func()->bool: return w.hud.mode=="end",25),"Schlussbild"); Engine.time_scale=1.0
-	p.put("steel",3); w.c_story("again"); await wait(1.0); ok(S.state.winter==1 and not T.away() and T.pas==null and p.position.x<100 and w.hud.mode=="","Nächster Winter beginnt in der Hütte"); ok(S.state.heard==0 and not w.pz.powered and not S.raupe.show_.track.visible,"Geschichte beginnt neu"); ok(p.count("steel")>=3 and w.structs.values().any(func(x:Structure)->bool: return x.label=="Dank der NORDSTERN") and w.structs.values().any(func(x:Structure)->bool: return x.label=="Ladefläche" and Bag.count(x.items,"wood")>0),"Sachen bleiben, Dank und Ladefläche liegen vor der Hütte")
+	p.put("steel",3); w.c_story("again"); await wait(1.0); ok(S.state.winter==1 and not T.away() and T.pas==null and p.position.x<100 and w.hud.mode=="","Nächster Winter beginnt in der Hütte"); ok(S.state.heard==0 and not w.pz.powered and S.raupe.show_.track.visible and S.state.filled==0,"Geschichte beginnt neu, die Raupe braucht Diesel"); ok(p.count("steel")>=3 and w.structs.values().any(func(x:Structure)->bool: return x.label=="Dank der NORDSTERN") and w.structs.values().any(func(x:Structure)->bool: return x.label=="Ladefläche" and Bag.count(x.items,"wood")>0),"Sachen bleiben, Dank und Ladefläche liegen vor der Hütte")
 	ok(w.spawn_enemy(w.ter.at(9,60)).hp>110,"Gegner sind zäher"); await wait(1.0)
+func rescue(w:Node3D)->void:
+	var S:Story=w.story; var R:Rescue=S.rescue; p=w.local; S.trip._next_winter(); await wait(0.5); for e in w.enemies.keys(): w.s_egone(e)
+	ok(R.who.size()==3 and not R.can_find(),"Drei Verschollene, Peilgerät braucht erst die Antenne"); w.c_story("radio"); w.pz.powered=true; w.c_story("radio"); ok(R.can_find() and S.goals().any(func(g:Array)->bool: return g[0].contains("Notrufe")),"Peilgerät bereit"); p.position=w.ter.at(9,40,0.2); R._next(); ok(R.ch==0,"Erster Notruf gewählt")
+	var v:Vector3=S.state.npos[0]-p.position; p.yaw=atan2(-v.x,-v.z); var a:=R.strength(p,0); p.yaw+=0.6; ok(a>0.25 and R.strength(p,0)<a*0.4,"Ausschlag zeigt die Richtung (%.2f)"%a)
+	for i in 3: ok(await _near(R.acts[i]),"Erreichbar: Notruf %d"%(i+1))
+	p.put("bandage",3); p.put("food",3); var b0:int=p.count("bandage"); for i in 3: R._use(i)
+	ok(S.state.npc==[1,1,1] and p.count("bandage")==b0-3,"Alle versorgt"); ok(S.marks().size()>=3,"Begleiter auf dem Kompass"); for e in w.enemies.keys(): w.s_egone(e)
+	var q:Vector3=w.ter.at(4,44,0.1); p.position=w.ter.at(6,38,0.2); R.who[0].position=q; R.who[1].position=q+Vector3(2,0,2); R.who[2].position=q+Vector3(-60,0,0); R.who[2].position.y=w.ter.height(q.x-60,q.z)+0.1; await wait(3); ok(R.who[0].position.distance_to(p.position)<4.5,"Folgt (%.1f m)"%R.who[0].position.distance_to(p.position)); ok(R.who[2].position.distance_to(p.position)>45,"Bleibt stehen, wenn man zu weit weg ist")
+	R.who[2].position=q; p.position=w.ter.at(3,27,0.2); ok(await until(func()->bool: return R.saved()==3,20),"Alle in der Hütte (%d)"%R.saved()); w._new_day(); ok(w.structs.values().any(func(x:Structure)->bool: return x.label=="Von euren Gästen" and Bag.count(x.items,"meal")==2),"Morgens liegt ein Beutel bereit")
+	w.save_game(); Game.leave(); await wait(1.0); ok(Game.host(true),"Neu geladen"); await wait(1.0); ok(World.story.rescue.saved()==3 and World.story.state.winter==1,"Rettung gespeichert"); p=World.local
 func _near(a:Act)->bool:
 	var c:=a.global_position; var sp:=World.get_world_3d().direct_space_state; var cap:=CapsuleShape3D.new(); cap.radius=0.3; cap.height=1.6
 	for dist in [1.1,1.5,1.9]:

@@ -20,6 +20,6 @@ Godot 4.8, GDScript. Projektordner in Godot öffnen und starten.
 Argumente nach `--path . --headless --`:
 - zu zweit: `--host --test=coop --name=Anna --nospawn --profile=ctA`, gleichzeitig `--join=127.0.0.1 --test=coop --name=Ben --profile=ctB`
 - Finale zu zweit: wie oben, beide zusätzlich mit `--part=trip`
-- einzeln: `--host --test=solo --part=walk|reach|cold|fight|inv|story|foes|trip|chest --nospawn --bot`
+- einzeln: `--host --test=solo --part=walk|reach|cold|fight|inv|story|foes|trip|rescue|chest --nospawn --bot`
 
 Lizenzen der verwendeten Grafiken: [LIZENZEN.txt](LIZENZEN.txt)

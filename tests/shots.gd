@@ -93,5 +93,9 @@ func _story(n:String,c:Camera3D,p:Player)->void:
 				"y_t8": S.state.trip=2; P.refresh(S.state); _cam(c,p,Vector3(Passage.OX+7,4.2,-1019),Vector3(Passage.OX-4,5.5,-1036),13.0)
 				"y_t9","y_ta": T.put(Passage.cx(-60),-60,Passage.dir(-60)); S.state.seats={1:0 if n=="y_t9" else 2}; w.hud.visible=true; w.hud.close(); p.cam.current=true; w.wx.hour=11.0
 		"y_te": w.hud.visible=true; S.state.merge({"heard":3,"running":true,"trip":3},true); w.s_story(S.state,"end",{"day":7,"kills":63,"downs":2,"t":1130.0,"winter":0}); S.trip.ending=18.95; await get_tree().create_timer(4.0).timeout
+		"y_r1","y_r2":
+			S.trip._next_winter(); w.pz.powered=true; S.state.heard=2; w.s_story(S.state,"",null); var q:Vector3=S.state.npos[0]; w.hud.root.visible=true; w.hud.visible=true
+			if n=="y_r1": _cam(c,p,q+Vector3(3.6,2.2,4.2),q+Vector3(0,0.5,0))
+			else: S.state.npc=[2,2,2]; S.refresh(); _cam(c,p,Vector3(1.9,w.ter.pad_y.cabin+1.9,18.2),Vector3(-1.2,w.ter.pad_y.cabin+1.0,21.6)); p.yaw=0.4; S.state.npc=[2,0,2]; S.rescue.ch=1
 		"y_code": w.hud.visible=true; p.cam.current=true; S.journal.code("Tresor")
 		"y_hud": w.hud.close(); w.hud.visible=true; S.state.heard=1; p.cam.current=true; p.vmr.visible=true; w.wx.hour=11; p.position=w.ter.at(9,33,0.1); p.yaw=0.62; p.pitch=0; p.bag[2]={"id":"molotov","n":3}; p.sel=2; p.bag_changed(); S.journal.say(S._radio(0))

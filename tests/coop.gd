@@ -137,4 +137,11 @@ func trip(w:Node)->void:
 	if host: await wait(1.0); S.state.hold=0.5
 	ok(await until(func()->bool: return S.state.hold<=0,15),"Dampf ist da"); w.c_story.rpc_id(1,"line",0 if host else 1); ok(await until(func()->bool: return T.can_board()),"Beide Leinen los"); if not host: await wait(0.8)
 	w.c_story.rpc_id(1,"board"); ok(await until(func()->bool: return S.state.aboard.size()==2,10),"Beide an Bord"); ok(await until(func()->bool: return w.hud.mode=="end",30),"Schlussbild bei beiden"); if host: await wait(4.0); w.c_story.rpc_id(1,"again")
-	ok(await until(func()->bool: return S.state.winter==1 and T.pas==null and w.hud.mode=="" and p.position.x<100,10),"Beide im nächsten Winter"); await wait(0.5); print("RESULT ","[H]" if host else "[C]"," fails=",fails); await wait(0.5 if not host else 5.0); get_tree().quit(fails)
+	ok(await until(func()->bool: return S.state.winter==1 and T.pas==null and w.hud.mode=="" and p.position.x<100,10),"Beide im nächsten Winter"); await wait(0.5)
+	# Zweiter Winter: Mitspieler findet jemanden und fuehrt zur Huette
+	var R:Rescue=S.rescue; ok(R.who.size()==3 and R.who[0].position.distance_to(S.state.npos[0])<1.0,"Verschollene bei beiden am selben Ort")
+	if not host: p.put("bandage",1); p.put("food",1); R._use(0)
+	ok(await until(func()->bool: return S.state.npc[0]==1),"Versorgt, bei beiden sichtbar"); if host: R.who[0].position=w.ter.at(6,46,0.1)
+	else: p.position=w.ter.at(4,36,0.2)
+	if not host: ok(await until(func()->bool: return R.who[0].position.distance_to(p.position)<4.0,20),"Folgt dem Mitspieler"); p.position=w.ter.at(3,27,0.2)
+	ok(await until(func()->bool: return R.saved()==1,30),"Gerettet bei beiden"); await wait(0.3); print("RESULT ","[H]" if host else "[C]"," fails=",fails); await wait(0.5 if not host else 5.0); get_tree().quit(fails)
