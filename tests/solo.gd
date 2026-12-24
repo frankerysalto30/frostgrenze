@@ -72,6 +72,8 @@ func run()->void:
 	if part in ["all","drop"]: await _drop()
 	if part in ["all","skill"]: await _skill()
 	if part=="post": await _post()
+	if part=="jobs": await _jobs()
+	if part=="dog": await _dog()
 	if part=="old":
 		# Spielstand aus 0.2 (Mengen statt Faecher, Truhen als Mengenliste)
 		ok(p.count("rifle")==1 and p.count("axe")==1 and p.in_hand()=="rifle","Waffen nach Umstellung da"); ok(p.count("wood")>0 and p.count("ammo")>0,"Vorräte übernommen: %s"%Bag.totals(p.bag)); ok(p.cloth.body==3,"Parka noch an"); ok(w.structs.values().any(func(x:Structure)->bool: return x.type=="chest" and Bag.count(x.items,"scrap")==4),"Truheninhalt übernommen"); ok(w.looted.has(0) and w.box_empty("l0"),"Geöffnetes Schließfach bleibt leer")
@@ -532,3 +534,50 @@ func _post()->void:
 	for i in O.loot_ids: if O.loot_ids[i]=="post": for a in w.loot_acts[i].find_children("*","Act",true,false): ok(_near(a),"Kiste erreichbar")
 	w.wx.hour=14.0; await wait(0.3); ok(M.ang>=0,"Vorhersage am Nachmittag"); var a0:=M.ang; ok(M.take_dir()==a0 and M.ang<0,"Die Nacht hält sich daran")
 	w.save_game(); ok(Game.read_save(Game.save_path()).orte.post.step==2,"Im Spielstand"); M.enter(false); await wait(0.6); ok(p.position.distance_to(O.pos.post)<3.0 and p.is_on_floor(),"Wieder oben"); ok(await walk(out,15.0),"Ins Freie")
+
+## Auftraege, Juri, besondere Naechte
+func _jobs()->void:
+	var w:Node3D=World; var S:Story=w.story; var J:Jobs=S.jobs; var P:Player=w.players[1]; var s:=S.state
+	for k in Jobs.FRESH.keys()+["night"]: s.erase(k)
+	S.set_state(s); s=S.state; ok(s.coins==0 and s.trade.on==false and s.night.k=="","Alter Stand ohne Aufträge lädt")
+	w.c_story("radio"); s.job={}; var got:=0
+	for id in Jobs.DEFS: J.offer(id); got+=1 if S.state.job.size() and J.text().length()>8 and not J.text().contains("%") else 0; S.state.job={}
+	ok(got==Jobs.DEFS.size(),"Alle %d Aufträge lassen sich vergeben"%got)
+	J.offer("husk"); for i in 5: var e:Enemy=w.spawn_enemy(w.ter.at(40+i*2,60)); w.e_die.rpc(e.id)
+	await wait(0.2); ok(s.job.is_empty() and s.coins==3 and s.jobs==1,"Fünf Erfrorene, 3 Marken")
+	J.offer("probe"); await wait(0.2); ok(J.probe!=null and J.marks().size()==1,"Messsonde liegt im Tal"); P.position=J.probe.position+Vector3(0,0.3,1.8); await wait(0.4); for a in J.probe.find_children("*","Act",true,false): ok(_near(a),"Sonde erreichbar")
+	w.c_story("probe"); await wait(0.2); ok(s.coins==7 and J.probe==null,"Geborgen, 4 Marken"); w.c_story("probe"); await wait(0.1); ok(s.coins==7,"Nur einmal bezahlt")
+	J.offer("fire"); var fp:Vector3=w.orte.pos[s.job.place]; w._add_struct("campfire",Transform3D(Basis(),w.ter.at(fp.x+9,fp.z)),{"fuel":300.0}); await wait(1.6); ok(s.coins==10,"Rauchzeichen gesehen"); ok(J.rank()==1,"Rang Späher nach drei Aufträgen")
+	J.offer("night"); w.wx.hour=22.0; w.c_story("downed"); await wait(0.1); ok(s.job.is_empty() and s.coins==10,"Zu Boden gegangen: Auftrag weg"); w.wx.hour=11.0
+	J.offer("wolf"); w.day+=2; await wait(0.2); ok(s.job.is_empty(),"Nach zwei Tagen verfallen")
+	# Juri
+	J.arrive(); await wait(0.3); ok(s.trade.on and J.who!=null,"Juri ist da"); var jp:Vector3=J.who.position; ok(Vector2(jp.x,jp.z-20).length()<31,"Nahe der Hütte"); P.position=jp+Vector3(0,0.5,0)+J.who.basis*Vector3(0,0,-1.6); await wait(0.4)
+	for a in J.who.find_children("*","Act",true,false): ok(_near(a),"Juri ansprechbar")
+	P.bag=Player.start_bag(); w.c_story("buy","ammo"); await wait(0.1); ok(s.coins==8 and P.count("ammo")>=12,"Patronen gekauft"); w.c_story("buy","rifle2"); await wait(0.1); ok(s.coins==8,"Jagdgewehr erst mit höherem Rang"); w.c_story("buy","schuhe"); await wait(0.1); ok(s.coins==0 and J.up("schuhe"),"Schneeschuhe für alle"); w.c_story("buy","bandage"); await wait(0.1); ok(s.coins==0 and P.count("bandage")<=3,"Ohne Marken nichts")
+	P.put("cloth",200); for i in 10: Bag.take(P.bag,"cloth",8); w.c_story("sell","cloth")
+	await wait(0.1); ok(s.coins==8 and P.count("cloth")==136,"Höchstens acht Tausche am Tag, Rest kommt zurück (%d)"%P.count("cloth"))
+	J.window(); await wait(0.2); ok(w.hud.mode=="journal" and S.journal.panel.size.y<1000 and S.journal.panel.size.x<1700,"Handelsfenster passt (%s)"%S.journal.panel.size); w.hud.close(); w.wx.hour=16.5; await wait(0.2); ok(not s.trade.on and J.who==null,"Am Nachmittag fährt er weiter")
+	# Naechte
+	var N:Nights=S.nights; var seen:={}; for i in 200: N.pick(); seen[s.night.k]=seen.get(s.night.k,0)+1
+	ok(seen.size()==Nights.DEFS.size(),"Alle Nächte kommen vor: %s"%seen); for e in w.enemies.keys(): w.s_egone(e)
+	w.wx.hour=17.0; N.pick("wolf"); ok(N.kind()=="wolf","Wolfsnacht"); N.wave(4); await wait(6.6); ok(w.enemies.size()>=3 and w.enemies.values().all(func(e:Enemy)->bool: return e.kind=="wolf"),"Nur Wölfe (%d)"%w.enemies.size()); for e in w.enemies.keys(): w.s_egone(e)
+	N.pick("frost"); ok(N.cold()<-10,"Eisnacht ist kälter"); N.wave(4); await wait(6.4); ok(w.enemies.is_empty(),"Und niemand kommt"); N.pick("hunt"); N.wave(4); await wait(6.6); ok(w.enemies.size()>=5 and N.bonus,"Große Jagd (%d)"%w.enemies.size()); for e in w.enemies.keys(): w.s_egone(e)
+	var c0:int=s.coins; w.day+=1; w.wx.hour=8.0; s.jday=w.day; await wait(0.2); ok(s.coins==c0+3 and N.kind()=="","Am Morgen drei Marken"); N.pick("fog"); w.wx.hour=20.0; w.wx.fog_n=1.0; await wait(0.3); ok(w.wx.env.fog_density>0.07,"Dichter Nebel")
+	w.save_game(); ok(Game.read_save(Game.save_path()).story.ups==["schuhe"],"Im Spielstand")
+	var win:int=S.state.winter; S.trip._next_winter(); await wait(0.3); ok(S.state.winter==win+1 and S.state.coins==c0+3 and J.up("schuhe"),"Marken und Ausrüstung überstehen den Winter")
+
+## Buran
+func _dog()->void:
+	var w:Node3D=World; var S:Story=w.story; var D:Dog=S.dog; var P:Player=w.players[1]; w.wx.hour=11.0
+	S.state.erase("dog"); S.set_state(S.state); await wait(0.2); ok(D.b==null,"Am ersten Tag ist er noch nicht da"); w.day=2; await wait(0.4); ok(D.b!=null and D.b.position.distance_to(S.at_.sled0)<4.0 and D.fig.cur=="sit","Wartet am Schlitten")
+	P.bag=Player.start_bag(); for k in Dog.FOOD: Bag.take(P.bag,k,99)
+	P.position=D.b.position+Vector3(0,0.3,2.0); await wait(0.5); ok(_near(D.act),"Erreichbar"); ok(D._label().contains("Hunger"),"Ohne Futter nur ein Hinweis"); D._use(); await wait(0.2); ok(not D.mine(),"Kommt nicht umsonst mit")
+	P.put("meat",3); D._use(); await wait(0.3); ok(D.mine() and D.st().who==P.pid and P.count("meat")==2,"Gefüttert, kommt mit")
+	D.st().dug=2; var to:Vector3=w.ter.at(D.b.position.x+14,D.b.position.z+10); P.position=to+Vector3(0,0.3,0); await wait(5.0); ok(D.b.position.distance_to(P.position)<4.0,"Folgt (%.1f m)"%D.b.position.distance_to(P.position))
+	P.position=w.ter.at(9,38,0.3); await wait(0.6); ok(D.b.position.distance_to(P.position)<14.0,"Holt über weite Strecken auf"); await wait(2.5); ok(D.heat(P.position)>=0.0,"Wärmt aus der Nähe")
+	w.c_story("dogcall"); await wait(0.2); P.position=w.ter.at(-6,44,0.3); await wait(1.5); ok(D.b.position.distance_to(P.position)>8.0,"Bleibt sitzen"); w.c_story("dogcall"); await wait(4.0); ok(D.b.position.distance_to(P.position)<4.5,"Kommt wieder")
+	w.hud.marks.erase("dog"); var l:Enemy=w.spawn_enemy(w.ter.at(D.b.position.x+10,D.b.position.z),Vector3.ZERO,"lurk"); w.e_sleep.rpc(l.id); D.warn_t=0.1; await wait(0.6); ok(w.hud.marks.has("dog"),"Spürt den Lauerer auf"); w.s_egone(l.id)
+	var e:Enemy=w.spawn_enemy(w.ter.at(P.position.x+4,P.position.z),Vector3.ZERO,"husk"); P.spawn_grace=99; var h0:=e.hp; await wait(3.5); ok(e.hp<h0-20,"Beißt mit (%.0f von %.0f)"%[e.hp,h0]); w.s_egone(e.id)
+	P.spawn_grace=0; P.hp=1; P.damage(5); await wait(0.2); ok(P.downed,"Am Boden"); await wait(3.0); ok(not P.downed and P.hp>=30 and P.position.distance_to(w.ter.at(-6,44))<8.0,"Buran holt einen hoch"); P.hp=1; P.damage(5); await wait(3.2); ok(P.downed,"Nur einmal am Tag"); await wait(1.5)
+	D.st().dug=0; w.wx.hour=9.0; w.day=3; P.position=D.b.position+Vector3(0,0.3,2); await wait(0.5); ok(D.st().dug==3,"Buddelt morgens etwas aus")
+	w.save_game(); ok(Game.read_save(Game.save_path()).story.dog.st==1,"Im Spielstand"); S.trip._next_winter(); await wait(0.4); ok(D.mine() and D.b!=null,"Bleibt im nächsten Winter dabei")

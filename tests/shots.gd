@@ -105,6 +105,18 @@ func _story(n:String,c:Camera3D,p:Player)->void:
 			var D:Drop=S.drop; S.state.heard=1; D.start(Vector2(12,42)); S.state.drop.a=0.8; S.state.drop.t={"y_d1":Drop.OUT_T-0.7,"y_d2":Drop.OUT_T+9.5,"y_d3":Drop.fall_time()+9.0}[n]; D.landed=true; var g:=w.ter.at(12,42); if n=="y_d3": D.crate.queue_free(); D.crate=null; D.refresh()
 			_cam(c,p,{"y_d1":w.ter.at(12,2,1.7),"y_d2":w.ter.at(10,20,1.7),"y_d3":w.ter.at(9,35.5,1.7)}[n],{"y_d1":g+Vector3(0,58,0),"y_d2":g+Vector3(0,42,0),"y_d3":g+Vector3(0,1.4,0)}[n],11.5)
 		"y_k1": w.hud.visible=true; p.skill.xp={"lauf":60.0,"schuss":120.0,"axt":9.0,"frost":35.0,"hand":330.0,"holz":17.0}; S.journal.skills()
+		"y_h1","y_h2":
+			w.day=2; S.state.heard=1; S.dog.refresh(); if n=="y_h1": var hp:=S.dog.b.position; S.dog.b.rotation.y=2.2; _cam(c,p,hp+Vector3(2.6,1.1,1.6),hp+Vector3(-0.2,0.35,-0.1),11.0)
+			else:
+				var i:=0
+				for a in ["z_idle","sit","z_walk","jog"]: var f:=Wolf.new(false,true); f.scale=Vector3.ONE*0.74; w.add_child(f); f.position=w.ter.at(9+i*1.3,42); f.rotation.y=-PI/2-0.3; f.play(a); i+=1
+				_cam(c,p,w.ter.at(11,38.6,1.0),w.ter.at(11,42,0.35),11.0)
+		"y_j1","y_j2":
+			w.wx.hour=11.0 if n=="y_j1" else 15.5; S.state.heard=1; S.state.coins=14; S.state.jobs=8; seed(4); S.jobs.arrive(); var jx:=S.jobs.who.global_transform; if n=="y_j2": w.hud.visible=true; S.jobs.window()
+			_cam(c,p,jx*Vector3(-1.2,1.75,-4.2),jx*Vector3(0.8,0.9,0),11.0)
+		"y_n1":
+			w.day=4; w.wx.hour=17.4; S.state.night={"day":4,"k":"fog"}; w.wx.fog_n=1.0; for i in 3: var e:=w.spawn_enemy(w.ter.at(8+i*3,46+i*2)); e.set_physics_process(false); e.rotation.y=PI
+			_cam(c,p,w.ter.at(11,36,1.7),w.ter.at(11,46,1.0),17.4); _torch(p)
 		"y_l1","y_l2":
 			var e:=w.spawn_enemy(w.ter.at(12,42),Vector3.ZERO,"lurk"); e.set_physics_process(false); e.rotation.y=0.4; if n=="y_l2": var h:=w.spawn_enemy(w.ter.at(13.4,42.4),Vector3.ZERO,"lurk"); h.set_physics_process(false); h.rotation.y=PI+0.9; var u:=w.spawn_enemy(w.ter.at(10.4,42.4)); u.set_physics_process(false); u.rotation.y=0.2
 			if n=="y_l1": w.e_sleep.rpc(e.id)

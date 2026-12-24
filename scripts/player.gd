@@ -247,7 +247,7 @@ func _physics_process(d:float)->void:
 	if run_on and mv.y>-0.1: run_on=false
 	if sleeping and mv.length()>0.3: wake_up()
 	var run:=(Input.is_action_pressed("sprint") if not Game.cfg.run_toggle else run_on) and mv.y<-0.1 and stamina>1.0 and aim<0.3 and not lock and not downed
-	var sp:=(RUN if run else WALK)*(1.0-0.38*cold)*lerpf(1.0,0.55,aim); var dir:=Vector3(mv.x,0,mv.y).rotated(Vector3.UP,yaw)
+	var sp:=(RUN*(1.06 if World.story.jobs.up("schuhe") else 1.0) if run else WALK)*(1.0-0.38*cold)*lerpf(1.0,0.55,aim); var dir:=Vector3(mv.x,0,mv.y).rotated(Vector3.UP,yaw)
 	stamina=clampf(stamina+(-11.0*(1.0-skill.f("lauf")) if run and mv.length()>0.1 else 9.0*(1.0-0.5*cold))*d,0,100)
 	if run: wet=minf(100,wet+d*0.10)
 	if run and mv.length()>0.1 and is_on_floor(): skill.up("lauf",Vector2(velocity.x,velocity.z).length()*d/30.0)
@@ -298,7 +298,7 @@ func _vitals(d:float)->void:
 	full_t=maxf(0,full_t-d); var comfort:=9.0-insul()*2.45+wet*0.13-(5.0 if full_t>0 else 0.0); var dl:=feels-comfort
 	if not downed:
 		if dl<0:
-			body-=minf(0.028,-dl*0.00046)*World.lv().cold*(1.0-skill.f("frost"))*d
+			body-=minf(0.028,-dl*0.00046)*World.lv().cold*(1.0-skill.f("frost"))*(0.9 if World.story.jobs.up("wolle") else 1.0)*d
 			if body<36.4: skill.up("frost",d/20.0)
 		else:
 			body=move_toward(body,37.0,minf(0.06,dl*0.0036)*d)
