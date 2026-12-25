@@ -25,11 +25,15 @@ var tracks:Tracks
 var pz:={"gate":0.0,"gate_open":false,"cr":[false,false],"pattern":0,"brk":0,"show":false,"powered":false,"alarm":0.0}
 var day:=1
 ## Schwierigkeit der Welt. dmg: Schaden an Spielern, hp: Leben der Gegner, num: Groesse der Wellen, cold: Tempo des Auskuehlens, loss: Anteil der Vorraete, der nach dem Tod liegen bleibt
-const LV:=[{"name":"Leicht","dmg":0.6,"hp":0.85,"num":0.7,"cold":0.7,"loss":0.0,"info":"Weniger Gegner, sie treffen schwächer. Du kühlst langsamer aus und verlierst nichts, wenn du fällst."},
-	{"name":"Normal","dmg":1.0,"hp":1.0,"num":1.0,"cold":1.0,"loss":0.5,"info":"So ist das Spiel gedacht. Wer fällt, lässt die Hälfte seiner Vorräte liegen."},
-	{"name":"Schwer","dmg":1.35,"hp":1.2,"num":1.35,"cold":1.25,"loss":1.0,"info":"Mehr und zähere Gegner, bittere Kälte. Wer fällt, lässt alle Vorräte liegen."}]
+const LV:=[{"name":"Leicht","dmg":0.6,"hp":0.85,"num":0.7,"cold":0.7,"day":1.0,"storm":1.0,"loot":1.0,"loss":0.0,"info":"Weniger Gegner, sie treffen schwächer. Du kühlst langsamer aus und verlierst nichts, wenn du fällst."},
+	{"name":"Normal","dmg":1.0,"hp":1.0,"num":1.0,"cold":1.0,"day":1.0,"storm":1.0,"loot":1.0,"loss":0.5,"info":"So ist das Spiel gedacht. Wer fällt, lässt die Hälfte seiner Vorräte liegen."},
+	{"name":"Schwer","dmg":1.35,"hp":1.2,"num":1.35,"cold":1.25,"day":1.0,"storm":1.0,"loot":1.0,"loss":1.0,"info":"Mehr und zähere Gegner, bittere Kälte. Wer fällt, lässt alle Vorräte liegen."},
+	{"name":"Eigene Regeln","dmg":1.0,"hp":1.0,"num":1.0,"cold":1.0,"day":1.0,"storm":1.0,"loot":1.0,"loss":0.5,"info":"Von dir eingestellt."}]
 var lvl:=1
-func lv()->Dictionary: return LV[lvl]
+var rules:={}:			## nur bei "Eigene Regeln", siehe Settings.RULES
+	set(v): rules=v; _own=LV[3].duplicate(); _own.merge(v,true)
+var _own:Dictionary=LV[3]
+func lv()->Dictionary: return LV[lvl] if lvl!=3 else _own
 # nur Host
 var saved_players:={}
 var next_id:=1
@@ -87,7 +91,7 @@ func stop()->void:
 	players.clear(); enemies.clear(); structs.clear(); names.clear(); order.clear(); looted.clear(); boxes.clear(); kept.clear(); saved_players.clear(); tree_hp.clear(); next_id=1; next_e=1; day=1; notes.clear(); lvl=1; get_tree().paused=false; storm_in=540; storm_left=0; night_wave=false; warned=false; spawn_t=5.0; solo_show=0; solo_cr=[0.0,0.0]
 	pz={"gate":0.0,"gate_open":false,"cr":[false,false],"pattern":0,"brk":0,"show":false,"powered":false,"alarm":0.0}
 func start_host(d:Dictionary,level:=1)->void:
-	stop(); lvl=level; _build_world(); running=true; new_pattern(); story.new_game(); orte.new_game()
+	stop(); lvl=level; rules=Settings.clean_rules(Game.cfg.rules) if level==3 else {}; _build_world(); running=true; new_pattern(); story.new_game(); orte.new_game()
 	if d: _load(d)
 	else: _add_struct("stove",Transform3D(Basis(Vector3.UP,0),Vector3(-0.6,ter.pad_y["cabin"]+0.18,18.0)),{"fuel":600.0})
 	_add_player(1,Game.cfg.name,saved_players.get(Game.cfg.name,{})); multiplayer.multiplayer_peer.refuse_new_connections=false
@@ -116,11 +120,11 @@ func _struct_data()->Array:
 	while names.values().has(n): n+="*"
 	var en:=[]
 	for e in enemies.values(): en.append([e.id,e.position,e.rotation.y,e.dead,e.corpse==null,e.kind,e.sleep])
-	story.snap_state(); order.append(id); s_full.rpc_id(id,{"hour":wx.hour,"storm":wx.storm_t,"temp":wx.temp,"day":day,"structs":_struct_data(),"trees":forest.gone.keys(),"looted":looted.keys(),"boxes":boxes,"pz":pz,"names":names,"order":order,"enemies":en,"me":saved_players.get(n,{}),"myname":n,"story":story.state,"orte":orte.state,"lv":lvl,"notes":notes})
+	story.snap_state(); order.append(id); s_full.rpc_id(id,{"hour":wx.hour,"storm":wx.storm_t,"temp":wx.temp,"day":day,"structs":_struct_data(),"trees":forest.gone.keys(),"looted":looted.keys(),"boxes":boxes,"pz":pz,"names":names,"order":order,"enemies":en,"me":saved_players.get(n,{}),"myname":n,"story":story.state,"orte":orte.state,"lv":lvl,"rules":rules,"notes":notes})
 	s_join.rpc(id,n,order)
 @rpc("authority","reliable") func s_refuse(t:String)->void: Game.fail(t)
 @rpc("authority","reliable") func s_full(d:Dictionary)->void:
-	stop(); _build_world(); order=d.order; pz=d.pz; lvl=d.lv; notes=d.notes; day=d.day; wx.hour=d.hour; wx.storm_t=d.storm; wx.storm=d.storm; wx.temp=d.temp
+	stop(); _build_world(); order=d.order; pz=d.pz; lvl=d.lv; rules=d.get("rules",{}); notes=d.notes; day=d.day; wx.hour=d.hour; wx.storm_t=d.storm; wx.storm=d.storm; wx.temp=d.temp
 	for s in d.structs: _add_struct(s.type,s.xf,s)
 	slopes()
 	for t in d.trees: forest.fell(t,Vector3.FORWARD,false)
@@ -215,12 +219,16 @@ func box_there(k:String)->bool:
 func _slots(a:Variant,ty:String)->Array:
 	if not ty in ["chest","sack"]: return []
 	return Bag.from_dict(a,Bag.BOX) if a is Dictionary else Bag.clean(a,Bag.BOX)	# Dictionary: Truhen aus 0.2
+## Regel "Funde in Kisten"
+func rich(d:Dictionary)->Dictionary:
+	if lv().loot!=1.0: for k in d: if d[k] is int and d[k]>0: d[k]=maxi(1,roundi(d[k]*float(lv().loot)))
+	return d
 func open_box(k:String)->void: c_open.rpc_id(1,k)
 @rpc("any_peer","call_local","reliable") func c_open(k:String)->void:
 	if not is_host() or not box_there(k): return
 	var i:=int(k.substr(1)); var by:=sid(); if k.begins_with("l") and orte.locked(i): return
 	if k.begins_with("l"):
-		if not looted.has(i): boxes[k]=Bag.from_dict(clean(roll(loot_acts[i].get_meta("tab")) if loot_acts[i].get_meta("tab") in ["start","parka","crypt","mine","post"] else share(roll(loot_acts[i].get_meta("tab")))),Bag.BOX); s_looted.rpc(i,true)
+		if not looted.has(i): boxes[k]=Bag.from_dict(clean(roll(loot_acts[i].get_meta("tab")) if loot_acts[i].get_meta("tab") in ["start","parka","crypt","mine","post"] else share(rich(roll(loot_acts[i].get_meta("tab"))))),Bag.BOX); s_looted.rpc(i,true)
 		elif not boxes.has(k): boxes[k]=Bag.empty(Bag.BOX)
 	elif k.begins_with("e") and not boxes.has(k):
 		boxes[k]=Bag.from_dict(clean({"singer":{"steel":12,"ammo":40,"scrap":20,"bandage":4},"ren":{"meat":randi_range(3,5),"cloth":randi_range(2,4)},"wolf":{"meat":randi_range(1,3),"cloth":randi_range(1,2)},"howler":{"cloth":randi_range(1,3),"scrap":randi_range(1,3),"ammo":randi_range(2,5)},"brute":{"steel":randi_range(3,4),"scrap":randi_range(4,8),"ammo":randi_range(6,12)}}.get(enemies[i].kind,{"cloth":randi_range(1,3),"ammo":randi_range(0,3),"scrap":randi_range(0,1),"food":1 if randf()<0.2 else 0})),Bag.BOX)
@@ -471,6 +479,7 @@ func _herd()->void:
 		spawn_near(ter.at(c.x,c.y),3+randi()%2,false,1.0,9.0,["ren"]); return
 func _wave(t:String,n:int,mix:=[])->void:
 	n+=story.state.get("winter",0); if story.heart.quiet(): n=ceili(n*0.5)
+	if lv().num<=0.0: return
 	n=maxi(1,roundi(n*lv().num))
 	var ps:=players.values(); if ps.is_empty(): return
 	# Alle kommen aus einer Richtung, die man vorher hoert
@@ -610,7 +619,7 @@ func _process(d:float)->void:
 		if save_t<=0:
 			bak_t-=15.0; if bak_t<=0 and is_host(): bak_t=600.0; Game.backup()
 			save_t=15.0; c_save_me.rpc_id(1,local.data()); if is_host(): save_game()
-	wx.hour+=d*(1.0/60.0 if wx.dayl>0.05 else 1.0/36.0)
+	wx.hour+=d*(1.0/60.0/float(lv().day) if wx.dayl>0.05 else 1.0/36.0)
 	if not is_host(): return
 	if wx.hour>=24: wx.hour-=24; day+=1; _new_day()
 	if story.trip.away(): story.trip.climate(d)
@@ -620,7 +629,7 @@ func _weather(d:float)->void:
 	if storm_left>0:
 		storm_left-=d
 		if storm_left<=0:
-			wx.storm_t=0.0; storm_in=randf_range(420,780); warned=false; s_msg.rpc("Der Sturm lässt nach.",4)
+			wx.storm_t=0.0; storm_in=randf_range(420,780)*float(lv().storm); warned=false; s_msg.rpc("Der Sturm lässt nach.",4)
 	else:
 		storm_in-=d
 		if storm_in<35 and not warned: warned=true; wx.storm_t=0.25; s_msg.rpc("Der Wind dreht. Ein Schneesturm zieht auf, sucht Schutz!",7)
@@ -641,7 +650,7 @@ func _step(d:float)->void:
 
 ## Neuer Tag: Fundkisten fuellen sich, ausser jemand lagert dort etwas. Weit weg von Basen wachsen Baeume nach.
 func _new_day()->void:
-	story.rescue.daily()
+	story.rescue.daily(); orte.finds.daily()
 	for i in looted.keys(): if loot_acts[i].get_meta("tab") not in ["parka","crypt","mine","post"] and not kept.has(i) and randf()<0.6: s_looted.rpc(i,false)
 	var g:=[]
 	for i in forest.gone:
@@ -678,8 +687,8 @@ var notes:=[]	## [{"p":Vector2,"t":String}], fuer alle, im Spielstand
 	if not is_host(): return
 	var t:="Der Sturm tobt noch etwa %d min."%ceili(storm_left/60.0) if storm_left>0 else ("Kein Sturm in Sicht." if storm_in>900 else "Sturm in etwa %d min."%maxi(1,roundi(storm_in/60.0)))
 	s_msg.rpc_id(sid(),"%s Heute Nacht um die %d °C."%[t,roundi(-23.0-minf(day-1,6)-2.0*story.state.get("winter",0))],6)
-func set_level(i:int)->void: if is_host(): s_level.rpc(clampi(i,0,LV.size()-1))
-@rpc("authority","call_local","reliable") func s_level(i:int)->void: if running and i!=lvl: lvl=i; hud.msg("Schwierigkeit: %s"%lv().name,4)
+func set_level(i:int,ru:={})->void: if is_host(): s_level.rpc(clampi(i,0,LV.size()-1),Settings.clean_rules(ru))
+@rpc("authority","call_local","reliable") func s_level(i:int,ru:={})->void: if running and (i!=lvl or ru!=rules): lvl=i; rules=ru; hud.msg("Schwierigkeit: %s"%lv().name,4)
 @rpc("any_peer","call_local","reliable") func p_chat(t:String)->void: if running and names.has(sid()): hud.chat_line(names[sid()],t.strip_edges().left(160))
 
 # ---------- Speichern ----------
@@ -688,10 +697,10 @@ func save_game()->void:
 	if local: saved_players[local.pname]=local.data()
 	var p:=pz.duplicate(true); p.cr=[false,false]; p.show=false; p.alarm=0.0; var keep:={}; for k in boxes: if k.begins_with("l"): keep[k]=boxes[k]
 	var f:=FileAccess.open(Game.save_path()+".neu",FileAccess.WRITE); if f==null: return
-	f.store_var({"v":SAVE_V,"hour":wx.hour,"day":day,"structs":_struct_data(),"trees":forest.gone.keys(),"looted":looted.keys(),"boxes":keep,"kept":kept.keys(),"pz":p,"players":saved_players,"storm_in":storm_in,"story":story.snap_state(),"orte":orte.state,"lv":lvl,"notes":notes}); f.close()
+	f.store_var({"v":SAVE_V,"hour":wx.hour,"day":day,"structs":_struct_data(),"trees":forest.gone.keys(),"looted":looted.keys(),"boxes":keep,"kept":kept.keys(),"pz":p,"players":saved_players,"storm_in":storm_in,"story":story.snap_state(),"orte":orte.state,"lv":lvl,"rules":rules,"notes":notes}); f.close()
 	DirAccess.rename_absolute(Game.save_path()+".neu",Game.save_path())
 func _load(d:Dictionary)->void:
-	lvl=clampi(d.get("lv",1),0,LV.size()-1); notes=d.get("notes",[]); wx.hour=d.hour; day=d.day; pz=d.pz; storm_in=maxf(120,d.storm_in); saved_players=d.players
+	lvl=clampi(d.get("lv",1),0,LV.size()-1); rules=Settings.clean_rules(d.get("rules",{})); notes=d.get("notes",[]); wx.hour=d.hour; day=d.day; pz=d.pz; storm_in=maxf(120,d.storm_in); saved_players=d.players
 	for s in d.structs: _add_struct(s.type,s.xf,s)
 	slopes()
 	for t in d.trees: forest.fell(t,Vector3.FORWARD,false)

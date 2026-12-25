@@ -59,6 +59,7 @@ static func get_m(n:String)->Material:
 		"corr": return surf(n,"CorrugatedSteel005",{"scale":0.4,"tint":Color(0.42,0.44,0.44),"saturation":0.5,"metallic":0.5,"rough_add":0.2,"snow":0.62})
 		"green": return surf(n,"Metal063",{"scale":0.6,"tint":Color(0.42,0.52,0.36),"metallic":0.25,"rough_add":0.3,"snow":0.6,"saturation":0.6})
 		"green_in": return surf(n,"Metal063",{"scale":0.6,"tint":Color(0.30,0.38,0.30),"metallic":0.25,"rough_add":0.3})
+		"gore": return surf(n,"Snow006",{"scale":0.7,"tint":Color(0.42,0.05,0.04),"rough_add":-0.25})
 		"redpaint": return surf(n,"Metal063",{"scale":0.6,"tint":Color(0.85,0.13,0.09),"metallic":0.2,"rough_add":0.25})
 		"yellow": return surf(n,"Metal063",{"scale":0.6,"tint":Color(1.2,0.75,0.10),"metallic":0.2,"rough_add":0.25})
 		"bark": return surf(n,"Bark007",{"scale":0.9,"tint":Color(0.36,0.29,0.25),"saturation":0.25,"snow":0.45,"local_space":true,"normal_strength":1.6})

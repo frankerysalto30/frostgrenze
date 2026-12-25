@@ -130,6 +130,17 @@ func _second(p:Player)->void:
 		elif s.fuel>60.0: low.erase(s.id)
 ## Pfeile am Rand der Bildmitte zeigen, woher ein Treffer kam
 func hit_from(from:Vector3)->void: if from!=Vector3.ZERO: hits.append([from,1.4])
+var subs:=[]		## [Text, Ort, Restzeit]
+func heard(t:String,at:Vector3,dist:float)->void:
+	var p:=World.local; if p==null: return
+	var d:=p.position.distance_to(at); if d<3.0 or d>dist*1.6: return
+	for s in subs: if s[0]==t and s[1].distance_to(at)<14.0: s[1]=at; s[2]=2.6; return
+	subs.append([t,at,2.6]); if subs.size()>4: subs.pop_front()
+func _draw_subs()->void:
+	var p:=World.local; var y:=screen.size.y-200.0
+	for s in subs:
+		var v:Vector3=s[1]-p.position; var a:=wrapf(atan2(-v.x,-v.z)-p.yaw,-PI,PI); var t:String=s[0]; t=t+" (hinten)" if absf(a)>2.4 else ("◄ "+t if a>0.45 else (t+" ►" if a<-0.45 else t)); var c:=Color(0.95,0.93,0.85,clampf(s[2],0,1))
+		var w:=Ui.font.get_string_size(t,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+20; screen.draw_rect(Rect2(screen.size.x/2-w/2,y-19,w,26),Color(0,0,0,c.a*0.55)); screen.draw_string(Ui.font,Vector2(screen.size.x/2-300,y),t,HORIZONTAL_ALIGNMENT_CENTER,600,18,c); y-=30
 func _draw_cross()->void:
 	var p:=World.local; if p==null or mode!="": return
 	for h in hits:
@@ -137,11 +148,12 @@ func _draw_cross()->void:
 	if p.downed: return
 	if p.aim<0.5 and p.build_i<0:
 		var c:=Color(1,1,1,0.65)
-		for v in [Vector2(1,0),Vector2(-1,0),Vector2(0,1),Vector2(0,-1)]:
+		if Game.cfg.cross==1: cross.draw_circle(Vector2.ZERO,3.2,Color(0,0,0,0.5)); cross.draw_circle(Vector2.ZERO,2.0,c)
+		for v in ([Vector2(1,0),Vector2(-1,0),Vector2(0,1),Vector2(0,-1)] if Game.cfg.cross==0 else []):
 			cross.draw_line(v*5,v*10,Color(0,0,0,0.5),3.0); cross.draw_line(v*5,v*10,c,1.5)
 	elif p.build_i>=0:
 		cross.draw_circle(Vector2.ZERO,2.5,Color(1,1,1,0.7))
-	if hm_t>0: var c2:=Color(1,0.25,0.2) if hm_head else Color(1,1,1); c2.a=hm_t*4; for v in [Vector2(1,1),Vector2(-1,1),Vector2(1,-1),Vector2(-1,-1)]: cross.draw_line(v*7,v*13,c2,2.0)
+	if hm_t>0 and Game.cfg.hits: var c2:=Color(1,0.25,0.2) if hm_head else Color(1,1,1); c2.a=hm_t*4; for v in [Vector2(1,1),Vector2(-1,1),Vector2(1,-1),Vector2(-1,-1)]: cross.draw_line(v*7,v*13,c2,2.0)
 func _draw_compass()->void:
 	var p:=World.local; if p==null: return
 	var f:=Ui.head; var deg:=fposmod(-rad_to_deg(p.yaw),360.0)
@@ -164,7 +176,8 @@ func all_marks()->Array:
 	return a
 func _draw_marks()->void:
 	var p:=World.local; var c:=get_viewport().get_camera_3d(); if p==null or c==null or mode!="": return
-	for m in all_marks():
+	_draw_subs()
+	for m in (all_marks() if Game.cfg.marks else []):
 		if not m[3] or c.is_position_behind(m[0]): continue
 		var s:Vector2=c.unproject_position(m[0]); if not Rect2(Vector2(20,20),(screen.size-Vector2(40,40)).max(Vector2.ONE)).has_point(s): continue
 		var dist:float=p.position.distance_to(m[0]); if dist<1.8: continue
@@ -194,7 +207,7 @@ func build_changed(i:int)->void: l_build.visible=i>=0
 func _process(d:float)->void:
 	var p:=World.local; if p==null: return
 	tick-=d; if tick<=0: tick=1.0; _second(p)
-	tip_t-=d; tip_p.modulate.a=move_toward(tip_p.modulate.a,1.0 if tip_t>0 and mode=="" else 0.0,d*3.0); peekc.visible=mode==""; root.visible=not hidden or mode!=""
+	tip_t-=d; tip_p.modulate.a=move_toward(tip_p.modulate.a,1.0 if tip_t>0 and mode=="" else 0.0,d*3.0); peekc.visible=mode==""; root.visible=not hidden or mode!=""; compass.visible=Game.cfg.compass; l_goal.visible=Game.cfg.goals; root.modulate.a=Game.cfg.hud_a if mode=="" else 1.0; for q in subs.duplicate(): q[2]-=d; if q[2]<=0: subs.erase(q)
 	msg_t-=d; toast_t-=d; hm_t=maxf(0,hm_t-d); l_msg.modulate.a=clampf(msg_t,0,1); l_toast.modulate.a=clampf(toast_t,0,1); cross.queue_redraw(); compass.queue_redraw(); screen.queue_redraw(); _team()
 	for h in hits.duplicate(): h[1]-=d; if h[1]<=0: hits.erase(h)
 	for k in marks.keys(): if marks[k].has("left"): marks[k].left-=d; if marks[k].left<=0: marks.erase(k)
@@ -284,7 +297,8 @@ func open_menu()->void:
 		var ips:=Game.local_ips(); var l:=lab(16); l.text="Mitspieler im selben Netzwerk oder VPN geben ein: %s\n%s"%["  oder  ".join(ips),"Über das Internet: "+Game.ext_ip if Game.ext_ip!="" else "Internet: Port %d (UDP) nicht automatisch geöffnet, siehe Anleitung"%Game.PORT]; pbox.add_child(l)
 		var h:=HBoxContainer.new(); h.add_theme_constant_override("separation",8); pbox.add_child(h); for q in ([["Internet-Adresse kopieren",Game.ext_ip]] if Game.ext_ip!="" else [])+Array(ips).slice(0,3).map(func(x:String)->Array: return [x+" kopieren",x]): h.add_child(btn(q[0],func()->void: DisplayServer.clipboard_set(q[1]); toast("Kopiert: "+q[1])))
 		var g:=HBoxContainer.new(); g.add_theme_constant_override("separation",8); pbox.add_child(g); var gl:=lab(16); gl.text="Schwierigkeit"; g.add_child(gl); var ob:=OptionButton.new(); for x in World.LV: ob.add_item(x.name)
-		ob.selected=World.lvl; ob.item_selected.connect(func(i:int)->void: World.set_level(i)); g.add_child(ob)
+		var rb:=btn("Regeln ändern",func()->void: _open("rules","Eigene Regeln"); var ru:Dictionary=World.rules.duplicate(); Settings.rules(pbox,ru); pbox.add_child(btn("Übernehmen",func()->void: World.set_level(3,ru); close())))
+		ob.selected=World.lvl; rb.visible=World.lvl==3; ob.item_selected.connect(func(i:int)->void: World.set_level(i,World.rules if World.rules.size() else Game.cfg.rules); rb.visible=i==3); g.add_child(ob); g.add_child(rb)
 	else: var l:=lab(16); l.text="Schwierigkeit: %s"%World.lv().name; pbox.add_child(l)
 	Settings.add(pbox)
 	pbox.add_child(btn("Weiter (Esc)",close)); pbox.add_child(btn("Speichern und zum Hauptmenü" if multiplayer.is_server() else "Zum Hauptmenü",func()->void: get_tree().paused=false; World.c_save_me.rpc_id(1,World.local.data()); await get_tree().create_timer(0.2).timeout; Game.leave()))

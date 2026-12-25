@@ -30,6 +30,15 @@ func run()->void:
 				q.position=w.ter.at(8.3+k*1.4,36); q.net_pos=q.position; q.net_yaw=(PI+0.35-0.7*k) if n!="hu4" else 0.4; q.yaw=q.net_yaw; q.net_speed=1.5 if n=="hu2" else 0.0; for i in 30: q._other(0.05)
 			if n=="hu7": var j:=Human.new(); j.set_meta("tmp",true); add_child(j); j.position=w.ter.at(9.0,36); j.rotation.y=PI+0.35; j.player_look({"head":2,"body":2,"hands":2,"feet":2,"beard":true},Color(0.16,0.10,0.05)); j.play("idle"); w.wx.hour=14.5; c.look_at_from_position(w.ter.at(9.2,37.5,1.62),w.ter.at(9.0,36,1.42)); c.current=true; await fr(8); await snap(n); continue
 			c.look_at_from_position(w.ter.at(9.0,38.9,1.55),w.ter.at(9.0,36,1.05)); c.current=true
+		elif n.begins_with("f_"):
+			# Fundstellen: f_camp, f_sled, f_frozen, f_kill, f_balloon, f_cache, f_fire, f_skidoo
+			w.wx.hour=11.5; w.wx.storm=0; w.wx.storm_t=0; p.vmr.visible=false; p.set_physics_process(false); w.hud.visible=false; w.orte.state.finds.list=[{"k":n.substr(2),"x":9.0,"z":38.0,"a":0.3,"s":3,"done":false}]; w.orte.finds.refresh(); await fr(6)
+			var o:Vector3=w.ter.at(9,38); c.look_at_from_position(w.ter.at(11.6,34.2,1.9),o+Vector3(0,0.5,0)); c.current=true
+		elif n=="mates8":
+			w.wx.hour=11.5; w.wx.storm=0; w.wx.storm_t=0; p.vmr.visible=false; p.set_physics_process(false); p.set_process(false); w.hud.visible=false
+			for k in 3:
+				var q:=Player.new(); q.pid=50+k; q.pname=""; q.set_meta("tmp",true); add_child(q); q.wpn=[1,2,1][k]; q.better=k==2; q.cloth={"head":[2,1,2][k],"body":[2,1,3][k],"hands":1,"feet":2}; q.hum.player_look(q.cloth,q.color); q.position=w.ter.at(-6.6+k*1.3,30.5+(k%2)*0.5); q.net_pos=q.position; q.net_yaw=0.35-0.35*k+(0.5 if k==0 else 0.0); q.yaw=q.net_yaw; q.net_speed=0.0; for i in 30: q._other(0.05)
+			c.fov=50; c.look_at_from_position(w.ter.at(-5.1,27.0,1.5),w.ter.at(-5.3,30.6,1.0)); c.current=true
 		elif n.begins_with("vm_"):
 			# vm_<Handlung>_<Zeit in 1/100 s>, davor optional 2 fuer die bessere Waffe: vm_bolt_45, vm_axe_30, vm2_idle_0
 			var q:PackedStringArray=n.split("_"); w.wx.hour=11.0; w.wx.storm=0; w.wx.storm_t=0; p.vmr.visible=true; p.position=w.ter.at(9,33,0.1); p.yaw=0.62; p.pitch=-0.02; p.cam.current=true; p.set_physics_process(false); p.set_process(false); var ax:bool=q[1]=="axe"; p.bag=Player.start_bag(); p.wpn=2 if ax else 1
