@@ -77,7 +77,7 @@ func ask(w:String,v:Variant,by:int)->void:
 static func press(m:int,i:int)->int:
 	for k in [i-1,i,i+1]: if k>=0 and k<6: m^=1<<k
 	return m
-func push(ev:String,v:Variant)->void: World.s_orte.rpc(state,ev,v)
+func push(ev:String,v:Variant)->void: World.story.chron.note(ev,v); World.s_orte.rpc(state,ev,v)
 func apply(d:Dictionary,ev:String,v:Variant)->void:
 	if not multiplayer.is_server(): state=d
 	refresh(); var hud:=World.hud

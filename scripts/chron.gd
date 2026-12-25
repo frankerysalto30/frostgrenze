@@ -24,6 +24,12 @@ const DEFS:={
 	"hunt":["Gejagte Jäger","Übersteht die große Jagd","huntpay",1,3],
 	"dog":["Bester Freund","Nehmt Buran auf","dogjoin",1,1],
 	"dug":["Feine Nase","Buran gräbt 5 Funde aus","dogdug",5,2],
+	"leg1":["Fährtenleser","Erlegt eine Legende","legdone",1,2],
+	"leg3":["Legendenjäger","Erlegt drei Legenden","legdone",3,8],
+	"found":["Spürnase","Durchsucht zehn Fundstellen","found",10,3],
+	"snow":["Schneeballschlacht","Trefft einander zehnmal mit Schneebällen","snow",10,1],
+	"sf":["Schussfahrt","Fahrt mit dem Rodel 50 km/h","sledfast",1,2],
+	"sh":["Kegelbahn","Fahrt fünf Gegner mit dem Rodel um","sledhit",5,3],
 	"ton":["Ganz Ohr","Hört alle vier Tonbänder","tape",4,3],
 	"crypt":["Unter der Kapelle","Öffnet die Gruft","crypt",1,3],
 	"mine":["Glück auf","Bringt das Bergwerk zum Beben","boom",1,3],
@@ -52,6 +58,8 @@ func tick()->void:
 	if checked: return
 	checked=true; var c:=st(); var s:=S.state
 	if c.n.is_empty() and World.day>1: c.n={"day":World.day-1,"jobdone":s.jobs,"tape":s.tapes.size(),"end":s.winter}
+	var o:Dictionary=World.orte.state	# Orte haben in 0.9.8 noch nicht gezaehlt
+	for x in [["crypt",o.crypt],["boom",o.mine.step>=3],["postopen",o.post.step==2]]: if x[1] and n(x[0])==0: hit(x[0])
 	if c.n.is_empty(): return
 	for k in c.n.keys(): hit(k,0)
 ## Laeuft vor jedem Ereignis mit, siehe Story.push
@@ -60,6 +68,7 @@ func note(ev:String,v:Variant)->void:
 	if ev=="mine": ev=str(v)
 	elif ev=="post": ev="post"+str(v)
 	if LINES.has(ev): _line(LINES[ev])
+	if ev=="legdone": _line("%s ist erlegt."%Legend.DEFS[v[0]][0])
 	if ev=="omenset": _line("Zeichen des Winters: %s."%Omen.DEFS[v][0])
 	for id in DEFS: if DEFS[id][2]==ev: hit(ev); return
 func _line(t:String)->void:

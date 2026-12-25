@@ -17,8 +17,9 @@ var ren:=false
 static var eye_m:StandardMaterial3D
 static var tooth_m:StandardMaterial3D
 ## dog: derselbe Koerper als Schlittenhund, mit anderem Fell und warmen Augen
-func _init(deer:=false,dog:=false)->void:
-	ren=deer; var mk:=2 if dog else (1 if ren else 0)
+## old: Legende (legend.gd), helles Fell und beim Hirsch ein Geweih aus Eis
+func _init(deer:=false,dog:=false,old:=false)->void:
+	ren=deer; var mk:=2 if dog else (1 if ren else 0)+(3 if old else 0)
 	var s:Node3D=(load("res://assets/models/%s.glb"%("ren" if ren else "wolf")) as PackedScene).instantiate(); add_child(s); sk=s.find_children("*","Skeleton3D",true,false)[0]
 	for i in sk.get_bone_count(): ix[sk.get_bone_name(i)]=[i,sk.get_bone_rest(i),sk.get_bone_global_rest(i).basis.orthonormalized()]
 	if eye_m==null:
@@ -31,6 +32,7 @@ func _init(deer:=false,dog:=false)->void:
 			var m:=ShaderMaterial.new(); m.shader=preload("res://shaders/fur.gdshader"); m.set_shader_parameter("t_noise",Mats.noise()); m.set_shader_parameter("layer",float(i)/(LAYERS-1)); a.append(m)
 			if ren: m.set_shader_parameter("lift",0.12); m.set_shader_parameter("len",0.016); m.set_shader_parameter("back",Color(0.44,0.36,0.29)); m.set_shader_parameter("belly",Color(0.80,0.76,0.69))
 		if dog: for m in a: m.set_shader_parameter("back",Color(0.10,0.10,0.115)); m.set_shader_parameter("belly",Color(0.86,0.84,0.80))
+		if old: for m in a: m.set_shader_parameter("back",Color(0.34,0.36,0.41) if not ren else Color(0.70,0.76,0.82)); m.set_shader_parameter("belly",Color(0.90,0.92,0.95))
 		for i in LAYERS-1: a[i].next_pass=a[i+1]
 		mats[mk]=a
 	for m in sk.find_children("*","MeshInstance3D",true,false):
@@ -38,7 +40,7 @@ func _init(deer:=false,dog:=false)->void:
 		if m.name=="Wolf":
 			if not body_mesh.has(ren): body_mesh[ren]=_with_rest(m.mesh)
 			m.mesh=body_mesh[ren]; m.material_override=mats[mk][0]
-		elif ren: m.material_override=horn_m if m.name=="Antlers" else Mats.get_m("black")
+		elif ren: m.material_override=(horn_m if not old else Enemy.ice()) if m.name=="Antlers" else (Mats.get_m("black") if not (old and m.name=="Eyes") else eye_m)
 		elif dog and m.name=="Eyes": var em:=StandardMaterial3D.new(); em.albedo_color=Color(0.16,0.09,0.04); em.roughness=0.15; m.material_override=em
 		else: m.material_override=eye_m if m.name=="Eyes" else tooth_m
 ## Ruheform in CUSTOM0/1 ablegen, damit das Fellmuster beim Laufen am Koerper haftet

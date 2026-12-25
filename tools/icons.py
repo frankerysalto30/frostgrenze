@@ -167,7 +167,14 @@ def rifle2():
     cyl((cx,c,zt+L*.028),L*.013,L*.2,(math.pi/2,0,0),k); turn(math.radians(40)); return (1,0,.12)
 def axe2():
     w=mat("w",(.06,.055,.05),.6,0,.3,12,.2); e=mat("e",(.55,.60,.68),.18,1,.08,20,.03); glb("axe",lambda n: w if n in("Material_2","Material_4","GunWood") else e); turn(math.radians(-38)); return (1,0,.1)
-ALL=dict(lure=lure,fish=fish,thermos=flask(True),thermos0=flask(False),binoc=binoc,meat=slab((.42,.05,.05),(.80,.66,.58)),meal=slab((.22,.09,.035),(.45,.27,.12)),steel=steel,molotov=molotov,flare=flare,rifle2=rifle2,axe2=axe2,
+def rodel():
+    w=mat("w",(.30,.17,.08),.6,0,.3,10,.2); k=mat("k",(.08,.08,.09),.4,.8,.1,20,.03); c=mat("c",(.45,.10,.06),.8)
+    for s in(-1,1):
+        box((s*.30,0,.10),(.05,1.5,.07),(0,0,0),w,.012); box((s*.30,0,.055),(.045,1.5,.02),(0,0,0),k,.004); box((s*.30,-.80,.24),(.05,.34,.07),(-.85,0,0),w,.012)
+        for y in(-.45,.1,.6): box((s*.30,y,.22),(.045,.06,.2),(0,0,0),w,.008)
+    for x in(-.26,-.13,0,.13,.26): box((x,.08,.34),(.11,1.35,.03),(0,0,0),w,.01)
+    cyl((0,-.92,.36),.022,.66,(0,math.pi/2,0),c); return (1.2,-1.5,.95)
+ALL=dict(rodel=rodel,lure=lure,fish=fish,thermos=flask(True),thermos0=flask(False),binoc=binoc,meat=slab((.42,.05,.05),(.80,.66,.58)),meal=slab((.22,.09,.035),(.45,.27,.12)),steel=steel,molotov=molotov,flare=flare,rifle2=rifle2,axe2=axe2,
  wood=wood,scrap=scrap,cloth=cloth,ammo=ammo,food=food,bandage=bandage,rifle=rifle,axe=axe,
  head1=wear("Beanie",(.26,.09,.07)),head2=wear("Beanie",(.24,.16,.09),fur=(.42,.33,.23)),
  body0=wear("Parka",(.10,.12,.10)),body1=wear("Parka",(.16,.21,.15)),body2=wear("Parka",(.10,.14,.21),fur=(.3,.24,.17)),body3=wear("Parka",(.52,.17,.04),fur=(.55,.5,.42)),

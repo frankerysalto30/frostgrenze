@@ -1,12 +1,13 @@
 class_name Thrown
 extends Node3D
 ## Brandflasche oder Leuchtfackel. Die Flugbahn rechnet jeder selbst, wo es aufschlaegt, entscheidet der Host.
-const KINDS:=["molotov","flare","lure"]
+const KINDS:=["molotov","flare","lure","snow"]
 const LURE:=50.0
 const LURE_R:=60.0		## so weit hoeren die Erfrorenen den Ton
 const BURN:=11.0
 const FLARE:=75.0
 var id:=0
+var by:=0		## wer geworfen hat
 var kind:="molotov"
 var vel:=Vector3.ZERO
 var lit:=false
@@ -17,12 +18,14 @@ var hit_t:=0.0
 var stopped:=false
 static func model(k:String)->Node3D:
 	var g:=Geo.new(4)
-	if k=="molotov": g.cyl("bottle",Vector3(0,0,0),0.036,0.038,0.16); g.cyl("bottle",Vector3(0,0.105,0),0.013,0.034,0.05); g.cyl("bottle",Vector3(0,0.15,0),0.013,0.013,0.05); g.cyl("cloth",Vector3(0.005,0.195,0),0.012,0.016,0.06,Vector3(0,0,0.3))
+	if k=="snow": g.blob("snowroof",Vector3.ZERO,Vector3(0.11,0.11,0.11))
+	elif k=="molotov": g.cyl("bottle",Vector3(0,0,0),0.036,0.038,0.16); g.cyl("bottle",Vector3(0,0.105,0),0.013,0.034,0.05); g.cyl("bottle",Vector3(0,0.15,0),0.013,0.013,0.05); g.cyl("cloth",Vector3(0.005,0.195,0),0.012,0.016,0.06,Vector3(0,0,0.3))
 	elif k=="lure": g.cyl("rust_in",Vector3.ZERO,0.055,0.055,0.15,Vector3.ZERO,false,18); g.cyl("darksteel",Vector3(0,0.08,0),0.058,0.058,0.02,Vector3.ZERO,false,18); g.cyl("black",Vector3(0,0.094,0),0.042,0.03,0.012,Vector3.ZERO,false,18); g.cyl("darksteel",Vector3(0.045,0.17,0),0.003,0.004,0.18); g.box("lamp_warm",Vector3(0,0.03,0.055),Vector3(0.018,0.018,0.01),Vector3.ZERO,false)
 	else: g.cyl("redpaint",Vector3.ZERO,0.016,0.016,0.22); g.cyl("darksteel",Vector3(0,-0.115,0),0.018,0.018,0.03); g.cyl("paper",Vector3(0,0.0,0),0.0168,0.0168,0.07)
 	var m:=MeshInstance3D.new(); m.mesh=g.mesh(); m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; return m
 func _ready()->void:
-	body=model(kind); add_child(body); var l:=OmniLight3D.new(); l.name="L"; l.light_color=Color(1.0,0.55,0.25) if kind=="molotov" else Color(1.0,0.16,0.10); l.omni_range=5.0 if kind=="molotov" else 13.0; l.light_energy=0.8 if kind=="molotov" else 2.2; add_child(l)
+	body=model(kind); add_child(body); if kind=="snow": return
+	var l:=OmniLight3D.new(); l.name="L"; l.light_color=Color(1.0,0.55,0.25) if kind=="molotov" else Color(1.0,0.16,0.10); l.omni_range=5.0 if kind=="molotov" else 13.0; l.light_energy=0.8 if kind=="molotov" else 2.2; add_child(l)
 	if kind=="lure": var q:=get_node("L") as OmniLight3D; q.light_color=Color(1.0,0.72,0.35); q.omni_range=5.0; q.light_energy=0.5
 	if kind=="flare": var f:=Build.fire_fx(0.32); f.get_node("L").queue_free(); f.get_node("Smoke").position.y=0.2; add_child(f)
 func _process(d:float)->void:
@@ -43,12 +46,24 @@ func _process(d:float)->void:
 		return
 	if stopped: return
 	vel.y-=11.0*d; var to:=position+vel*d; body.rotation.x+=d*9.0
-	var q:=PhysicsRayQueryParameters3D.create(position,to,1|4); var r:=get_world_3d().direct_space_state.intersect_ray(q)
+	var q:=PhysicsRayQueryParameters3D.create(position,to,1|4 if kind!="snow" else 1|2|4); if kind=="snow" and World.players.has(by): q.exclude=[World.players[by].get_rid()]
+	var r:=get_world_3d().direct_space_state.intersect_ray(q)
 	if r: position=r.position+r.normal*0.05; stopped=true
 	elif position.y<World.ter.height(position.x,position.z)-1.0: position.y=World.ter.height(position.x,position.z); stopped=true
 	else: position=to
 	if stopped and World.is_host(): World.s_burst.rpc(id,position)
+## Schneeball: Laerm am Aufschlag lockt an, wer im Gesicht getroffen wird, lacht
+func _splat(p:Vector3)->void:
+	for k in 3: World._puff(p,Vector3(sin(k*2.1),1.0,cos(k*2.1)).normalized())
+	Sfx.at("snow1",p,-4,28,1.2)
+	if World.is_host():
+		for e:Enemy in World.enemies.values():
+			if e.under and e.position.distance_to(p)<45.0: e.goal=p; e.think=1.2; e.tgt=0
+			elif not e.dead and e.position.distance_to(p)<16.0: e.alert(p,16.0)
+		for q:Player in World.players.values(): if q.pid!=by and (q.position+Vector3(0,1.1,0)).distance_to(p)<1.1: World.s_snowed.rpc(q.pid,by)
+	World.thrown.erase(id); queue_free()
 func burst(p:Vector3)->void:
+	if kind=="snow": _splat(p); return
 	stopped=true; lit=true; position=p
 	if kind=="lure":
 		left=LURE; body.rotation=Vector3(0.12,0,0.08); body.position.y=0.05; var a:=AudioStreamPlayer3D.new(); a.stream=Sfx.loop("lure"); a.unit_size=6; a.max_db=-6; a.volume_db=-6; a.max_distance=70; a.bus="Effekte"; add_child(a); a.play(); return
