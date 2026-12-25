@@ -204,6 +204,7 @@ func trip(w:Node)->void:
 	ok(await until(func()->bool: return S.state.job.size()>0 and J.probe!=null and S.state.coins==5),"Auftrag bei beiden"); await wait(0.3); if not host: w.c_story.rpc_id(1,"probe",null)
 	ok(await until(func()->bool: return S.state.coins>=9 and S.state.job.is_empty()),"Mitspieler erledigt ihn, Marken für beide"); if host: await wait(0.3); J.arrive()
 	ok(await until(func()->bool: return J.who!=null),"Juri steht bei beiden"); await wait(0.3); var a0:=p.count("ammo"); if not host: w.c_story.rpc_id(1,"buy","ammo")
+	if host: print("INFO Marken ",S.state.coins," ",S.chron.st().ach)
 	ok(await until(func()->bool: return S.state.coins<=7+int(S.state.jobs>3) and (host or p.count("ammo")==a0+12)),"Einkauf kommt beim Käufer an")
 	var G:Dog=S.dog; ok(await until(func()->bool: return G.b!=null),"Hund bei beiden da"); if not host: w.c_story.rpc_id(1,"dogfeed",null)
 	ok(await until(func()->bool: return G.mine() and G.st().who!=1),"Folgt dem Mitspieler"); ok(await until(func()->bool: return G.b.position.distance_to(w.ter.at(6,38))<5.0,15),"Und ist bei ihm"); await wait(0.6)
@@ -219,4 +220,20 @@ func trip(w:Node)->void:
 	ok(await until(func()->bool: return DW.st().horn==2),"Aufgestellt"); if host: DW.st().seq=2; await wait(0.3); w.c_story("altar"); DW.home_t=0
 	ok(await until(func()->bool: return DW.sings() and w.enemies.values().any(func(e:Enemy)->bool: return e.kind=="heim")),"Ton und Heimkehrer bei beiden"); await wait(0.5); if host: DW.st().t=0.1
 	ok(await until(func()->bool: return DW.freed() and S.chron.has("dawn")),"Geschafft, Errungenschaft bei beiden")
+	# Legende, Rodel und Schneeball
+	var LG:Legend=S.legend; if host: for id in w.enemies.keys(): w.s_egone.rpc(id)
+	if host: S.state.leg.done=[]; LG.start("digger")
+	ok(await until(func()->bool: return LG.on() and LG.act!=null),"Spur bei beiden"); await wait(0.3)
+	for r in 3:
+		if not host: w.c_story.rpc_id(1,"trace",null)
+		ok(await until(func()->bool: return LG.st().step==r+1),"Spur %d gelesen"%(r+1)); await wait(0.2)
+	if host: LG.rise()
+	ok(await until(func()->bool: return w.enemies.values().any(func(e:Enemy)->bool: return e.boss=="digger" and e.under and e.mound!=null)),"Der Gräber ist bei beiden unter dem Schnee"); await wait(0.4)
+	if host: for e in w.enemies.values(): if e.boss!="": w.e_die.rpc(e.id)
+	ok(await until(func()->bool: return LG.has("digger") and LG.wall.get_child_count()==1),"Trophäe bei beiden"); await wait(0.4)
+	p.position=w.ter.at(11 if host else 14,42,0.3); p.velocity=Vector3.ZERO; var them:Player=w.players.values().filter(func(q:Player)->bool: return q!=p)[0]; await wait(1.0)
+	if not host: p.bag=Bag.empty(Bag.SIZE); p.put("rodel",1,0); p.select(0); p.sled.start(); p.sled.v=0.0
+	if host: ok(await until(func()->bool: return them.riding and them.sled3!=null),"Sieht den Mitspieler rodeln")
+	else: await wait(1.5); p.sled.stop()
+	if host: ok(await until(func()->bool: return not them.riding and them.sled3==null),"und absteigen"); var c0:int=S.chron.n("snow"); w.s_throw.rpc(990,"snow",them.position+Vector3(0,2.6,0),Vector3(0,-3,0),1); ok(await until(func()->bool: return S.chron.n("snow")>c0),"Schneeball trifft")
 	await wait(1.0); print("RESULT ","[H]" if host else "[C]"," fails=",fails); await wait(0.5 if not host else 5.0); get_tree().quit(fails)

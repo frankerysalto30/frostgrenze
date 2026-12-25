@@ -654,7 +654,7 @@ func _leg()->void:
 
 ## Rodel und Schneeball
 func _rodel()->void:
-	var w:Node3D=World; var P:Player=w.players[1]; var C:Chron=w.story.chron; P.spawn_grace=9999; P.bag=Bag.empty(Bag.SIZE); P.put("rodel",1); P.select(0); var bs:=0.0; var at:=Vector2.ZERO; var dir:=0.0
+	var w:Node3D=World; var P:Player=w.players[1]; var C:Chron=w.story.chron; P.spawn_grace=9999; P.bag=Bag.empty(Bag.SIZE); P.put("rodel",1,0); P.select(0); var bs:=0.0; var at:=Vector2.ZERO; var dir:=0.0
 	# steilster freier Hang
 	for i in 4000:
 		var c:=Vector2(randf_range(-150,150),randf_range(-150,150)); if c.length()>150 or not w.forest.free_spot(c,2.0): continue
@@ -662,12 +662,12 @@ func _rodel()->void:
 		var g:=Vector2(n.x,n.z).normalized(); var fr:=true; for q in 8: if w.ter.height(c.x+g.x*(q+1)*3,c.y+g.y*(q+1)*3)>w.ter.height(c.x+g.x*q*3,c.y+g.y*q*3): fr=false
 		for tr in w.forest.trees.size(): var tp:Vector3=w.forest.trees[tr][0]; var rel:=Vector2(tp.x,tp.z)-c; var al:=rel.dot(g); if fr and al>-2 and al<26 and absf(rel.cross(g))<2.0: fr=false
 		if fr: bs=1.0-n.y; at=c; dir=atan2(-g.x,-g.y)
-	ok(bs>0.01,"Freier Hang (%.2f)"%bs); P.position=w.ter.at(at.x,at.y,0.3); P.yaw=dir; await wait(0.6); P.attack(); await wait(0.2); ok(P.sled.on,"Aufgestiegen"); var vm:=0.0; for i in 8: await wait(0.25); vm=maxf(vm,P.sled.v)
-	ok(vm>5.0,"Bergab von selbst schnell (%.1f m/s)"%vm); ok(not P.sled.on or P.position.distance_to(w.ter.at(at.x,at.y))>5.0,"Kommt voran"); P.sled.stop(); ok(P.sled.node==null and P.floor_snap_length==0.35,"Abgestiegen")
+	ok(bs>0.01,"Freier Hang (%.2f)"%bs); P.position=w.ter.at(at.x,at.y,0.3); P.yaw=dir; await wait(1.2); P.attack(); await wait(0.1); ok(P.sled.on,"Aufgestiegen"); var vm:=0.0; for i in 8: await wait(0.25); vm=maxf(vm,P.sled.v)
+	ok(vm>5.0,"Bergab von selbst schnell (%.1f m/s)"%vm); ok(not P.sled.on or P.position.distance_to(w.ter.at(at.x,at.y))>5.0,"Kommt voran"); P.sled.stop(); ok(P.sled.node==null and is_equal_approx(P.floor_snap_length,0.35),"Abgestiegen")
 	# Kegeln und Aufprall
 	var f:Vector3=w.ter.at(11,46,0.3); P.position=f; P.yaw=PI; await wait(0.5); P.sled.start(); P.sled.v=9.0; var e:Enemy=w.spawn_enemy(w.ter.at(11,48.6,0.1),Vector3.ZERO,"husk"); e.set_physics_process(false); var h:=e.hp; await wait(0.5); ok(e.hp<h-20 and C.n("sledhit")==1,"Umgefahren (%.0f)"%(h-e.hp)); P.sled.stop(); w.s_egone(e.id)
 	var tr:Vector3=Vector3.ZERO; for i in w.forest.trees.size(): var q:Vector3=w.forest.trees[i][0]; if w.forest.trees[i][2]>=1.0 and not w.forest.gone.has(i) and w.ter.normal(q.x,q.z).y>0.975 and absf(w.ter.height(q.x,q.z+4)-q.y)<0.6: tr=q; break
 	P.hp=100; P.spawn_grace=-1; P.position=w.ter.at(tr.x,tr.z+4.0,0.3); P.yaw=0.0; await wait(0.4); P.sled.start(); P.sled.v=13.0; await wait(0.8); ok(not P.sled.on and P.hp<95,"Aufprall wirft ab (%d)"%P.hp); P.spawn_grace=9999
 	P.position=f; P.yaw=0; await wait(0.4); P.sled.start(); await wait(2.0); ok(P.sled.v<2.5,"In der Ebene wird er langsam (%.1f)"%P.sled.v); Input.action_press("fwd"); await wait(1.0); ok(P.sled.v>2.0,"Anschieben"); Input.action_release("fwd"); Input.action_press("jump"); await wait(0.1); Input.action_release("jump"); ok(not P.sled.on,"Leertaste steigt ab")
 	# Schneeball
-	P.select(5); ok(P.in_hand()=="","Leere Hand"); await wait(0.6); P.position=f; P.yaw=PI; P.pitch=0.0; e=w.spawn_enemy(w.ter.at(11,75,0.1),Vector3.ZERO,"husk"); e.state=0; e.tm=60; await wait(0.3); var c0:Vector3=e.goal; P.attack(); await wait(0.1); ok(w.thrown.size()==1,"Schneeball fliegt"); await wait(2.5); ok(w.thrown.is_empty(),"und zerplatzt"); w.s_throw(900,"snow",e.position+Vector3(6,3,0),Vector3(0,-2,0),1); await wait(1.2); ok(e.goal!=c0,"Lärm lockt Erfrorene"); w.s_snowed(1,1); ok(C.n("snow")==1,"Zählt für die Chronik")
+	P.select(5); ok(P.in_hand()=="","Leere Hand"); await wait(0.6); P.position=f; P.yaw=PI; P.pitch=0.0; e=w.spawn_enemy(w.ter.at(11,75,0.1),Vector3.ZERO,"husk"); P.attack(); await wait(0.1); ok(w.thrown.size()==1,"Schneeball fliegt"); await wait(2.5); ok(w.thrown.is_empty(),"und zerplatzt"); w.s_egone(e.id); e=w.spawn_enemy(w.ter.at(60,-20,0.1),Vector3.ZERO,"husk"); e.tm=60; var c0:Vector3=e.goal; w.s_throw(900,"snow",e.position+Vector3(6,3,0),Vector3(0,-2,0),1); await wait(1.2); ok(e.goal!=c0,"Lärm lockt Erfrorene"); w.s_snowed(1,1); ok(C.n("snow")==1,"Zählt für die Chronik")

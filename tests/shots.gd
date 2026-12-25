@@ -148,7 +148,7 @@ func _story(n:String,c:Camera3D,p:Player)->void:
 			w.wx.hour=11.0; p.bag=Player.start_bag(); p.put("rodel",1); var o:=w.ter.at(11,42)
 			if n=="y_r1": var m:=Sled.model(); w.add_child(m); m.position=o+Vector3(0,0.02,0); m.rotation.y=0.7; var h:=Human.new(); h.player_look({"head":2,"body":2,"hands":2,"feet":2},Color(0.10,0.13,0.10)); m.add_child(h); h.play("kneel"); h.position.y=0.16; _cam(c,p,w.ter.at(o.x+1.4,o.z-3.0,1.3),o+Vector3(0,0.6,0),11.0)
 			else:
-				c.current=false; p.cam.current=true; p.position=o+Vector3(0,0.1,0); p.yaw=PI-0.3; p.pitch=-0.25
+				c.current=false; p.cam.current=true; p.position=w.ter.at(4,38,0.1); p.yaw=PI-0.3; p.pitch=-0.25
 				p.sled.on=true; p.sled.node=Sled.model(); p.add_child(p.sled.node); p.sled.node.position=Vector3(0,0.02,-0.35); p.set_physics_process(false)
 		"y_h1","y_h2":
 			w.day=2; S.state.heard=1; S.dog.refresh(); if n=="y_h1": var hp:=S.dog.b.position; S.dog.b.rotation.y=2.2; _cam(c,p,hp+Vector3(2.6,1.1,1.6),hp+Vector3(-0.2,0.35,-0.1),11.0)
