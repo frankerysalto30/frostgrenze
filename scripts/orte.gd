@@ -23,6 +23,7 @@ var state:={}
 var pos:={}			## Kennung -> Ort
 var parts:={}		## Kennung -> Knoten, zum Ausblenden
 var acts:={}
+var finds:Finds
 var spots:=[]		## [Kennung, Fundkiste]
 var loot_ids:={}	## Nummer der Fundkiste -> Kennung
 var flames:=[]
@@ -35,10 +36,10 @@ var spin:=0.0
 var mine:Mine
 var post:Post
 var stones:=[]		## Lichter im Steinkreis
-static func fresh()->Dictionary: return {"seen":["cabin"],"saw":0,"candles":0,"crypt":false,"off":[],"mine":Mine.FRESH.duplicate(true),"post":Post.FRESH.duplicate(true),"v":10}
-func new_game()->void: state=fresh(); state.candles=_start(); refresh()
+static func fresh()->Dictionary: return {"seen":["cabin"],"saw":0,"candles":0,"crypt":false,"off":[],"mine":Mine.FRESH.duplicate(true),"post":Post.FRESH.duplicate(true),"finds":Finds.FRESH.duplicate(true),"v":10}
+func new_game()->void: state=fresh(); state.candles=_start(); refresh(); finds.daily()
 ## Naechster Winter: Karte bleibt, Kapelle und Saege fangen neu an
-func next_winter()->void: state.candles=_start(); state.crypt=false; state.saw=0; state.mine=Mine.FRESH.duplicate(true); push("",null)
+func next_winter()->void: state.candles=_start(); state.crypt=false; state.saw=0; state.mine=Mine.FRESH.duplicate(true); state.finds.list=[]; push("",null)
 func _start()->int: return [0b010110,0b100101,0b001001,0b110010][int(World.story.state.get("seed",1))%4]
 func set_state(d:Dictionary)->void:
 	state=fresh(); state.merge(d.duplicate(true),true)
@@ -58,6 +59,7 @@ func ask(w:String,v:Variant,by:int)->void:
 	match w:
 		"mine": mine.ask(v,by)
 		"post": post.ask(v,by)
+		"find": finds.ask(v,by)
 		"see": if NAMES.has(v) and not state.seen.has(v) and not state.off.has(v): state.seen.append(v); push("see",v)
 		"look":
 			var n:=0; for k in pos: if not state.seen.has(k) and not state.off.has(k): state.seen.append(k); n+=1
@@ -75,13 +77,14 @@ func ask(w:String,v:Variant,by:int)->void:
 static func press(m:int,i:int)->int:
 	for k in [i-1,i,i+1]: if k>=0 and k<6: m^=1<<k
 	return m
-func push(ev:String,v:Variant)->void: World.s_orte.rpc(state,ev,v)
+func push(ev:String,v:Variant)->void: World.story.chron.note(ev,v); World.s_orte.rpc(state,ev,v)
 func apply(d:Dictionary,ev:String,v:Variant)->void:
 	if not multiplayer.is_server(): state=d
 	refresh(); var hud:=World.hud
 	match ev:
 		"mine": mine.apply(v)
 		"post": post.apply(v)
+		"finds","found": finds.event(ev,v)
 		"see": hud.toast("Entdeckt: %s"%NAMES[v])
 		"look": hud.msg("Von hier oben sieht man das ganze Tal. %s"%("%d Orte stehen jetzt auf der Karte (M)."%v if v>0 else "Auf der Karte (M) ist schon alles verzeichnet."),5)
 		"candle": Sfx.at("empty",pos.chapel+Vector3(0,1,0),-14,14,1.4)
@@ -93,7 +96,7 @@ func locked(i:int)->bool: return state.is_empty() or (World.loot_acts[i].get_met
 func refresh()->void:
 	if state.is_empty() or parts.is_empty(): return
 	for i in 6: flames[i].visible=(state.candles>>i)&1==1
-	altar.position.x=1.25 if state.crypt else 0.0; mine.refresh(); post.refresh()
+	altar.position.x=1.25 if state.crypt else 0.0; mine.refresh(); post.refresh(); finds.refresh()
 	for k in parts:
 		var on:bool=not state.off.has(k); parts[k].visible=on; acts[k].process_mode=Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
 		if not on: for c in parts[k].find_children("*","CollisionShape3D",true,false): c.disabled=true
@@ -132,7 +135,7 @@ func _top(c:Vector2,r:Vector2,ry:float)->float:
 	return h
 func setup(t:Terrain)->void:
 	ter=t; name="Orte"; pos={"cabin":t.at(0,20),"camp":t.at(-78,-98),"farm":t.at(96,92),"station":t.at(112,-88),"pier":Vector3(-62,t.lake_y,56),"shack":World.story.at_.shack}
-	_tower(); _mill(); _plane(); _chapel(); _ice(); _bus(); _stand(); _ring(); _mine(); _signs(); _post(); World.story.dawn.setup()
+	finds=Finds.new(); finds.O=self; add_child(finds); _tower(); _mill(); _plane(); _chapel(); _ice(); _bus(); _stand(); _ring(); _mine(); _signs(); _post(); World.story.dawn.setup()
 func _spot(k:String,p:Vector3,ry:float,kind:String,tab:String)->void: spots.append([k,[p,ry,kind,tab]])
 func _tower()->void:
 	var c:=World.story.flat(WANT.tower,14.0,2.4) as Vector2; World.story.clear_trees(c,5.5); var n:=_root("tower"); var y:=ter.height(c.x,c.y); var o:=Vector3(c.x,y,c.y); pos.tower=o; var g:=Geo.new(61)
@@ -258,6 +261,7 @@ func _ice()->void:
 # ---------- Orte seit 0.9 ----------
 func heat(p:Vector3)->float:
 	# Der Steinkreis ist warm, solange das Polarlicht steht
+	var ff:=finds.heat(p) if state.has("finds") else 0.0; if ff>0: return ff
 	return 26.0*World.wx.aurora()*clampf(1.4-p.distance_to(pos.ring)/6.0,0.0,1.0) if pos.has("ring") and not state.get("off",[]).has("ring") else 0.0
 static func deep(p:Vector3)->bool: return p.y<-40.0
 func _mine()->void:

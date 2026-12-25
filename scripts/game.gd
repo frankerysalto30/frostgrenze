@@ -17,7 +17,7 @@ const SLOTS:={"head":"Mütze","body":"Jacke","hands":"Handschuhe","feet":"Stiefe
 const CLOTHES:={"head":["Keine","Wollmütze","Fellmütze"],"body":["Dünne Jacke","Gefütterte Jacke","Winterparka","Polar-Parka"],"hands":["Fingerlose","Wollhandschuhe","Fellfäustlinge"],"feet":["Lederstiefel","Gefütterte Stiefel","Schneestiefel"]}
 const INSUL:={"head":[0.0,1.2,2.2],"body":[1.5,3.2,4.8,7.0],"hands":[0.3,1.0,1.8],"feet":[0.5,1.4,2.3]}
 const CRAFT_CLOTH:={"head":[{"cloth":2},{"cloth":5}],"body":[{"cloth":4},{"cloth":9,"scrap":2}],"hands":[{"cloth":2},{"cloth":4}],"feet":[{"cloth":3},{"cloth":5,"scrap":2}]}
-var cfg:={"name":"","quality":1,"sens":1.0,"vol":0.8,"ip":"","fov":75.0,"full":false,"vsync":true,"limit":0,"fps":false,"keys":{},"run_toggle":false,"aim_toggle":false,"bob":true,"shake":true,"ui":1.0,"fx":1.0,"wind":1.0,"pause":true,"tips":true,"told":[],"slot":1,"ips":[]}
+var cfg:={"name":"","quality":1,"sens":1.0,"vol":0.8,"ip":"","fov":75.0,"full":false,"vsync":true,"limit":0,"fps":false,"keys":{},"run_toggle":false,"aim_toggle":false,"bob":true,"shake":true,"ui":1.0,"fx":1.0,"wind":1.0,"pause":true,"tips":true,"told":[],"slot":1,"ips":[],"scale":1.0,"shadow":0,"aa":0,"flakes":1,"rays":true,"ssao":true,"bright":1.0,"inv_y":false,"aim_sens":1.0,"cross":0,"compass":true,"goals":true,"marks":true,"hits":true,"hud_a":1.0,"subs":false,"mute_bg":false,"rules":{}}
 ## Belegbare Tasten: [Aktion, Voreinstellung (Lage auf der Tastatur), Beschreibung]. Negative Werte sind Maustasten.
 const KEYS:=[["fwd",KEY_W,"Vorwärts"],["back",KEY_S,"Rückwärts"],["left",KEY_A,"Links"],["right",KEY_D,"Rechts"],["jump",KEY_SPACE,"Springen"],["sprint",KEY_SHIFT,"Rennen"],["autorun",KEY_N,"Von selbst weiterlaufen"],["use",KEY_E,"Benutzen"],
 	["fire",-MOUSE_BUTTON_LEFT,"Angreifen, bauen"],["aim",-MOUSE_BUTTON_RIGHT,"Zielen"],["reload",KEY_R,"Nachladen, ausbessern"],["last",KEY_Q,"Letzter Gegenstand"],["heal",KEY_H,"Verband anlegen"],["eat",KEY_G,"Essen"],["light",KEY_F,"Lampe"],["mark",-MOUSE_BUTTON_MIDDLE,"Stelle markieren, Bauteil übernehmen"],
@@ -99,8 +99,11 @@ func apply()->void:
 	get_tree().root.content_scale_factor=clampf(cfg.ui,0.7,1.4)
 	if DisplayServer.get_name()!="headless" and not args.has("test"): DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if cfg.full else DisplayServer.WINDOW_MODE_WINDOWED)
 	if DisplayServer.get_name()!="headless": DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if cfg.vsync else DisplayServer.VSYNC_DISABLED); Engine.max_fps=[0,60,90,120,144][clampi(cfg.limit,0,4)]
-	var vp:=get_viewport(); vp.msaa_3d=Viewport.MSAA_DISABLED; vp.use_taa=cfg.quality>=2; vp.screen_space_aa=Viewport.SCREEN_SPACE_AA_FXAA if cfg.quality<2 else Viewport.SCREEN_SPACE_AA_DISABLED; vp.scaling_3d_scale=[0.77,1.0,1.0][cfg.quality]
+	var vp:=get_viewport(); vp.msaa_3d=Viewport.MSAA_DISABLED; var aa:int=cfg.aa if cfg.aa>0 else [2,2,3][cfg.quality]; vp.use_taa=aa==3; vp.screen_space_aa=Viewport.SCREEN_SPACE_AA_FXAA if aa==2 else Viewport.SCREEN_SPACE_AA_DISABLED; vp.scaling_3d_mode=Viewport.SCALING_3D_MODE_FSR if cfg.scale*[0.77,1.0,1.0][cfg.quality]<0.99 else Viewport.SCALING_3D_MODE_BILINEAR; vp.scaling_3d_scale=clampf(cfg.scale*[0.77,1.0,1.0][cfg.quality],0.4,1.0)
 	if World.wx: World.wx.apply_quality()
+func _notification(w:int)->void:
+	if w==NOTIFICATION_APPLICATION_FOCUS_OUT and cfg.mute_bg: AudioServer.set_bus_mute(0,true)
+	elif w==NOTIFICATION_APPLICATION_FOCUS_IN: AudioServer.set_bus_mute(0,false)
 func fail(t:String)->void: status=t; leave()
 func leave()->void:
 	_close_port()

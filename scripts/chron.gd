@@ -14,6 +14,8 @@ const DEFS:={
 	"h10":["Ruhe jetzt","Bringt 10 Heuler zum Schweigen","howler",10,3],
 	"l8":["Minenräumer","Grabt 8 Lauerer aus","lurk",8,3],
 	"b5":["Eisbrecher","Bringt 5 Kolosse zu Fall","brute",5,5],
+	"fu1":["Spurensucher","Durchsucht 8 Fundstellen","fund",8,3],
+	"fu2":["Folge den Krähen","Durchsucht 40 Fundstellen","fund",40,10],
 	"t60":["Holzfäller","Fällt 60 Bäume","tree",60,3],
 	"f15":["Petri Heil","Angelt 15 Fische","fish",15,3],
 	"d3":["Post von oben","Öffnet 3 Versorgungsabwürfe","dropopen",3,2],
@@ -24,6 +26,7 @@ const DEFS:={
 	"dug":["Feine Nase","Buran gräbt 5 Funde aus","dogdug",5,2],
 	"leg1":["Fährtenleser","Erlegt eine Legende","legdone",1,2],
 	"leg3":["Legendenjäger","Erlegt drei Legenden","legdone",3,8],
+	"found":["Spürnase","Durchsucht zehn Fundstellen","found",10,3],
 	"snow":["Schneeballschlacht","Trefft einander zehnmal mit Schneebällen","snow",10,1],
 	"sf":["Schussfahrt","Fahrt mit dem Rodel 50 km/h","sledfast",1,2],
 	"sh":["Kegelbahn","Fahrt fünf Gegner mit dem Rodel um","sledhit",5,3],
@@ -55,6 +58,8 @@ func tick()->void:
 	if checked: return
 	checked=true; var c:=st(); var s:=S.state
 	if c.n.is_empty() and World.day>1: c.n={"day":World.day-1,"jobdone":s.jobs,"tape":s.tapes.size(),"end":s.winter}
+	var o:Dictionary=World.orte.state	# Orte haben in 0.9.8 noch nicht gezaehlt
+	for x in [["crypt",o.crypt],["boom",o.mine.step>=3],["postopen",o.post.step==2]]: if x[1] and n(x[0])==0: hit(x[0])
 	if c.n.is_empty(): return
 	for k in c.n.keys(): hit(k,0)
 ## Laeuft vor jedem Ereignis mit, siehe Story.push

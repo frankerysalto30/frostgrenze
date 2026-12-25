@@ -208,7 +208,7 @@ func _process(d:float)->void:
 func _unhandled_input(e:InputEvent)->void:
 	if not mine or lock: return
 	if e is InputEventMouseMotion and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
-		var s:float=0.0021*Game.cfg.sens*lerpf(1.0,0.6,aim); yaw-=e.relative.x*s; pitch=clampf(pitch-e.relative.y*s,-1.5,1.5); return
+		var s:float=0.0021*Game.cfg.sens*lerpf(1.0,0.6*Game.cfg.aim_sens,aim); yaw-=e.relative.x*s; pitch=clampf(pitch-e.relative.y*s*(-1.0 if Game.cfg.inv_y else 1.0),-1.5,1.5); return
 	if downed: return
 	if e is InputEventMouseButton and e.pressed and build_i>=0:
 		if e.button_index==MOUSE_BUTTON_WHEEL_UP: set_build(posmod(build_i+1,Build.ORDER.size()))

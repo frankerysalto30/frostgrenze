@@ -63,8 +63,14 @@ func _ask_new(i:int)->void:
 	side("Neue Welt %d"%i,func(v:VBoxContainer)->void:
 		if FileAccess.file_exists(Game.save_path(i)): var w:=Label.new(); w.text="Die bisherige Welt %d wird ersetzt. Ihr letzter Stand bleibt als Sicherung liegen."%i; w.modulate=Color(1,0.8,0.55); v.add_child(w)
 		var q:=Label.new(); q.text="Schwierigkeit (später im Pausenmenü änderbar)"; q.modulate.a=0.75; v.add_child(q)
-		for k in World.LV.size():
-			v.add_child(_b(World.LV[k].name+(" (empfohlen)" if k==1 else ""),func()->void: Game.cfg.slot=i; _host(false,k))); var l:=Label.new(); l.text=World.LV[k].info; l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size.x=540; l.add_theme_font_size_override("font_size",15); l.modulate.a=0.8; v.add_child(l))
+		v.add_child(_b("Eigene Regeln …",func()->void: _ask_rules(i))); var rl:=Label.new(); rl.text="Gegner, Kälte, Stürme, Tageslänge, Funde und Verluste selbst einstellen."; rl.add_theme_font_size_override("font_size",15); rl.modulate.a=0.8
+		v.add_child(rl); var top:=v.get_child_count()-2
+		for k in 3:
+			v.add_child(_b(World.LV[k].name+(" (empfohlen)" if k==1 else ""),func()->void: Game.cfg.slot=i; _host(false,k))); var l:=Label.new(); l.text=World.LV[k].info; l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size.x=540; l.add_theme_font_size_override("font_size",15); l.modulate.a=0.8; v.add_child(l)
+		var own:=v.get_child(top); v.move_child(own,-1); v.move_child(rl,-1))
+func _ask_rules(i:int)->void:
+	side("Eigene Regeln",func(v:VBoxContainer)->void:
+		var d:Dictionary=Settings.clean_rules(Game.cfg.rules); Settings.rules(v,d); v.add_child(_b("Welt %d mit diesen Regeln beginnen"%i,func()->void: Game.cfg.slot=i; Game.cfg.rules=d; _host(false,3))))
 func _host(l:bool,lv:=1,from:="")->void:
 	Game.save_cfg(); stat.text="Welt wird aufgebaut …"; await get_tree().process_frame; await get_tree().process_frame
 	if Game.host(l,lv,from): queue_free()

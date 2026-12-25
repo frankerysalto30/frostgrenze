@@ -190,7 +190,7 @@ ZEICHEN DES WINTERS
   einen Haken, zum Beispiel keine Stürme, dafür fünf Grad kälter.
 
 CHRONIK
-  Im Tagebuch stehen unter "Chronik" 32 Errungenschaften eurer Gruppe und eure
+  Im Tagebuch stehen unter "Chronik" 33 Errungenschaften eurer Gruppe und eure
   wichtigsten Tage. Errungenschaften bringen Marken und bleiben für immer.
 
 
@@ -249,3 +249,7 @@ SPIELSTAND
   Es gibt vier Welten. Zu jeder hebt das Spiel die letzten fünf Sicherungen auf,
   im Hauptmenü unter "Mehr" könnt ihr sie laden.
   Windows-Ordner: %APPDATA%\Godot\app_userdata\Frostgrenze
+
+Einstellungen: Im Hauptmenü oder mit Esc. Bei schwachen Rechnern unter Grafik zuerst
+"Auflösung der Welt" und "Schatten" senken. Beim Anlegen einer Welt lassen sich unter
+"Eigene Regeln" Gegner, Kälte, Stürme, Tageslänge, Funde und Verluste einstellen.
