@@ -3,9 +3,12 @@ FROSTGRENZE - verwendete Werke
 Alle fremden Grafiken stehen unter CC0 1.0 (gemeinfrei, auch für kommerzielle
 Spiele, ohne Pflicht zur Namensnennung). Trotzdem danke an:
 
-Quaternius (CC0): Grundfigur, Grundmodell des Gewehrs ("50 Low Poly Guns"),
-  Bewegungen (Universal Animation Library 1 und 2). Figur und Gewehr wurden
-  umgebaut. Bezogen über die GitHub-Repositorys Touhid-HZ/shooter-asset-library
+Poly Haven (CC0, https://polyhaven.com): Gewehr (bolt_action_rifle_7_62), Äxte
+  (hatchet, wooden_axe_03), Kisten, Fässer, Funkgerät, Möbel, Werkzeug und
+  weitere Gegenstände in assets/models/props.glb und assets/ph. Die Modelle
+  wurden vereinfacht und umgebaut.
+Quaternius (CC0): Grundfigur, Bewegungen (Universal Animation Library 1 und
+  2). Die Figur wurde umgebaut. Bezogen über die GitHub-Repositorys Touhid-HZ/shooter-asset-library
   und IAFahim/humanoid-clips.
 ambientCG (CC0): Bark007, Bricks066, Concrete012, Concrete044D,
   CorrugatedSteel005, DiamondPlate008A, Metal047B, Metal063, Planks023A,
@@ -14,7 +17,7 @@ ambientCG (CC0): Bark007, Bricks066, Concrete012, Concrete044D,
   UPTPC/olimpiadas-programacion-juegos-2-apex-labs und
   Yni-Viar/scp-continued-path.
 
-Für dieses Projekt neu erstellt: Axt, Kleidung, Bäume, Felsen, Gebäude, Gelände,
+Für dieses Projekt neu erstellt: Kleidung, Bäume, Felsen, Gebäude, Gelände,
 Zweig-, Gras-, Frost- und Schneetexturen, alle Geräusche, Gegenstandsbilder, alle Shader, der Code.
 
 Schriften Barlow und Barlow Condensed (SIL Open Font License 1.1, voller Text am

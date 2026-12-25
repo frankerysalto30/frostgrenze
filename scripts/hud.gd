@@ -56,6 +56,7 @@ func bar(c:Color)->ProgressBar: var b:=ProgressBar.new(); b.show_percentage=fals
 func place(c:Control,preset:int,off:Rect2)->Control: root.add_child(c); c.set_anchors_preset(preset); c.offset_left=off.position.x; c.offset_top=off.position.y; c.offset_right=off.end.x; c.offset_bottom=off.end.y; return c
 func _ready()->void:
 	layer=5; process_mode=Node.PROCESS_MODE_ALWAYS; var pl:=CanvasLayer.new(); pl.layer=1; add_child(pl); var r:=ColorRect.new(); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.mouse_filter=Control.MOUSE_FILTER_IGNORE; post=ShaderMaterial.new(); post.shader=preload("res://shaders/post.gdshader"); post.set_shader_parameter("t_frost",load("res://assets/tex/frost.png")); r.material=post; pl.add_child(r)
+	scopec=Control.new(); scopec.set_anchors_preset(Control.PRESET_FULL_RECT); scopec.mouse_filter=Control.MOUSE_FILTER_IGNORE; scopec.visible=false; scopec.draw.connect(_draw_scope); add_child(scopec)
 	root=Control.new(); root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter=Control.MOUSE_FILTER_IGNORE; add_child(root)
 	screen=Control.new(); screen.mouse_filter=Control.MOUSE_FILTER_IGNORE; root.add_child(screen); screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); screen.draw.connect(_draw_marks)
 	var v:=VBoxContainer.new(); v.grow_vertical=Control.GROW_DIRECTION_BEGIN; v.alignment=BoxContainer.ALIGNMENT_END; v.add_theme_constant_override("separation",6); v.mouse_filter=Control.MOUSE_FILTER_IGNORE; place(v,Control.PRESET_BOTTOM_LEFT,Rect2(36,-190,420,164))
@@ -87,6 +88,26 @@ func write_sign(s:Structure)->void:
 	_open("sign","Schild beschriften"); var e:=LineEdit.new(); e.max_length=24; e.text=s.label; e.custom_minimum_size.x=360; e.placeholder_text="z. B. Zum See"; pbox.add_child(e); e.grab_focus.call_deferred(); var f:=func(_t:="")->void: World.c_label.rpc_id(1,s.id,e.text); close()
 	e.text_submitted.connect(f); pbox.add_child(btn("Fertig",f))
 ## Inhalt einer Truhe im Vorbeigehen: Symbole mit Mengen unter dem Hinweis
+## Blick durch Zielfernrohr (1) oder Fernglas (2): runder Ausschnitt, dazu das Absehen
+var scopec:Control
+var scope_k:=0
+func _draw_scope()->void:
+	var s:=scopec.size; var c:=s/2; var r:=s.y*(0.47 if scope_k==1 else 0.44); var mid:=[c] if scope_k==1 else [c-Vector2(r*0.42,0),c+Vector2(r*0.42,0)]
+	# Aussen schwarz: Streifen zwischen Bildrand und Kreis, Zeile fuer Zeile
+	var st:=3.0; var y:=0.0
+	while y<s.y:
+		var h:=absf(y+st/2-c.y); var w:=sqrt(maxf(0.0,r*r-h*h)); var a:float=mid[0].x-w; var b:float=mid[-1].x+w
+		if w<=0.0: scopec.draw_rect(Rect2(0,y,s.x,st+0.5),Color.BLACK)
+		else: scopec.draw_rect(Rect2(0,y,a,st+0.5),Color.BLACK); scopec.draw_rect(Rect2(b,y,s.x-b,st+0.5),Color.BLACK)
+		if scope_k==2:
+			var g0:float=mid[0].x+w; var g1:float=mid[1].x-w
+			if g1>g0: scopec.draw_rect(Rect2(g0,y,g1-g0,st+0.5),Color.BLACK)
+		y+=st
+	if scope_k==1:
+		for i in 14: scopec.draw_arc(c,r-i*2.2,0,TAU,128,Color(0,0,0,0.75-i*0.055),2.6,true)
+		var ink:=Color(0.02,0.02,0.02,0.95); var g:=r*0.13
+		scopec.draw_line(c-Vector2(r,0),c-Vector2(g,0),ink,5.0); scopec.draw_line(c+Vector2(g,0),c+Vector2(r,0),ink,5.0); scopec.draw_line(c+Vector2(0,g),c+Vector2(0,r),ink,5.0)
+		scopec.draw_line(c-Vector2(g,0),c+Vector2(g,0),ink,1.2,true); scopec.draw_line(c-Vector2(0,g),c+Vector2(0,g),ink,1.2,true)
 func peek(items:Array)->void:
 	var a:=[]; if items.size(): var t:=Bag.totals(items); for k in t: a.append([k,t[k]])
 	if items.size() and a.is_empty(): a=[["",0]]
@@ -188,6 +209,8 @@ func _process(d:float)->void:
 	b_body.value=p.body; b_hp.value=p.hp; b_st.value=p.stamina; b_wet.value=p.wet
 	l_ammo.text="%d / %d"%[p.mag,p.count("ammo")] if p.wpn==1 else ""; l_inv.visible=p.build_i>=0; if l_inv.visible: l_inv.text="Holz %d   Schrott %d%s"%[p.have("wood"),p.have("scrap"),"   (mit nahen Truhen)" if World.near_chests(p.position).size() else ""]
 	l_clock.text="Tag %d   %02d:%02d Uhr"%[World.day,int(World.wx.hour),int(fmod(World.wx.hour,1.0)*60)]; l_goal.text=Game.txt(_goals(p))
+	var sc:=2 if p.aim>0.9 and p.in_hand()=="binoc" else (1 if p.aim>0.93 and p.wpn==1 and p.in_hand()=="rifle2" else 0)
+	if sc!=scope_k: scope_k=sc; scopec.visible=sc>0; scopec.queue_redraw(); p.arms.visible=sc==0
 	post.set_shader_parameter("frost",clampf((36.0-p.body)/4.0,0,1)); post.set_shader_parameter("hurt",maxf(p.hurt_fx,clampf((30-p.hp)/60.0,0,0.5))); post.set_shader_parameter("grey",clampf((35-p.hp)/50.0,0,0.6) if not p.downed else 0.9)
 	if p.downed and mode=="inv": close()
 	if p.downed: l_prompt.text="Am Boden. Du kommst in %d s wieder zu dir"%ceili(p.down_t); p_bar.visible=false

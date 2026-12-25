@@ -37,10 +37,13 @@ func setup(ter:Terrain)->void:
 	g.box("green_in",Vector3(-7.45,0.45,2),Vector3(0.8,0.9,3.2)); g.box("darksteel",Vector3(-7.4,0.92,2),Vector3(0.85,0.05,3.25),Vector3.ZERO,false); g.box("green_in",Vector3(-7.85,1.75,2),Vector3(0.22,1.0,3.0)); g.box("black",Vector3(-7.735,1.75,2),Vector3(0.02,0.75,2.75),Vector3.ZERO,false)
 	g.box("green_in",Vector3(7.85,1.45,2.2),Vector3(0.24,1.7,3.6)); g.box("darksteel",Vector3(7.72,1.45,2.2),Vector3(0.02,1.55,3.45),Vector3.ZERO,false)
 	for z in [-3.0,-4.6]: g.box("rust_in",Vector3(-6.5,1.0,z),Vector3(2.2,0.04,0.6)); g.box("rust_in",Vector3(-6.5,1.7,z),Vector3(2.2,0.04,0.6)); g.box("rust_in",Vector3(-6.5,0.3,z),Vector3(2.2,0.04,0.6)); for x in [-7.55,-5.45]: g.box("rust_in",Vector3(x,1.0,z),Vector3(0.05,2.0,0.55),Vector3.ZERO,false)
-	for i in 3: Places.barrel(g,Vector3(6.9-i*0.65,0,-6.3),"redpaint"); Places.crate(g,Vector3(6.6,0,-2.2-i*1.1),0.8,0.1*i)
+	for i in 3: Places.barrel(g,Vector3(6.9-i*0.65,0,-6.3),["redpaint","green","redpaint"][i],false); Places.crate(g,Vector3(6.6,0,-2.2-i*1.1),0.8,0.1*i+PI/2*float(i%2),false)
 	g.box("yellow",Vector3(3.2,0.7,-6.0),Vector3(2.0,1.4,0.9)); g.cyl("rust_in",Vector3(3.6,2.3,-6.0),0.09,0.09,1.9); g.box("darksteel",Vector3(3.2,0.75,-5.53),Vector3(1.2,0.8,0.03),Vector3.ZERO,false)
 	for y in [2.95,3.08]: g.cyl("rust_in",Vector3(-1.8+(y-2.95)*2.0,y,2),0.05,0.05,5.8,Vector3(PI/2,0,0))
 	g.box("darksteel",Vector3(5.2,0.4,4.2),Vector3(1.4,0.05,0.6)); g.box("paper",Vector3(-2.13,1.55,1.4),Vector3(0.01,0.6,0.45),Vector3.ZERO,false)
+	g.prop("generator",Vector3(-3.2,0,-6.3),0.2); g.prop("jerrycan",Vector3(-2.3,0,-6.4),0.6); g.prop("powerbox",Vector3(7.75,1.2,-0.4),-PI/2,false,false); g.prop("stool",Vector3(-5.9,0,2.7),0.4); g.prop("toolbox",Vector3(-7.3,0.95,3.2),PI/2,false,false); g.prop("chair",Vector3(5.6,0,2.6),2.0)
+	for y in [0.32,1.02,1.72]: g.prop(["carton","toolbox","ammobox"][int(y*1.5)],Vector3(-6.9,y,-3.0),0.3+y,false,false); g.prop(["ammobox","medbox","carton"][int(y*1.5)],Vector3(-6.0,y,-4.6),1.2+y,false,false); g.prop(["cans","carton","cans"][int(y*1.5)],Vector3(-6.1,y,-3.0),y,false,false,1.3 if y!=1.02 else 0.8)
+	g.prop("gasmask",Vector3(-2.18,0.75,3.9),-PI/2,false,false)
 	# Kurbelsaeulen draussen
 	for s in [-1,1]: g.box("concrete",Vector3(s*10.0,0.5,9),Vector3(0.6,1.3,0.5)); g.box("rust",Vector3(s*10.0,1.25,9),Vector3(0.5,0.35,0.45)); g.cyl("rust",Vector3(s*5.5,0.12,7.4),0.04,0.04,9.5,Vector3(0,s*0.33,PI/2))
 	# Mast

@@ -2,7 +2,7 @@ extends Node
 ## Bilder fuer die Sichtpruefung: --test=shots --shots=a,b
 var L:={
 "hut":[Vector3(9,1.7,33),Vector3(0,1.6,20),10.5,0.0],"hut_in":[Vector3(2.2,1.75,21.9),Vector3(-1.6,1.0,18.4),10.5,0.0],"forest":[Vector3(14,1.7,2),Vector3(40,2.5,-40),12.0,0.0],"storm":[Vector3(9,1.7,33),Vector3(0,1.6,20),13.0,1.0],
-"station":[Vector3(101,1.8,-62),Vector3(113,2.2,-83),11.0,0.0],"st_in":[Vector3(-5.6,1.7,-0.3),Vector3(-7.6,1.6,2.4),11.0,0.0],"st_r":[Vector3(4.4,1.7,4.2),Vector3(7.8,1.5,2),11.0,0.0],"camp":[Vector3(-66,1.8,-84),Vector3(-78,1.2,-99),15.7,0.0],"farm":[Vector3(82,1.8,78),Vector3(97,1.8,92),14.0,0.0],"lake":[Vector3(-46,2.2,62),Vector3(-90,0,40),9.2,0.0],"night":[Vector3(5,1.7,27),Vector3(0,1.0,22),21.0,0.0],"mound":[Vector3(80,1.8,77),Vector3(84,0.6,83),14.0,0.0],"menu":[Vector3(9.5,1.5,31.5),Vector3(-4.5,3.3,17),21.5,0.0],"aurora":[Vector3(3,1.7,33),Vector3(-6,16,-20),21.5,0.0],"dawn":[Vector3(14,1.7,2),Vector3(40,2.5,-40),8.3,0.0],"over":[Vector3(-30,42,75),Vector3(20,0,-30),11.0,0.0]}
+"station":[Vector3(101,1.8,-62),Vector3(113,2.2,-83),11.0,0.0],"st_in":[Vector3(-5.6,1.7,-0.3),Vector3(-7.6,1.6,2.4),11.0,0.0],"st_r":[Vector3(4.4,1.7,4.2),Vector3(7.8,1.5,2),11.0,0.0],"camp2":[Vector3(-74.5,1.7,-93),Vector3(-79.5,0.7,-98),12.7,0.0],"st_s":[Vector3(-2.6,1.7,-1.7),Vector3(-6.9,0.9,-4.6),11.0,0.0],"st_t":[Vector3(1.6,1.7,-1.6),Vector3(6.8,0.6,-5.0),11.0,0.0],"farm2":[Vector3(99.5,1.9,98),Vector3(95.5,1.0,91),13.0,0.0],"camp":[Vector3(-66,1.8,-84),Vector3(-78,1.2,-99),15.7,0.0],"farm":[Vector3(82,1.8,78),Vector3(97,1.8,92),14.0,0.0],"lake":[Vector3(-46,2.2,62),Vector3(-90,0,40),9.2,0.0],"night":[Vector3(5,1.7,27),Vector3(0,1.0,22),21.0,0.0],"mound":[Vector3(80,1.8,77),Vector3(84,0.6,83),14.0,0.0],"menu":[Vector3(9.5,1.5,31.5),Vector3(-4.5,3.3,17),21.5,0.0],"aurora":[Vector3(3,1.7,33),Vector3(-6,16,-20),21.5,0.0],"dawn":[Vector3(14,1.7,2),Vector3(40,2.5,-40),8.3,0.0],"over":[Vector3(-30,42,75),Vector3(20,0,-30),11.0,0.0]}
 func _ready()->void: run.call_deferred()
 func fr(n:int)->void: for i in n: await get_tree().process_frame
 func snap(n:String)->void: await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("/tmp/r/s_%s.png"%n); print("SHOT ",n," prims ",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)," draws ",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
@@ -20,6 +20,25 @@ func run()->void:
 			if n in ["night","menu"]:
 				for i in 2: var h:=Human.new(); w.add_child(h); h.position=w.ter.at(1.2-i*2.4,24.0-i*0.6); h.rotation.y=PI+0.4-i*0.6; h.player_look({"head":1+i,"body":2-i*1,"hands":1,"feet":1},Color(0.10,0.13,0.10)); h.play("idle")
 				w._add_struct("campfire",Transform3D(Basis(),w.ter.at(0.2,25.2)),{"fuel":300.0})
+		elif n.begins_with("hu"):
+			# Mitspieler aus der Naehe: hu1 stehend mit Gewehr, hu2 gehend, hu3 Axt, hu4 von hinten, hu5 Gegner
+			w.wx.hour=11.0; w.wx.storm=0; w.wx.storm_t=0; p.vmr.visible=false; p.set_physics_process(false); p.set_process(false); w.hud.visible=false
+			for x in get_children(): if x.has_meta("tmp"): x.queue_free()
+			for k in (0 if n=="hu7" else 2):
+				if n=="hu5" or n=="hu6": var e:=w.spawn_enemy(w.ter.at(8.3+k*1.4,36),Vector3.ZERO,["husk","howler"][k] if n=="hu5" else ["lurker","brute"][k]); e.freeze(true); e.rotation.y=PI+0.2-0.4*k; continue
+				var q:=Player.new(); q.pid=50+k; q.pname=""; q.set_meta("tmp",true); add_child(q); q.wpn={"hu1":1,"hu2":1,"hu3":2,"hu4":1}[n]; q.better=k==1; q.cloth={"head":k+1,"body":1+k*2,"hands":1,"feet":1}; q.hum.player_look(q.cloth,q.color)
+				q.position=w.ter.at(8.3+k*1.4,36); q.net_pos=q.position; q.net_yaw=(PI+0.35-0.7*k) if n!="hu4" else 0.4; q.yaw=q.net_yaw; q.net_speed=1.5 if n=="hu2" else 0.0; for i in 30: q._other(0.05)
+			if n=="hu7": var j:=Human.new(); j.set_meta("tmp",true); add_child(j); j.position=w.ter.at(9.0,36); j.rotation.y=PI+0.35; j.player_look({"head":2,"body":2,"hands":2,"feet":2,"beard":true},Color(0.16,0.10,0.05)); j.play("idle"); w.wx.hour=14.5; c.look_at_from_position(w.ter.at(9.2,37.5,1.62),w.ter.at(9.0,36,1.42)); c.current=true; await fr(8); await snap(n); continue
+			c.look_at_from_position(w.ter.at(9.0,38.9,1.55),w.ter.at(9.0,36,1.05)); c.current=true
+		elif n.begins_with("vm_"):
+			# vm_<Handlung>_<Zeit in 1/100 s>, davor optional 2 fuer die bessere Waffe: vm_bolt_45, vm_axe_30, vm2_idle_0
+			var q:PackedStringArray=n.split("_"); w.wx.hour=11.0; w.wx.storm=0; w.wx.storm_t=0; p.vmr.visible=true; p.position=w.ter.at(9,33,0.1); p.yaw=0.62; p.pitch=-0.02; p.cam.current=true; p.set_physics_process(false); p.set_process(false); var ax:bool=q[1]=="axe"; p.bag=Player.start_bag(); p.wpn=2 if ax else 1
+			var better:bool=q.size()>3; p.bag[0]={"id":("axe2" if ax else "rifle2") if better else ("axe" if ax else "rifle"),"n":1}; p.sel=0; p.show_weapon(); p.velocity=Vector3.ZERO; p.aim=1.0 if q[1]=="aim" else 0.0; Input.action_press("aim") if q[1]=="aim" else Input.action_release("aim"); p.kick_p=Vector3.ZERO; p.pose_p=Vector3.ZERO; p.pose_r=Vector3.ZERO
+			var tt:=int(q[2])/100.0; p.act_kind={"bolt":"bolt","load":"reload","axe":"swing"}.get(q[1],""); var full:float={"bolt":Arms.BOLT_T,"load":Arms.LOAD_T,"axe":0.72}.get(q[1],0.0); p.arms.ejected=true; p.swing_hit=true
+			if q[1]=="axe" and int(q[2])==0: p.act_kind=""
+			if q[1]=="item": p.bag[0]={"id":q[2],"n":1}; p.bag_changed(); p.show_weapon()
+			w.hud.visible=q[1]=="scope"; if q[1]=="scope": p.aim=1.0; Input.action_press("aim"); w.hud.close()
+			for i in 40: p.busy=maxf(full-tt,0.001) if p.act_kind!="" else 0.0; var ak:=p.act_kind; p._view(0.02 if i<39 else 0.0001); p.act_kind=ak
 		elif n.begins_with("fp"):
 			w.wx.hour=11.0; w.wx.storm=0; p.vmr.visible=true; p.position=w.ter.at(9,33,0.1); p.yaw=0.62; p.pitch=-0.02; p.cam.current=true; p.wpn=2 if n=="fp2" else 1; p.show_weapon(); p.set_physics_process(true)
 			if n=="fp3": Input.action_press("aim")
@@ -148,6 +167,8 @@ func _torch(p:Player)->void: p.position=get_viewport().get_camera_3d().global_po
 func _ort(n:String,c:Camera3D,p:Player)->void:
 	var w:=World; var O:=w.orte; var q:=O.pos
 	match n:
+		"o_hut": _cam(c,p,Vector3(0.6,w.ter.pad_y.cabin+1.85,21.6),Vector3(2.4,w.ter.pad_y.cabin+0.9,19.6))
+		"o_hut2": _cam(c,p,Vector3(0.6,w.ter.pad_y.cabin+1.85,20.4),Vector3(0.6,w.ter.pad_y.cabin+1.4,17.6))
 		"o_tower": _cam(c,p,q.tower+Vector3(11,2.2,13),q.tower+Vector3(0,4.4,0))
 		"o_tower2": _cam(c,p,q.tower+Vector3(0.6,Orte.TOP+1.7,1.2),q.tower+Vector3(-3.5,Orte.TOP+0.9,-6))
 		"o_mill": _cam(c,p,q.mill+Vector3(7,2.6,12.5),q.mill+Vector3(-0.5,1.6,0))

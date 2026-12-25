@@ -41,6 +41,21 @@ static func stone(k:int)->ArrayMesh:
 			for n in ix: t.set_uv(uv[n]); t.add_vertex(vs[n])
 			t.generate_normals(); t.index(); _stones.append(t.commit())
 	return _stones[k]
+## Gescannter Gegenstand (Ursprung unten Mitte). snow: steht draussen
+static var _props:={}
+static func prop_mesh(n:String)->Mesh:
+	if _props.is_empty():
+		var s:Node=load("res://assets/models/props.glb").instantiate()
+		for c in s.find_children("K_*","MeshInstance3D",true,false): _props[String(c.name).trim_prefix("K_")]=(c as MeshInstance3D).mesh
+		s.free()
+	return _props[n]
+func prop(n:String,pos:Vector3,ry:=0.0,snow:=false,solid_:=true,k:=1.0,tilt:=Vector3.ZERO)->Geo:
+	return prop_x(n,Transform3D(Basis.from_euler(Vector3(tilt.x,ry,tilt.z)).scaled(Vector3.ONE*k),pos),snow,solid_)
+func prop_x(n:String,x:Transform3D,snow:=false,solid_:=true)->Geo:
+	var m:=prop_mesh(n)
+	for i in m.get_surface_count(): st(m.surface_get_material(i).resource_name.replace("ph:","phs:") if snow else m.surface_get_material(i).resource_name).append_from(m,i,x)
+	if solid_: var a:=m.get_aabb(); shapes.append([a.size*x.basis.get_scale(),Transform3D(x.basis.orthonormalized(),x*a.get_center())])
+	return self
 func solid(pos:Vector3,size:Vector3,rot:=Vector3.ZERO)->Geo:
 	shapes.append([size,Transform3D(Basis.from_euler(rot),pos)]); return self
 ## Bretterflaeche: Ebene w x h, Bretter senkrecht (vert) oder waagerecht, Loch optional (Rect2 in lokalen Koordinaten, Ursprung Mitte unten)

@@ -155,7 +155,7 @@ func _tower()->void:
 	_act("tower",Vector3(0.9,2.2,0.7),o+Vector3(0,1.1,2.7),func()->String: return "Hochklettern",func()->void: World.local.climb(top)); _act("tower",Vector3(0.9,1.2,0.5),o+Vector3(0,TOP+0.7,1.55),func()->String: return "Hinunterklettern",func()->void: World.local.climb(foot))
 	_act("tower",Vector3(1.6,0.9,0.5),o+Vector3(0,TOP+0.9,-1.45),func()->String: return "Das Tal absuchen",func()->void: World.c_orte.rpc_id(1,"look"),2.5); g.cyl("darksteel",o+Vector3(0.25,TOP+1.12,-1.5),0.035,0.05,0.34,Vector3(PI/2,0,0)); g.cyl("darksteel",o+Vector3(0.35,TOP+1.12,-1.5),0.035,0.05,0.34,Vector3(PI/2,0,0))
 	g.box("planks_in",o+Vector3(-1.2,TOP+0.72,-0.6),Vector3(0.6,0.05,0.9)); g.box("beam",o+Vector3(-1.2,TOP+0.36,-0.6),Vector3(0.1,0.7,0.1),Vector3.ZERO,false); _note("tower",g,o+Vector3(-1.15,TOP+0.752,-0.6),0.4)
-	_spot("tower",o+Vector3(1.15,TOP+0.07,-0.2),-PI/2,"boxi","mil"); _lamp("tower",o+Vector3(-1.2,TOP+1.9,-1.2),0.8,6.0); g.cyl("lamp_warm",o+Vector3(-1.2,TOP+1.95,-1.2),0.04,0.04,0.11); n.add_child(g.body())
+	_spot("tower",o+Vector3(1.15,TOP+0.07,-0.2),-PI/2,"boxi","mil"); _lamp("tower",o+Vector3(-1.2,TOP+1.9,-1.2),0.8,6.0); g.cyl("lamp_warm",o+Vector3(-1.2,TOP+1.95,-1.2),0.04,0.04,0.11); g.prop("stool",o+Vector3(-0.6,TOP+0.03,-0.5),0.4); g.prop("binoc",o+Vector3(-1.22,TOP+0.745,-0.25),0.8,false,false); g.prop("cans",o+Vector3(-1.3,TOP+0.745,-0.9),0.4,false,false); n.add_child(g.body())
 func _beam(g:Geo,a:Vector3,b:Vector3,w:float,m:="beam")->void:
 	var d:=b-a; var up:=Vector3.UP if absf(d.normalized().y)<0.95 else Vector3.RIGHT; g.box(m,(a+b)/2,Vector3(w,w,d.length()),Basis.looking_at(d.normalized(),up).get_euler(),w>0.15)
 ## Stufen vor einem Sockel ab z nach vorn; begehbar ist eine glatte Schraege darunter
@@ -184,7 +184,8 @@ func _mill()->void:
 	_act("mill",Vector3(1.4,1.1,1.1),x*Vector3(1.6,0.6,-1.3),func()->String: return "Säge anwerfen (24 Holz, sehr laut)" if state.saw!=World.day else "Säge: Tank leer bis morgen",func()->void: World.c_orte.rpc_id(1,"saw"),1.5)
 	h.box("planks_in",Vector3(-3.8,0.45,-2.4),Vector3(1.6,0.9,0.7)); _note("mill",h,Vector3(-3.6,0.905,-2.35),0.3)
 	_spot("mill",x*Vector3(-4.2,0.05,1.7),ry+PI/2,"box","wood"); _spot("mill",x*Vector3(4.2,0.05,1.2),ry-PI/2,"box","scrap"); _spot("mill",x*Vector3(-2.2,0.05,-2.55),ry,"box","food")
-	for k in [Vector3(4.2,0.05,2.4)]: Places.barrel(h,k)
+	for k in [Vector3(4.2,0.05,2.4)]: Places.barrel(h,k,"rust",false)
+	h.prop("vice",Vector3(-4.35,0.90,-2.3),0.3,false,false); h.prop("saw",Vector3(-3.0,0.98,-2.2),1.3,false,false,1.0,Vector3(0,0,PI/2)); h.prop("toolbox",Vector3(-3.9,0.90,-2.55),0.1,false,false); h.prop("ladder",Vector3(4.35,0.05,0.0),PI/2,false,true,1.35); h.prop("jerrycan",Vector3(2.5,0.05,-0.75),0.7); h.prop("handtruck",Vector3(-4.5,0.05,0.2),PI/2+0.2); h.prop("spade",Vector3(-1.0,0.05,-2.93),0.0,false,false,1.1); h.prop("lamp",Vector3(0,3.45,0.4),0.0,false,false,0.9)
 	var g:=Geo.new(); Places.merge(g,h,x); n.add_child(g.body()); _lamp("mill",x*Vector3(-3.8,2.6,-2.2),0.9,7.0)
 func _plane()->void:
 	var c:=World.story.flat(WANT.plane,14.0,6.0) as Vector2; World.story.clear_trees(c,12.0); var n:=_root("plane"); var o:=ter.at(c.x,c.y); pos.plane=o; var h:=Geo.new(81); var ry:=0.9
@@ -206,7 +207,8 @@ func _plane()->void:
 	var r:=RandomNumberGenerator.new(); r.seed=12
 	for i in 16: var p:=ter.at(c.x+r.randf_range(-9,9),c.y+r.randf_range(-8,9),0.05); h.box(["steel","darksteel","green"][i%3],p,Vector3(r.randf_range(0.2,0.9),0.05,r.randf_range(0.2,0.6)),Vector3(r.randf_range(-.6,.6),r.randf()*3,r.randf_range(-.6,.6)),false)
 	for i in 5: h.blob("snowroof",f*Vector3(r.randf_range(-1.9,1.9),-0.85,r.randf_range(-5,3)),Vector3(2.0,0.8,1.8))
-	var g:=Geo.new(); Places.merge(g,h,Transform3D()); _note("plane",g,f*Vector3(0.35,-0.73,-2.6),ry); n.add_child(g.body())
+	var g:=Geo.new(); Places.merge(g,h,Transform3D()); for w in [["suitcase",-3.2,3.4,0.4,0.06,1.3],["suitcase",2.8,-2.6,2.0,0.0,0.1],["carton",-4.2,1.6,0.8,-0.04,0.0],["carton",4.4,2.9,2.6,-0.08,0.3],["lifejacket",-1.6,4.6,0.5,0.06,-1.45],["lifejacket",5.8,5.2,1.9,0.06,1.5],["medbox",-3.4,-1.4,0.9,0.0,0.05],["jerrycan",3.6,-0.8,0.3,0.08,1.45],["crate_mil",-5.4,3.4,0.7,-0.08,0.08]]: g.prop(w[0],ter.at(c.x+w[1],c.y+w[2],w[4]),w[3],true,w[0]=="crate_mil",1.0,Vector3(w[5],0,0))
+	_note("plane",g,f*Vector3(0.35,-0.73,-2.6),ry); n.add_child(g.body())
 	_spot("plane",f*Vector3(0,-0.72,-1.4),ry+PI/2,"boxi","air"); _spot("plane",ter.at(c.x-2.5,c.y+5.5),0.6,"box","air"); _spot("plane",ter.at(c.x+7.5,c.y+3.0),2.2,"sack","mil")
 func _chapel()->void:
 	var c:=World.story.flat(WANT.chapel,14.0,4.5) as Vector2; World.story.clear_trees(c,9.0); var n:=_root("chapel"); var ry:=2.4; var y:=_top(c,Vector2(2.9,4.6),ry)+0.15; var x:=Transform3D(Basis(Vector3.UP,ry),Vector3(c.x,y,c.y)); pos.chapel=x.origin; var h:=Geo.new(91); var W:=5.2; var D:=8.0; var H:=3.0
@@ -236,6 +238,7 @@ func _chapel()->void:
 		_act("chapel",Vector3(0.45,1.5,0.45),x*(p+Vector3(0,0.85,0)),func()->String: return "" if state.crypt else ("Kerze löschen" if (state.candles>>i)&1 else "Kerze anzünden"),func()->void: World.c_orte.rpc_id(1,"candle",i))
 	_note("chapel",h,Vector3(1.45,0.485,1.05),0.3)
 	_spot("chapel",x*Vector3(0,0.03,-2.9),ry,"boxi","crypt"); _spot("chapel",x*Vector3(-1.9,0.03,-3.3),ry,"boxi","cloth")
+	h.prop("cabinet",Vector3(1.7,0.0,-3.5),0.0); h.prop("oillamp",Vector3(1.45,1.18,-3.5),0.0,false,false,0.7); h.prop("bucket",Vector3(-2.1,0,3.3),0.5)
 	# Friedhof
 	var rr:=RandomNumberGenerator.new(); rr.seed=5
 	for i in 9:
@@ -271,7 +274,7 @@ func _mine()->void:
 	# Schacht mit Leiter, Haspel
 	h.box("black",Vector3(0,0.012,-0.8),Vector3(1.7,0.02,1.7),Vector3.ZERO,false); for s in [-1.0,1.0]: h.box("rust",Vector3(s*0.95,0.5,-0.8),Vector3(0.08,1.0,1.9)); h.box("beam",Vector3(s*0.26,0.75,-1.45),Vector3(0.07,1.6,0.07),Vector3.ZERO,false)
 	h.box("rust",Vector3(0,0.5,-1.75),Vector3(1.9,1.0,0.08)); for i in 5: h.box("beam",Vector3(0,0.15+i*0.3,-1.45),Vector3(0.5,0.05,0.05),Vector3.ZERO,false)
-	h.box("green",Vector3(-2.2,0.55,-2.2),Vector3(1.2,1.1,1.0)); h.cyl("darksteel",Vector3(-2.2,1.0,-1.5),0.32,0.32,0.8,Vector3(0,0,PI/2),false,18); Places.crate(h,Vector3(2.2,0,-2.3),0.8,0.3); h.box("planks_in",Vector3(2.4,0.8,0.6),Vector3(0.7,0.06,1.3)); h.box("beam",Vector3(2.4,0.4,0.6),Vector3(0.5,0.8,0.1),Vector3.ZERO,false)
+	h.box("green",Vector3(-2.2,0.55,-2.2),Vector3(1.2,1.1,1.0)); h.cyl("darksteel",Vector3(-2.2,1.0,-1.5),0.32,0.32,0.8,Vector3(0,0,PI/2),false,18); Places.crate(h,Vector3(2.2,0,-2.3),0.8,0.3,false); h.prop("gasmask",Vector3(2.88,0.62,-1.0),-PI/2,false,false); h.prop("jerrycan",Vector3(-1.3,0,-2.6),0.2); h.prop("cask",Vector3(-2.4,0,-0.6),0.0); h.prop("torch6v",Vector3(2.4,0.83,1.05),0.8,false,false); h.prop("spade",Vector3(1.35,0,-2.88),0.0,false,false,1.1); h.box("planks_in",Vector3(2.4,0.8,0.6),Vector3(0.7,0.06,1.3)); h.box("beam",Vector3(2.4,0.4,0.6),Vector3(0.5,0.8,0.1),Vector3.ZERO,false)
 	for i in 9: h.blob("rock",Vector3(-6.0+1.3*cos(i*2.4)*(i%3)*0.6,-0.7+0.28*(i%4),1.5+1.2*sin(i*2.4)*(i%3)*0.6),Vector3(1.9-0.1*i,1.5,1.7),i*1.3)
 	h.blob("snowroof",Vector3(-6.0,-0.75,1.5),Vector3(5.2,1.2,4.8),0.4); h.solid(Vector3(-6.0,-0.6,1.5),Vector3(3.0,1.6,2.8)); h.box("rust",Vector3(4.4,-0.55,2.6),Vector3(1.0,0.7,1.6),Vector3(0.2,0.6,0.3))
 	_note("mine",h,Vector3(2.35,0.84,0.5),0.3); _lamp("mine",x*Vector3(1.8,2.3,-1.4),0.9,6.5); var g:=Geo.new(); Places.merge(g,h,x); n.add_child(g.body()); _spot("mine",x*Vector3(-2.3,0.02,1.7),ry+PI/2,"box","food")
@@ -290,6 +293,7 @@ func _post()->void:
 	for e in [[7.4,0.0,1.1],[9.4,2.2,0.8]]: var b:=Basis(Vector3.UP,e[1]); h.cyl("corr",m+Vector3(0,e[0],0)+b*Vector3(0,0,0.55),e[2]*0.25,e[2],e[2]*0.38,(b*Basis(Vector3.RIGHT,PI/2)).get_euler(),false,22); h.cyl("darksteel",m+Vector3(0,e[0],0)+b*Vector3(0,0,0.95),0.03,0.03,0.8,(b*Basis(Vector3.RIGHT,PI/2)).get_euler())
 	for k in 3: var a:=TAU*k/3+0.5; _beam(h,m+Vector3(0,9.6,0),m+Vector3(cos(a)*4.6,-0.4,sin(a)*4.6),0.018,"darksteel")
 	h.solid(m+Vector3(0,1.5,0),Vector3(0.9,3.0,0.9)); h.cyl("lamp_red",m+Vector3(0,10.7,0),0.07,0.07,0.14)
+	h.prop("stool",Vector3(0.95,0.0,-1.45),0.4); h.prop("rack",Vector3(-1.45,0.0,1.2),PI/2,false,true,0.95); h.prop("carton",Vector3(-1.45,0.62,1.2),1.4,false,false,0.8); h.prop("jerrycan",Vector3(-1.5,0,-1.6),0.3)
 	_note("post",h,Vector3(1.4,0.98,-0.8),0.3); for a in acts.post.get_children(): a.position=x*a.position
 	var g:=Geo.new(); Places.merge(g,h,x); n.add_child(g.body()); _lamp("post",x*Vector3(-1.2,2.1,-1.0),0.7,5.0)
 	post=Post.new(); n.add_child(post); post.setup(self,x*Vector3(0,0.15,1.0)); _act("post",Vector3(1.3,0.7,1.3),x*Vector3(0,0.3,-0.7),func()->String: return "Durch die Luke steigen",func()->void: post.enter(true),0.6)
@@ -309,6 +313,7 @@ func _bus()->void:
 		if s<0 and i==4: continue
 		var z:=-3.6+i*1.25; h.box("cloth",Vector3(s*0.72,0.48,z),Vector3(0.82,0.12,0.45)); h.box("cloth",Vector3(s*0.72,0.85,z-0.24),Vector3(0.82,0.72,0.09),Vector3(-0.1,0,0),false); h.box("darksteel",Vector3(s*0.72,0.25,z),Vector3(0.6,0.35,0.06),Vector3.ZERO,false)
 	h.box("cloth",Vector3(0.62,0.50,3.2),Vector3(0.6,0.12,0.5)); h.box("darksteel",Vector3(0.62,0.95,4.0),Vector3(0.9,0.5,0.3)); h.cyl("black",Vector3(0.62,1.22,3.72),0.21,0.21,0.03,Vector3(1.0,0,0),false,20)
+	h.prop("suitcase",Vector3(0.75,1.06,-3.6),0.1,false,false,0.8); h.prop("suitcase",Vector3(-0.75,0.55,0.15),1.4,false,false,0.8); h.prop("carton",Vector3(-0.72,0.55,-2.35),0.4,false,false,0.8)
 	# Trittstufe zur offenen Tuer vorne links
 	h.box("snowroof",Vector3(-1.75,-0.35,3.45),Vector3(1.1,0.34,1.5)); h.solid(Vector3(-2.3,-0.55,3.45),Vector3(1.0,0.34,1.5))
 	h.blob("snowroof",Vector3(1.6,-0.5,-1.5),Vector3(1.6,1.3,6.5)); h.blob("snowroof",Vector3(0.2,-0.5,5.1),Vector3(3.0,1.2,1.6)); h.blob("snowroof",Vector3(-1.6,-0.6,-3.2),Vector3(1.4,1.1,3.4))
