@@ -74,6 +74,8 @@ func run()->void:
 	if part=="post": await _post()
 	if part=="jobs": await _jobs()
 	if part=="dog": await _dog()
+	if part=="dawn": await _dawn()
+	if part=="ringkampf": await _ringkampf()
 	if part=="old":
 		# Spielstand aus 0.2 (Mengen statt Faecher, Truhen als Mengenliste)
 		ok(p.count("rifle")==1 and p.count("axe")==1 and p.in_hand()=="rifle","Waffen nach Umstellung da"); ok(p.count("wood")>0 and p.count("ammo")>0,"Vorräte übernommen: %s"%Bag.totals(p.bag)); ok(p.cloth.body==3,"Parka noch an"); ok(w.structs.values().any(func(x:Structure)->bool: return x.type=="chest" and Bag.count(x.items,"scrap")==4),"Truheninhalt übernommen"); ok(w.looted.has(0) and w.box_empty("l0"),"Geöffnetes Schließfach bleibt leer")
@@ -340,7 +342,7 @@ func _bal()->void:
 ## Ein Bild lang zielen, ausweichen, schiessen
 func _aim_bot(w:Node3D,dt:float,sight:float,skill:float,melee:bool)->void:
 	var best:Enemy=null; var bd:=sight
-	for e in w.enemies.values(): if not e.dead and e.position.distance_to(p.position)<bd: bd=e.position.distance_to(p.position); best=e
+	for e in w.enemies.values(): if not e.dead and e.kind!="heim" and e.position.distance_to(p.position)<bd: bd=e.position.distance_to(p.position); best=e
 	if best==null: return
 	var o:=p.cam.global_position; var tp:=best.global_position+Vector3(0,1.2 if best.kind!="wolf" else 0.6,0); var v:=tp-o; p.yaw=lerp_angle(p.yaw,atan2(-v.x,-v.z),minf(1,dt*7)); p.pitch=lerpf(p.pitch,atan2(v.y,Vector2(v.x,v.z).length()),minf(1,dt*7))
 	if p.hp<45 and p.count("bandage")>0 and bd>6: p.heal()
@@ -581,3 +583,30 @@ func _dog()->void:
 	P.spawn_grace=0; P.hp=1; P.damage(5); await wait(0.2); ok(P.downed,"Am Boden"); await wait(3.0); ok(not P.downed and P.hp>=30 and P.position.distance_to(w.ter.at(-6,44))<8.0,"Buran holt einen hoch"); P.hp=1; P.damage(5); await wait(3.2); ok(P.downed,"Nur einmal am Tag"); await wait(1.5)
 	D.st().dug=0; w.wx.hour=9.0; w.day=3; P.position=D.b.position+Vector3(0,0.3,2); await wait(0.5); ok(D.st().dug==3,"Buddelt morgens etwas aus")
 	w.save_game(); ok(Game.read_save(Game.save_path()).story.dog.st==1,"Im Spielstand"); S.trip._next_winter(); await wait(0.4); ok(D.mine() and D.b!=null,"Bleibt im nächsten Winter dabei")
+
+## Vierter Winter: Trichter tragen, Tonfolge, Gegenton halten
+func _dawn()->void:
+	var w:Node3D=World; var S:Story=w.story; var D:Dawn=S.dawn; var P:Player=w.players[1]; ok(not D.on() and D.done(),"Im ersten Winter nicht")
+	S.state.winter=2; S.trip._next_winter(); await wait(0.4); ok(D.on() and not S.heart.on() and not S.rescue.on(),"Vierter Winter"); S.state.erase("dn"); S.set_state(S.state); ok(D.st().st==0,"Alter Stand ohne Kapitel lädt"); w.c_story("radio"); w.pz.powered=true; w.c_story("radio"); await wait(0.3); ok(D.horn!=null and D.goals().size()==1 and D.marks().size()==1,"Schalltrichter liegt am Wrack")
+	P.spawn_grace=9999; P.position=D.horn.position+Vector3(0,0.4,2.2); await wait(0.5); ok(_near(D.act),"Trichter erreichbar"); w.c_story("altar"); ok(D.st().horn==0,"Ohne Trichter kein Aufstellen"); w.c_story("horn"); await wait(0.6); ok(D.carries(1) and D.horn.position.distance_to(P.position)<1.6,"Wird getragen")
+	P.attack(); await wait(0.3); ok(D.st().horn==0 and D.horn.position.distance_to(P.position)<1.2,"Lässt sich absetzen"); w.c_story("horn"); await wait(0.1)
+	var o:=D.ring(); P.position=o+Vector3(0,0.3,2.2); await wait(0.4); var n:=0
+	for a in S.acts.get_children(): if a is Act and a.position.distance_to(o)<6.0 and a.label.call()!="": n+=1; ok(_near(a),"Erreichbar: "+a.label.call())
+	w.c_story("altar"); await wait(0.3); ok(D.st().horn==2,"Aufgestellt"); for a in S.acts.get_children(): if a is Act and a.position.distance_to(o)<6.0 and a.label.call().contains("Stein"): n+=1; ok(_near(a),"Erreichbar: "+a.label.call())
+	ok(n==7,"Altar und fünf Klangsteine (%d)"%n); w.c_story("altar"); await wait(0.1); print("INFO Folge ",D.seq); ok(D.seq.size()==4 and D.play_q.size()==4,"Vier Töne"); w.c_story("stone",(D.seq[0]+1)%5); ok(D.seq.is_empty(),"Falscher Ton bricht ab")
+	for r in 2: w.c_story("altar"); for k in D.seq.duplicate(): w.c_story("stone",k)
+	ok(D.st().seq==2,"Beide Folgen nachgespielt")
+	w.wx.hour=19.0; w.c_story("altar"); await wait(3.6); ok(D.sings() and w.enemies.values().any(func(e:Enemy)->bool: return e.kind=="heim"),"Der erste Heimkehrer kommt"); ok(w.alive()==0,"Zählt nicht als Gegner"); var e:Enemy=w.enemies.values()[0]; var d0:=e.position.distance_to(o); await wait(3.0); ok(e.position.distance_to(o)<d0-3.0,"Geht auf den Kreis zu (%.1f, %.1f)"%[d0,e.position.distance_to(o)])
+	var ei:=e.id; e.position=w.ter.at(o.x+6.2,o.z+1); await wait(1.5); ok(D.st().free==1 and not w.enemies.has(ei),"Im Kreis ist er frei"); D.home_t=0; await wait(0.3); e=w.enemies.values()[-1]; ok(e.kind=="heim","Der Nächste"); e.take(999,Vector3.ZERO,1); await wait(0.2); ok(D.st().lost==1,"Schüsse auf Heimkehrer zählen")
+	var f:Enemy=w.spawn_enemy(w.ter.at(o.x+3,o.z+2),Vector3.ZERO,"brute"); f.set_physics_process(false); D.st().pow=5.0; await wait(1.4); ok(D.st().st==0,"Gegner im Kreis brechen den Ton ab"); w.s_egone(f.id); w.c_story("altar"); await wait(0.2); ok(D.sings() and D.st().free==0,"Neuer Versuch"); D.home_t=0; await wait(0.3)
+	var c0:int=S.state.coins; D.st().t=0.1; await wait(0.4); ok(D.freed() and S.state.coins>=c0+3 and D.done(),"Geschafft, %d frei"%D.st().free); ok(not w.enemies.values().any(func(x:Enemy)->bool: return x.kind=="heim" and not x.dead),"Alle sind heimgegangen")
+	S.state.running=true; w.c_story("radio"); ok(S.state.heard==3,"NORDSTERN weiß Bescheid"); S.trip._next_winter(); await wait(0.3); ok(S.rescue.on() and not D.on(),"Danach beginnt der Kreis von vorn")
+## Messung: Gegenton halten (--part=ringkampf --story --skill= --lvl= --day=seed)
+func _ringkampf()->void:
+	World.lvl=int(Game.args.get("lvl","1")); var w:=World; var S:Story=w.story; var D:Dawn=S.dawn; var skill:=float(Game.args.get("skill","0.5")); seed(int(Game.args.get("day","1"))); S.state.winter=3; S.state.heard=2; w.pz.powered=true; w.day=20; w.wx.hour=19.0; w.storm_in=9999; S.push("",null); D.st().horn=2; D.st().seq=2
+	var o:=D.ring(); p=w.local; p.bag=Player.start_bag(); p.put("ammo",120); p.select(0); p.mag=5; p.hp=100; p.position=o+Vector3(0,0.4,2.0); w.c_story("altar"); var t:=0.0; var downs:=0; var low:=100.0
+	while t<200 and D.sings():
+		await get_tree().physics_frame; var dt:=get_physics_process_delta_time(); t+=dt; p.body=37; p.wet=0; low=minf(low,D.st().pow)
+		if p.downed: downs+=1; p.downed=false; p.hp=70; p.spawn_grace=4; p.position=o+Vector3(0,0.4,2.0)
+		w.wx.hour=19.0; _aim_bot(w,dt,45.0,skill,false)
+	Input.action_release("back"); print("INFO Gegenton Stufe %d: %s nach %d s, frei %d, getroffen %d, Kraft mindestens %d, am Boden %d, Schuss %d"%[w.lvl,"geschafft" if D.freed() else "abgebrochen",t,D.st().free,D.st().lost,low,downs,120-p.count("ammo")])

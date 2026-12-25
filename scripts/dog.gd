@@ -68,7 +68,7 @@ func tick(d:float)->void:
 	# Beute: was nah am Rudelfuehrer ist, ausser den Riesen
 	if prey==null or not is_instance_valid(prey) or prey.dead or prey.sleep or prey.position.distance_to(o)>14.0:
 		prey=null; var bd:=9.0
-		for e:Enemy in World.enemies.values(): if not e.dead and not e.sleep and not e.big and e.kind!="ren" and e.position.distance_to(b.position)<bd: bd=e.position.distance_to(b.position); prey=e
+		for e:Enemy in World.enemies.values(): if not e.dead and not e.sleep and not e.big and not e.kind in ["ren","heim"] and e.position.distance_to(b.position)<bd: bd=e.position.distance_to(b.position); prey=e
 	if prey:
 		v=prey.position-b.position; v.y=0; var l:=v.length(); v=v.normalized()*6.4 if l>1.5 else Vector3.ZERO
 		if l<2.0 and bite_t<=0: bite_t=1.3; prey.take(26.0 if s.fed==World.day else 15.0,(prey.position-b.position).normalized(),int(s.who) if p else 1); World.s_dog.rpc(b.position,1)
@@ -86,7 +86,7 @@ func tick(d:float)->void:
 	if s.dug!=World.day and World.wx.hour>8.5 and World.wx.hour<12.0 and p and World.day>1: _dig()
 func _warn()->void:
 	for e:Enemy in World.enemies.values():
-		if e.dead or e.kind=="ren" or known.has(e.id) or Orte.deep(e.position): continue
+		if e.dead or e.kind in ["ren","heim"] or known.has(e.id) or Orte.deep(e.position): continue
 		var l:=e.position.distance_to(b.position); if l>(15.0 if e.sleep else 36.0) or (e.sleep and e.kind!="lurk"): continue
 		for x:Enemy in World.enemies.values(): if x.position.distance_to(e.position)<14.0: known[x.id]=45.0
 		warn_t=9.0; var q:=e.position-b.position; S.push("dogwarn",[e.position,int(round(atan2(q.z,q.x)/(TAU/8)))]); return

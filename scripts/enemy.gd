@@ -10,6 +10,7 @@ const KINDS:={
 	"brute":{"name":"Koloss","hp":700.0,"walk":2.3,"dmg":38.0,"reach":3.0,"smash":130.0},
 	"singer":{"name":"Der Sänger","hp":750.0,"walk":2.1,"dmg":42.0,"reach":3.3,"smash":160.0},	## Endgegner im dritten Winter, siehe heart.gd
 	"lurk":{"name":"Lauerer","hp":75.0,"walk":4.3,"dmg":21.0,"reach":2.0,"smash":18.0},	## wartet im Schnee vergraben
+	"heim":{"name":"Heimkehrer","hp":40.0,"walk":1.7,"dmg":0.0,"reach":0.0,"smash":0.0},	## friedlich, geht zum Gegenton, siehe dawn.gd
 	"ren":{"name":"Rentier","hp":95.0,"walk":7.4,"dmg":0.0,"reach":0.0,"smash":0.0}}	## Wild: greift nie an, flieht vor Laerm und Bewegung
 const SCREAM_R:=22.0
 var kind:="husk"
@@ -66,6 +67,7 @@ func _ready()->void:
 	if kind=="singer": _look_singer(h)
 	elif kind=="howler": _look_howler(h)
 	elif kind=="lurk": _look_lurk(h)
+	elif kind=="heim": glow=OmniLight3D.new(); glow.light_color=Color(1.0,0.72,0.38); glow.light_energy=1.1; glow.omni_range=4.5; glow.position=Vector3(0,1.3,-0.35); add_child(glow); var em:=StandardMaterial3D.new(); em.albedo_color=Color(1.0,0.8,0.5); em.emission_enabled=true; em.emission=Color(1.0,0.66,0.30); em.emission_energy_multiplier=1.6; h.part("Eyes").material_override=em
 static func ice()->StandardMaterial3D:
 	if ice_m==null: ice_m=StandardMaterial3D.new(); ice_m.albedo_color=Color(0.42,0.58,0.68,0.88); ice_m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA; ice_m.roughness=0.12; ice_m.metallic_specular=0.9; ice_m.emission_enabled=true; ice_m.emission=Color(0.10,0.24,0.32); ice_m.emission_energy_multiplier=0.45
 	return ice_m
@@ -123,6 +125,7 @@ func _physics_process(d:float)->void:
 	if sleep:
 		velocity=Vector3.ZERO; if kind=="lurk": _ambush(d)
 		return
+	if kind=="heim": _go_home(d); return
 	if daze>0: velocity=Vector3(0,velocity.y-14*d,0); state=2 if tgt else 1; move_and_slide(); return
 	root_t-=d; fire_t-=d
 	if fire_t<=0: fire_t=0.3; fear=World.fire_near(position+Vector3(0,0.5,0),8.5) if kind=="wolf" else Vector3.ZERO
@@ -174,6 +177,12 @@ func _physics_process(d:float)->void:
 		stuck=maxf(0,stuck-d*2)
 	if stuck>1.2: side=-signf(side) if side!=0 else (1.0 if randf()<0.5 else -1.0); stuck=0.0; think=0; detour=randf_range(1.2,2.8)	# laenger zur selben Seite ausweichen, sonst zappelt er am Hindernis
 	if not Orte.deep(position) and position.y<World.ter.height(position.x,position.z)-1.0: position.y=World.ter.height(position.x,position.z)+0.1
+## Heimkehrer: gehen langsam zum Steinkreis und tun niemandem etwas
+func _go_home(d:float)->void:
+	var g:=World.story.dawn.ring(); var v:=g-position; v.y=0; if v.length()<5.4: World.story.dawn.home(self); return
+	var dir:=_avoid(v.normalized(),d); velocity=Vector3(dir.x*def.walk,(velocity.y-14*d) if not is_on_floor() else 0.0,dir.z*def.walk); rotation.y=lerp_angle(rotation.y,atan2(-v.x,-v.z),minf(1,d*4))
+	if is_on_floor() and test_move(global_transform,dir*0.15) and not test_move(global_transform.translated(Vector3(0,0.4,0)),dir*0.3): position.y+=0.4
+	move_and_slide(); if position.y<World.ter.height(position.x,position.z)-0.5: position.y=World.ter.height(position.x,position.z)+0.1
 ## Lauerer: bricht hervor, wenn jemand nah kommt. Wer langsam geht, kommt dichter heran
 func _ambush(d:float)->void:
 	think-=d; if think>0: return
@@ -311,7 +320,7 @@ func die(anim:=true)->void:
 func looted()->void: if corpse: corpse.queue_free(); corpse=null
 var one:=0.0
 var detour:=0.0
-const PITCH:={"husk":1.0,"wolf":1.5,"howler":1.25,"brute":0.55,"singer":0.42,"lurk":1.2}
+const PITCH:={"husk":1.0,"wolf":1.5,"howler":1.25,"brute":0.55,"singer":0.42,"lurk":1.2,"heim":1.0}
 func anim(n:String)->void:
 	if n=="!inhale": one=2.2; hum.play("z_idle"); Sfx.at("growl1",position+Vector3(0,1.7,0),2,50,0.6); if glow: create_tween().tween_property(glow,"light_energy",5.0,1.2); create_tween().tween_property(glow,"light_energy",0.35,0.8).set_delay(1.5)
 	if n=="!inhale": return
@@ -338,7 +347,7 @@ func _process(d:float)->void:
 	if not multiplayer.is_server(): position=position.lerp(net_pos,minf(1,d*9)); rotation.y=lerp_angle(rotation.y,net_yaw,minf(1,d*9))
 	if sleep: hum.play("z_idle",0.02); return
 	melt-=d; if daze>0: daze-=d; if daze<=0 and glow: glow.light_color=Color(0.45,0.8,1.0)
-	one-=d; vo-=d; if vo<=0 and kind!="ren": vo=randf_range(5,14); Sfx.at("growl%d"%(randi()%3),position+Vector3(0,1.6,0),-5,26 if not big else 50,randf_range(0.8,1.15)*PITCH[kind])
+	one-=d; vo-=d; if vo<=0 and not kind in ["ren","heim"]: vo=randf_range(5,14); Sfx.at("growl%d"%(randi()%3),position+Vector3(0,1.6,0),-5,26 if not big else 50,randf_range(0.8,1.15)*PITCH[kind])
 	var v:=(position-_lp).length()/maxf(d,0.001); _lp=position; spd=lerpf(spd,v,minf(1,d*6))
 	if one<=0:
 		if spd<0.25: hum.play("z_idle")

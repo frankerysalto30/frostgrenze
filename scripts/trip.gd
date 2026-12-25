@@ -278,7 +278,7 @@ func event(ev:String,a:Variant)->void:
 		"free": hud.msg("Die Raupe ist frei.",4)
 		"port": Sfx.at("horn",pas.at_.ship,8,320); S.journal.say(PORT_RADIO)
 		"steam": Sfx.at("horn",pas.at_.ship,8,320); S.journal.say(STEAM_RADIO)
-		"end": ending=0.001; S.journal.stats=a; hud.fade(2.0); Sfx.at("horn",pas.at_.ship,8,320); S.journal.say(Heart.END if S.heart.on() else END_RADIO2 if S.rescue.on() and S.rescue.saved()==3 else END_RADIO)
+		"end": ending=0.001; S.journal.stats=a; hud.fade(2.0); Sfx.at("horn",pas.at_.ship,8,320); S.journal.say(Heart.END if S.heart.on() else Dawn.END if S.dawn.on() else END_RADIO2 if S.rescue.on() and S.rescue.saved()==3 else END_RADIO)
 		"home":
 			var p:=World.local; hud.close(); hud.root.visible=true; p.cam.current=true; p.vmr.visible=true; p.position=World.spawn_pos(); p.velocity=Vector3.ZERO; p.hp=100; p.body=37.0; p.downed=false; p.wet=0; seat_was=-1; hud.fade(2.5); hud.msg("Ein neuer Winter. Eure Basis steht noch, und das Funkgerät rauscht wieder.",9)
 ## Schlussbild: Das Schiff legt ab, danach die Uebersicht

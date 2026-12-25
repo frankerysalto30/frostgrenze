@@ -105,6 +105,13 @@ func _story(n:String,c:Camera3D,p:Player)->void:
 			var D:Drop=S.drop; S.state.heard=1; D.start(Vector2(12,42)); S.state.drop.a=0.8; S.state.drop.t={"y_d1":Drop.OUT_T-0.7,"y_d2":Drop.OUT_T+9.5,"y_d3":Drop.fall_time()+9.0}[n]; D.landed=true; var g:=w.ter.at(12,42); if n=="y_d3": D.crate.queue_free(); D.crate=null; D.refresh()
 			_cam(c,p,{"y_d1":w.ter.at(12,2,1.7),"y_d2":w.ter.at(10,20,1.7),"y_d3":w.ter.at(9,35.5,1.7)}[n],{"y_d1":g+Vector3(0,58,0),"y_d2":g+Vector3(0,42,0),"y_d3":g+Vector3(0,1.4,0)}[n],11.5)
 		"y_k1": w.hud.visible=true; p.skill.xp={"lauf":60.0,"schuss":120.0,"axt":9.0,"frost":35.0,"hand":330.0,"holz":17.0}; S.journal.skills()
+		"y_g1","y_g2":
+			var D:Dawn=S.dawn; S.state.winter=3; S.state.heard=2; w.wx.hour=19.0 if n=="y_g1" else 11.0; D.refresh(); D.st().horn=2 if n=="y_g1" else 0; var o:=D.ring()
+			if n=="y_g1":
+				D.st().st=1; D.st().t=100.0
+				for k in 5: var e:=w.spawn_enemy(w.ter.at(o.x-3+k*2.1,o.z-8-(k%2)*2.5),Vector3.ZERO,"heim"); e.set_physics_process(false); e.rotation.y=PI+0.2*k-0.4
+				_cam(c,p,w.ter.at(o.x+1.5,o.z+9.0,1.8),o+Vector3(0,1.2,-2),19.0)
+			else: _cam(c,p,D.start_p()+Vector3(2.4,1.5,3.6),D.start_p()+Vector3(0,0.5,0),11.0)
 		"y_h1","y_h2":
 			w.day=2; S.state.heard=1; S.dog.refresh(); if n=="y_h1": var hp:=S.dog.b.position; S.dog.b.rotation.y=2.2; _cam(c,p,hp+Vector3(2.6,1.1,1.6),hp+Vector3(-0.2,0.35,-0.1),11.0)
 			else:

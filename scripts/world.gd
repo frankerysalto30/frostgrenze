@@ -430,7 +430,7 @@ func _mk_enemy(id:int,p:Vector3,k:="husk")->Enemy: var e:=Enemy.make(id,p,k); e.
 @rpc("authority","call_local","reliable") func e_anim(id:int,n:String)->void: if enemies.has(id) and not enemies[id].dead: enemies[id].anim(n)
 @rpc("authority","call_local","reliable") func e_die(id:int)->void:
 	if not enemies.has(id) or enemies[id].dead: return
-	enemies[id].die(); if is_host(): story.state.kills+=1; story.jobs.hit(enemies[id].kind)
+	enemies[id].die(); if is_host(): story.state.kills+=1; story.jobs.hit(enemies[id].kind); if enemies[id].kind=="heim": story.dawn.hurt_one()
 	if is_host(): get_tree().create_timer(90).timeout.connect(func()->void: if is_host() and enemies.has(id): s_egone.rpc(id))
 @rpc("authority","call_local","reliable") func s_egone(id:int)->void: if enemies.has(id): enemies[id].queue_free(); enemies.erase(id); boxes.erase("e%d"%id); hud.box_changed("e%d"%id)
 @rpc("any_peer","call_local","reliable") func c_hit(id:int,dmg:float,dir:Vector3)->void: if is_host() and enemies.has(id): enemies[id].take(clampf(dmg,0,250),dir,sid())
@@ -441,7 +441,7 @@ func _mk_enemy(id:int,p:Vector3,k:="husk")->Enemy: var e:=Enemy.make(id,p,k); e.
 func alive()->int:
 	var n:=0
 	for e in enemies.values():
-		n+=0 if e.dead or Orte.deep(e.position) or e.sleep or e.kind=="ren" else 1
+		n+=0 if e.dead or Orte.deep(e.position) or e.sleep or e.kind in ["ren","heim"] else 1
 	return n
 func spawn_enemy(p:Vector3,hunt_p:=Vector3.ZERO,k:="husk")->Enemy:
 	p.y=ter.height(p.x,p.z)+0.15; var id:=next_e; s_espawn.rpc(id,p,k); if hunt_p!=Vector3.ZERO: enemies[id].alert(hunt_p,999)
@@ -470,7 +470,7 @@ func _herd()->void:
 		var a:=randf()*TAU; var c:=Vector2(cos(a),sin(a))*randf_range(45,135); if ter.is_ice(c.x,c.y) or not forest.free_spot(c,2.0) or players.values().any(func(q:Player)->bool: return q.position.distance_to(ter.at(c.x,c.y))<65.0): continue
 		spawn_near(ter.at(c.x,c.y),3+randi()%2,false,1.0,9.0,["ren"]); return
 func _wave(t:String,n:int,mix:=[])->void:
-	n+=story.state.get("winter",0); if story.heart.quiet(): n=ceili(n*0.5)
+	n+=story.state.get("winter",0); if story.heart.quiet() or story.dawn.freed(): n=ceili(n*0.5)
 	n=maxi(1,roundi(n*lv().num))
 	var ps:=players.values(); if ps.is_empty(): return
 	# Alle kommen aus einer Richtung, die man vorher hoert
