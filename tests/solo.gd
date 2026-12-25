@@ -75,6 +75,7 @@ func run()->void:
 	if part=="jobs": await _jobs()
 	if part=="dog": await _dog()
 	if part=="dawn": await _dawn()
+	if part=="omen": await _omen()
 	if part=="ringkampf": await _ringkampf()
 	if part=="old":
 		# Spielstand aus 0.2 (Mengen statt Faecher, Truhen als Mengenliste)
@@ -610,3 +611,20 @@ func _ringkampf()->void:
 		if p.downed: downs+=1; p.downed=false; p.hp=70; p.spawn_grace=4; p.position=o+Vector3(0,0.4,2.0)
 		w.wx.hour=19.0; _aim_bot(w,dt,45.0,skill,false)
 	Input.action_release("back"); print("INFO Gegenton Stufe %d: %s nach %d s, frei %d, getroffen %d, Kraft mindestens %d, am Boden %d, Schuss %d"%[w.lvl,"geschafft" if D.freed() else "abgebrochen",t,D.st().free,D.st().lost,low,downs,120-p.count("ammo")])
+
+## Zeichen des Winters, Chronik, Errungenschaften
+func _omen()->void:
+	var w:Node3D=World; var S:Story=w.story; var O:Omen=S.omen; var C:Chron=S.chron; var P:Player=w.players[1]; S.state.heard=2; S.push("",null)
+	O.draw(); await wait(0.2); ok(O.open() and O.st().opts.size()==3 and O.goals().size()==1,"Drei Zeichen zur Wahl"); w.c_story("omen","quatsch"); ok(O.open(),"Unbekanntes gilt nicht")
+	S.journal.omen(); await wait(0.2); w.c_story("omen",O.st().opts[1]); await wait(0.2); ok(not O.open() and S.state.omenlast==O.st().k and S.journal.page=="omen","Gewählt: "+O.st().k); var k0:String=O.st().k; w.c_story("omen",O.st().opts[0]); ok(O.st().k==k0,"Gilt endgültig"); w.hud.close()
+	var put:=func(k:String)->void: S.state.omen={"opts":[k],"k":k}
+	put.call("reich"); var a:Enemy=w.spawn_enemy(Vector3(90,0,90),Vector3.ZERO,"husk"); put.call("glas"); var b:Enemy=w.spawn_enemy(Vector3(92,0,90),Vector3.ZERO,"husk"); ok(is_equal_approx(a.hp,b.hp*1.25),"Volle Speicher: zähere Gegner"); a.hp=100; a.take(40,Vector3.ZERO,1); ok(is_equal_approx(a.hp,50.0),"Dünnes Eis: stärkere Treffer")
+	P.hp=100; P.spawn_grace=0; w.s_hurt(8.0,Vector3.ZERO); var h1:=100.0-P.hp; put.call(""); P.hp=100; P.spawn_grace=0; w.s_hurt(8.0,Vector3.ZERO); ok(h1>(100.0-P.hp)*1.2,"… und auch die der Gegner (%.1f, %.1f)"%[h1,100.0-P.hp]); P.spawn_grace=9999
+	ok(w.more({"a":3},1.5).a==5 and w.more({"a":4},0.75).a==3 and w.more({"a":2},1.0).a==2,"Kisten voller oder leerer"); put.call("mild"); ok(O.temp()==6.0,"Milder"); put.call("klar"); w.storm_in=1.0; await wait(0.2); ok(w.storm_in>900 and O.temp()==-5.0,"Keine Stürme"); w.storm_in=500
+	put.call("still"); w.day=5; w.next_e=50; var n0:int=w.enemies.size(); S.nights.wave(3); await wait(6.6); ok(w.enemies.size()==n0,"Stille Nacht"); ok(S.nights.quiet(),"Ungerade Tage"); w.day=6; ok(not S.nights.quiet(),"Gerade Tage laut")
+	put.call("nord"); S.nights.pick(); ok(S.state.night.k!="","Nordlichtjahr: immer besonders"); w.day=7; w.wx.hour=8.0; var c0:int=S.state.coins; await wait(0.3); ok(S.state.coins==c0+2,"… und bezahlt"); await wait(0.3); ok(S.state.coins==c0+2,"Nur einmal"); put.call("sturm"); w.storm_left=0.05; await wait(0.3); ok(S.state.dday==-9,"Abwurf nach dem Sturm"); w.storm_in=500; put.call("marken"); S.jobs.offer("tree"); ok(S.state.job.pay>=4,"Gute Preise")
+	c0=S.state.coins; for i in 5: S.jobs.hit("brute"); await wait(0.3)
+	ok(C.has("b5") and S.state.coins>=c0+5,"Errungenschaft mit Marken"); S.jobs.hit("brute"); await wait(0.1); ok(C.n("brute")==6 and C.st().log.any(func(x:Array)->bool: return "Eisbrecher" in x[1]),"Steht in der Chronik"); for i in 90: C._line("x")
+	ok(C.st().log.size()==Chron.LOG_MAX,"Chronik bleibt begrenzt"); S.journal.chron(); await wait(0.3); ok(w.hud.mode=="journal" and S.journal.panel.size.y<1080.0,"Chronikseite passt (%s)"%S.journal.panel.size); S.journal.open(); await wait(0.2); w.hud.close()
+	var used:={}; for id in Chron.DEFS: used[Chron.DEFS[id][2]]=true
+	ok(used.size()>=20,"Zähler"); var d:Dictionary=S.state.duplicate(true); d.erase("chron"); d.erase("omen"); d.jobs=6; S.set_state(d); C.checked=false; await wait(0.3); ok(C.has("j5") and O.st().k=="","Alter Stand: Erreichtes zählt nach"); S.trip._next_winter(); await wait(0.4); ok(C.has("j5") and S.state.omen.k=="","Chronik bleibt, Zeichen ist neu zu wählen")

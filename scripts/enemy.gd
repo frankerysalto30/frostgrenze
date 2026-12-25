@@ -163,6 +163,7 @@ func _physics_process(d:float)->void:
 			if tm<=0: state=2 if pl else 0; tm=1
 	if fear!=Vector3.ZERO and state!=3:
 		want=position-fear; want.y=0; sp=maxf(sp,4.0)
+	if kind=="husk": sp*=World.story.omen.f("mild",1.15)
 	if World.story.nights.kind()=="frost" and not Orte.deep(position) and not kind in ["wolf","ren"]: sp*=0.6	# Eisnacht
 	if root_t>0: sp=0.0
 	if want.length()>0.1:
@@ -274,6 +275,7 @@ func zone(p:Vector3)->int:
 func armor(z:int)->float: return 1.0 if not big or daze>0 or melt>0 or (z==2 and kind=="brute") else (0.35 if kind=="brute" else (0.55 if z==2 else 0.22))
 func take(dmg:float,dir:Vector3,by:int)->void:
 	if dead: return
+	dmg*=World.story.omen.f("glas",1.25)
 	if sleep: World.e_wake.rpc(id); if kind=="lurk": dmg*=2.0	# wer ihn zuerst entdeckt, ist im Vorteil
 	if kind=="ren": hp-=dmg; World.e_anim.rpc(id,"hit"); scare(World.players[by].position if World.players.has(by) else position+dir); if hp<=0: World.e_die.rpc(id)
 	if kind=="ren": return

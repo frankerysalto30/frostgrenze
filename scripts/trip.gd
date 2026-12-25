@@ -295,7 +295,7 @@ func _next_winter()->void:
 	if World.structs.has(old.cargo): keep=World.structs[old.cargo].items.duplicate(true)
 	for id in World.structs.keys(): if id==old.cargo or World.structs[id].position.x>1000.0: World.s_remove.rpc(id)
 	for id in World.enemies.keys(): World.s_egone.rpc(id)
-	S.state=Story.fresh(); var s:=S.state; s.seed=randi_range(1,999999); s.winter=old.winter+1; s.notes=old.notes; s.tapes=old.tapes; for k in ["coins","jobs","ups","dog"]: s[k]=old[k]
+	S.state=Story.fresh(); var s:=S.state; s.seed=randi_range(1,999999); s.winter=old.winter+1; s.notes=old.notes; s.tapes=old.tapes; for k in ["coins","jobs","ups","dog","chron","omenlast"]: s[k]=old[k]
 	s.spot=S.pick_spot(); S.boss_id=0
 	# Die Raupe ist repariert und braucht nur Diesel, Tresor und Silo stehen offen
 	for k in Story.PARTS: s.parts[k]=true; s.inst[k]=true

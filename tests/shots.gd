@@ -112,6 +112,10 @@ func _story(n:String,c:Camera3D,p:Player)->void:
 				for k in 5: var e:=w.spawn_enemy(w.ter.at(o.x-3+k*2.1,o.z-8-(k%2)*2.5),Vector3.ZERO,"heim"); e.set_physics_process(false); e.rotation.y=PI+0.2*k-0.4
 				_cam(c,p,w.ter.at(o.x+1.5,o.z+9.0,1.8),o+Vector3(0,1.2,-2),19.0)
 			else: _cam(c,p,D.start_p()+Vector3(2.4,1.5,3.6),D.start_p()+Vector3(0,0.5,0),11.0)
+		"y_z1","y_z2":
+			S.state.heard=2; S.state.omen={"opts":["sturm","nord","harz"],"k":""}; S.state.chron.n={"husk":31,"wolf":9,"day":6,"tree":44,"jobdone":4}; S.state.chron.ach={"n1":2,"k25":5,"dog":3}; S.state.chron.log=[[2,"Buran zieht bei uns ein."],[3,"Die Gruft unter der Kapelle steht offen."],[5,"Errungenschaft: Aufgetaut"],[6,"Die Raupe läuft."]]
+			if n=="y_z1": S.journal.omen()
+			else: S.journal.chron()
 		"y_h1","y_h2":
 			w.day=2; S.state.heard=1; S.dog.refresh(); if n=="y_h1": var hp:=S.dog.b.position; S.dog.b.rotation.y=2.2; _cam(c,p,hp+Vector3(2.6,1.1,1.6),hp+Vector3(-0.2,0.35,-0.1),11.0)
 			else:

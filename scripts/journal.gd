@@ -9,6 +9,7 @@ var sub_l:Label
 var queue:=[]
 var sub_t:=0.0
 var tab:=0
+var page:=""
 var digits:=[0,0,0,0]
 var note_id:=""
 var stats:={}
@@ -35,7 +36,7 @@ func _unhandled_input(e:InputEvent)->void:
 		get_viewport().set_input_as_handled()
 	elif e.is_action_pressed("use") and hud.mode in ["journal","note"]: hud.close(); get_viewport().set_input_as_handled()
 func _start(mode:String,title:String)->void:
-	if hud.mode!="" : hud.close()
+	page=""; if hud.mode!="" : hud.close()
 	hud._lock(mode); for c in box.get_children(): box.remove_child(c); c.queue_free()
 	var t:=hud.lab(30); t.add_theme_font_override("font",Ui.head); t.text=title; box.add_child(t); panel.visible=true; _center.call_deferred()
 func _center()->void: panel.reset_size(); panel.position=(get_viewport().get_visible_rect().size-panel.size)/2
@@ -50,7 +51,8 @@ func open()->void:
 	var b:=VBoxContainer.new(); b.add_theme_constant_override("separation",8); h.add_child(b); b.add_child(_text("Gefunden und gehört",20,560)); var sc:=ScrollContainer.new(); sc.custom_minimum_size=Vector2(590,470); sc.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; b.add_child(sc); var v:=VBoxContainer.new(); v.add_theme_constant_override("separation",14); sc.add_child(v)
 	var ns:=s.entries(); if ns.is_empty(): v.add_child(_text("Noch nichts. In der Hütte rauscht ein Funkgerät.",16,560))
 	for n in ns: v.add_child(_text(n[0],17,560,Color(0.95,0.80,0.52))); v.add_child(_text(n[1],15,560))
-	var r:=HBoxContainer.new(); r.add_theme_constant_override("separation",12); box.add_child(r); r.add_child(hud.btn("Fertigkeiten",skills)); r.add_child(hud.btn("Schließen (J)",hud.close))
+	var r:=HBoxContainer.new(); r.add_theme_constant_override("separation",12); box.add_child(r); r.add_child(hud.btn("Fertigkeiten",skills)); r.add_child(hud.btn("Chronik",chron)); if s.state.omen.opts.size(): r.add_child(hud.btn("Zeichen des Winters"+("  (offen)" if s.omen.open() else ""),omen))
+	r.add_child(hud.btn("Schließen (J)",hud.close))
 ## Zweite Seite: was man schon gut kann
 func skills()->void:
 	_start("journal","Fertigkeiten"); var sk:=World.local.skill; box.add_child(_text("Was ihr oft tut, geht euch leichter von der Hand. Jeder hat seine eigenen Stufen, und sie bleiben auch nach dem Tod.",15,760))
@@ -61,6 +63,33 @@ func skills()->void:
 		var b:=hud.bar(Color(0.95,0.80,0.52)); b.min_value=0; b.max_value=1; b.step=0.001; b.value=sk.part(k); b.custom_minimum_size.x=150; h.add_child(b)
 		var e:=_text(Skills.effect(k,l) if l>0 else "Noch keine Übung",14,340); e.size_flags_vertical=Control.SIZE_SHRINK_CENTER; h.add_child(e)
 	var r:=HBoxContainer.new(); r.add_theme_constant_override("separation",12); box.add_child(r); r.add_child(hud.btn("Zurück zum Tagebuch",open)); r.add_child(hud.btn("Schließen (J)",hud.close))
+## Dritte Seite: Errungenschaften und die wichtigsten Tage
+func chron()->void:
+	_start("journal","Chronik"); page="chron"; var c:=World.story.chron; var h:=HBoxContainer.new(); h.add_theme_constant_override("separation",30); box.add_child(h)
+	var a:=_col(h,"Errungenschaften: %d von %d"%[c.st().ach.size(),Chron.DEFS.size()],640); var ids:=Chron.DEFS.keys(); ids.sort_custom(func(x:String,y:String)->bool: return _near(c,x)>_near(c,y))
+	for id in ids:
+		var d:Array=Chron.DEFS[id]; var on:=c.has(id); var r:=HBoxContainer.new(); r.add_theme_constant_override("separation",14); a.add_child(r)
+		var l:=VBoxContainer.new(); l.add_theme_constant_override("separation",0); r.add_child(l); l.add_child(_text(d[0],17,400,Color(0.95,0.80,0.52) if on else Color(0.93,0.91,0.86))); l.add_child(_text(d[1],13,400,Color(0.58,0.64,0.60)))
+		var e:=_text("Tag %d"%c.st().ach[id] if on else "%d / %d\n%d %s"%[c.n(d[2]),d[3],d[4],"Marke" if d[4]==1 else "Marken"],14,130,Color(0.95,0.80,0.52) if on else Hud.DIM); e.size_flags_vertical=Control.SIZE_SHRINK_CENTER; r.add_child(e)
+	var b:=_col(h,"Unsere Geschichte",400); var g:Array=c.st().log
+	if g.is_empty(): b.add_child(_text("Noch leer. Das ändert sich schnell.",15,370))
+	for i in range(g.size()-1,-1,-1): b.add_child(_text("Tag %d: %s"%g[i],15,370))
+	_foot()
+func _near(c:Chron,id:String)->float: return -1.0 if c.has(id) else minf(0.99,float(c.n(Chron.DEFS[id][2]))/Chron.DEFS[id][3])
+func _col(h:Control,t:String,w:int)->VBoxContainer:
+	var o:=VBoxContainer.new(); o.add_theme_constant_override("separation",8); h.add_child(o); o.add_child(_text(t,20,w-30)); var sc:=ScrollContainer.new(); sc.custom_minimum_size=Vector2(w,480); sc.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; o.add_child(sc); var v:=VBoxContainer.new(); v.add_theme_constant_override("separation",10); sc.add_child(v); return v
+func _foot()->void:
+	var r:=HBoxContainer.new(); r.add_theme_constant_override("separation",12); box.add_child(r); r.add_child(hud.btn("Zurück zum Tagebuch",open)); r.add_child(hud.btn("Schließen (J)",hud.close))
+## Vierte Seite: Zeichen des Winters, einer waehlt fuer alle
+func omen()->void:
+	_start("journal","Zeichen des Winters"); page="omen"; var o:=World.story.omen; var s:=o.st(); box.add_child(_text("Drei Vorhersagen, eine davon wird wahr. Einer wählt für alle, und sie gilt, bis ihr mit der Raupe aufbrecht. Sprecht euch ab." if o.open() else "Dieser Winter steht fest. Nach der Abfahrt liegen drei neue Zeichen bereit.",15,900))
+	var h:=HBoxContainer.new(); h.add_theme_constant_override("separation",16); box.add_child(h)
+	for k in s.opts:
+		var d:Array=Omen.DEFS[k]; var on:bool=s.k==k; var pc:=PanelContainer.new(); pc.add_theme_stylebox_override("panel",Hud.style(Color(0.17,0.14,0.08,0.9) if on else Color(0.08,0.09,0.10,0.85),18)); h.add_child(pc); var v:=VBoxContainer.new(); v.add_theme_constant_override("separation",12); pc.add_child(v)
+		var t:=_text(d[0],24,260,Color(0.95,0.80,0.52)); t.add_theme_font_override("font",Ui.head); v.add_child(t); var x:=_text("Gut: "+d[1],16,260,Color(0.72,0.86,0.70)); x.custom_minimum_size.y=70; v.add_child(x); var y:=_text("Haken: "+d[2],16,260,Color(0.92,0.62,0.52)); y.custom_minimum_size.y=70; v.add_child(y)
+		if o.open(): v.add_child(hud.btn("So soll es werden",func()->void: World.c_story.rpc_id(1,"omen",k)))
+		else: v.add_child(_text("Gilt in diesem Winter" if on else "",16,260,Color(0.95,0.80,0.52)))
+	_foot()
 func note(title:String,t:String)->void: _start("note",title); box.add_child(_text(t,18)); box.add_child(hud.btn("Weglegen (E)",hud.close)); Sfx.ui("pickup",-12)
 func code(title:String)->void:
 	_start("code",title); var h:=HBoxContainer.new(); h.alignment=BoxContainer.ALIGNMENT_CENTER; h.add_theme_constant_override("separation",14); box.add_child(h)
@@ -75,7 +104,7 @@ func code(title:String)->void:
 ## Uebersicht nach der Abfahrt
 func finale()->void:
 	_start("end","Der letzte Eisbrecher"); var s:=stats; box.add_child(_text("Ihr seid an Bord der NORDSTERN. Tag %d%s."%[s.get("day",1),"" if s.get("winter",0)==0 else ", Winter %d"%(s.winter+1)],20,560))
-	box.add_child(_text("Fahrt über den Pass und Kampf um den Kai: %d Minuten\nBesiegte Gegner: %d\nZu Boden gegangen: %d-mal%s"%[ceili(s.get("t",0)/60.0),s.get("kills",0),s.get("downs",0),"" if s.get("winter",0)==0 else ("\nGerettet: %d von 3"%s.get("saved",0) if s.winter%2==1 else "\nDer Ton im See ist verstummt.")],17,560))
+	box.add_child(_text("Fahrt über den Pass und Kampf um den Kai: %d Minuten\nBesiegte Gegner: %d\nZu Boden gegangen: %d-mal%s"%[ceili(s.get("t",0)/60.0),s.get("kills",0),s.get("downs",0),"" if s.get("winter",0)==0 else (["","\nGerettet: %d von 3"%s.get("saved",0),"\nDer Ton im See ist verstummt."][s.winter%3] if s.winter%3 else "\nDie Heimkehrer haben ihren Weg gefunden.")],17,560))
 	box.add_child(_text("Im nächsten Winter kommt ihr zurück, denn da draußen sind noch andere. Eure Basis und eure Sachen bleiben. Es wird kälter, und es werden mehr.",16,560))
 	if multiplayer.is_server(): box.add_child(hud.btn("In den nächsten Winter",func()->void: World.c_story.rpc_id(1,"again")))
 	else: box.add_child(_text("Der Host startet den nächsten Winter.",15,560))
