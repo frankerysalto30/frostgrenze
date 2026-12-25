@@ -1,6 +1,7 @@
+import os; HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.dirname(HERE); QUELLEN=os.environ.get("FG_QUELLEN",os.path.join(HERE,"quellen")); BILDER=os.path.join(QUELLEN,"bilder"); os.makedirs(BILDER,exist_ok=True)
 import bpy, bmesh, math
 from mathutils import Vector
-SRC="/home/user/dl/shooter-asset-library/assets/characters/"
+SRC=QUELLEN+"/shooter-asset-library/assets/characters/"
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=SRC+"q-basechars-superhero-male-fullbody.glb")
 for n in("Icosphere",):
@@ -81,8 +82,8 @@ part("Scarf",HEAD,.034,14,(.14,.11,.08),solid=.01,cuts=[((0,-.08,Hz+.012),(0,.1,
 hb=part("BodyP",lambda b,p:b in("Head","neck_01") or b.startswith(("hand","index","middle","ring","pinky","thumb")),0,0,(1,1,1))
 hb.data.materials.clear(); hb.data.materials.append(body.data.materials[0])
 for o in bpy.data.objects: print(o.name,o.type,len(o.data.vertices) if o.type=='MESH' else '')
-bpy.ops.wm.save_as_mainfile(filepath="/home/user/tools/human.blend")
-bpy.ops.export_scene.gltf(filepath="/home/user/game/assets/models/human.glb",export_format='GLB',export_image_format='JPEG',export_yup=True,export_animations=False,use_visible=False)
+bpy.ops.wm.save_as_mainfile(filepath=HERE+"/human.blend")
+bpy.ops.export_scene.gltf(filepath=ROOT+"/assets/models/human.glb",export_format='GLB',export_image_format='JPEG',export_yup=True,export_animations=False,use_visible=False)
 # preview
 sc=bpy.context.scene; sc.render.engine='BLENDER_WORKBENCH'; sc.display.shading.light='STUDIO'; sc.display.shading.color_type='MATERIAL'; sc.display.shading.show_cavity=True
 cam=bpy.data.objects.new("c",bpy.data.cameras.new("c")); sc.collection.objects.link(cam); sc.camera=cam
@@ -91,4 +92,4 @@ sc.render.resolution_x=700; sc.render.resolution_y=700
 body.hide_render=True
 for i,a in enumerate((0,35,180)):
     r=math.radians(a); cam.location=(4*math.sin(r),-4*math.cos(r),.92); cam.rotation_euler=(math.pi/2,0,r)
-    sc.render.filepath=f"/tmp/r/h{i}.png"; bpy.ops.render.render(write_still=True)
+    sc.render.filepath=BILDER+f"/h{i}.png"; bpy.ops.render.render(write_still=True)

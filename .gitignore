@@ -1,2 +1,6 @@
 .godot/
 build/
+tools/quellen/
+tools/human2.blend
+tools/*.blend1
+__pycache__/

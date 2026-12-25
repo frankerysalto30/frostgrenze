@@ -1,6 +1,7 @@
+import os; HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.dirname(HERE); QUELLEN=os.environ.get("FG_QUELLEN",os.path.join(HERE,"quellen")); BILDER=os.path.join(QUELLEN,"bilder"); os.makedirs(BILDER,exist_ok=True)
 import bpy, math, sys
 from mathutils import Vector, Matrix, Quaternion
-S="/home/user/dl/shooter-asset-library/assets/"
+S=QUELLEN+"/shooter-asset-library/assets/"
 EYE=Vector((0,-.10,1.70))
 def nmat(n,c,met=0,ro=.6):
     m=bpy.data.materials.get(n) or bpy.data.materials.new(n); m.use_nodes=True; b=m.node_tree.nodes["Principled BSDF"]
@@ -87,13 +88,13 @@ def hands(poses,name):
     bpy.ops.object.mode_set(mode='OBJECT'); bpy.context.view_layer.update()
     dg=bpy.context.evaluated_depsgraph_get(); out=[]
     import bmesh
-    for part in("Gloves","Parka"):
+    for part in("Gloves2","Coat"):
         src=bpy.data.objects[part]; restx=[abs(v.co.x) for v in src.data.vertices]
         me=bpy.data.meshes.new_from_object(src.evaluated_get(dg)); me.transform(src.matrix_world)
         sides=[('l' if v.co.x>0 else 'r') for v in src.data.vertices]
-        if part=="Parka" or len(poses)<2:
+        if part=="Coat" or len(poses)<2:
             bm=bmesh.new(); bm.from_mesh(me); bm.verts.ensure_lookup_table()
-            bmesh.ops.delete(bm,geom=[v for v in bm.verts if (part=="Parka" and restx[v.index]<.30) or sides[v.index] not in poses],context='VERTS'); bm.to_mesh(me); bm.free()
+            bmesh.ops.delete(bm,geom=[v for v in bm.verts if (part=="Coat" and restx[v.index]<.30) or sides[v.index] not in poses],context='VERTS'); bm.to_mesh(me); bm.free()
         o=bpy.data.objects.new(name+"_"+part,me); bpy.context.scene.collection.objects.link(o); out.append(o)
     return out
 def export(objs,path):

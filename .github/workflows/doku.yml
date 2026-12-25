@@ -1,0 +1,19 @@
+name: Dokumentation prüfen
+# Erinnert daran, docs/ki zu pflegen. Hält die Veröffentlichung nicht auf.
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  doku:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: python3 tools/doku_pruefen.py "$BASIS"
+        env:
+          BASIS: ${{ github.event.pull_request.base.sha || github.event.before }}

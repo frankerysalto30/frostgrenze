@@ -1,7 +1,8 @@
+import os; HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.dirname(HERE); QUELLEN=os.environ.get("FG_QUELLEN",os.path.join(HERE,"quellen")); BILDER=os.path.join(QUELLEN,"bilder"); os.makedirs(BILDER,exist_ok=True)
 import numpy as np, math, random
 from PIL import Image, ImageDraw, ImageFilter
 from scipy.ndimage import gaussian_filter
-O="/home/user/game/assets/tex/"; random.seed(3); rng=np.random.default_rng(3)
+O=ROOT+"/assets/tex/"; random.seed(3); rng=np.random.default_rng(3)
 def branch(name,S=1024):
     im=Image.new("RGBA",(S,S),(38,46,34,0)); d=ImageDraw.Draw(im); snow=Image.new("L",(S,S),0); ds=ImageDraw.Draw(snow)
     def needles(p,q,L,w):
@@ -51,4 +52,4 @@ r=np.hypot(x-S/2,y-S/2)/(S/2); z=gaussian_filter(rng.standard_normal((S,S)),26);
 a=np.clip(1-r,0,1)**1.3*np.clip(z*1.9-.35,0,1); Image.fromarray(np.dstack([np.full((S,S,3),255,np.uint8),(a/a.max()*255).astype(np.uint8)])).resize((128,128)).save(O+"puff.png")
 bg=Image.new("RGBA",(512,256),(90,95,105,255)); 
 for i,n in enumerate(("branch.png","grass.png")): t=Image.open(O+n).resize((256,256)); bg.paste(t,(i*256,0),t)
-bg.save("/tmp/r/br.png")
+bg.save(BILDER+"/br.png")
