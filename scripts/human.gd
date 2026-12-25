@@ -21,7 +21,7 @@ func play(a:String,sp:=1.0,force:=false)->void:
 	cur=a; ap.speed_scale=sp; if force: ap.stop(true)
 	ap.play(a)
 ## Teile der Winterausruestung, nur fuer Menschen; Gegner behalten die zerrissene Kleidung
-const OUTFIT:=["Coat","Hood","Fur","Trousers","Boots2","Soles","Cuffs","Hat2","HatFur","Lens","Strap","Pack","Roll","Belt","Straps","Gloves2"]
+const OUTFIT:=["Coat","Hood","Fur","Trousers","Boots2","Soles","Cuffs","Hat2","HatFur","Lens","Strap","Pack","Roll","Belt","Straps","Gloves2","Beard"]
 const RAGS:=["Parka","Pants","Scarf","Beanie","Boots","Gloves"]
 func player_look(c:Dictionary,col:Color)->void:
 	part("Body").visible=false; part("BodyP").visible=true; var hd:int=c.get("head",0); var bd:int=c.get("body",0); var hn:int=c.get("hands",0); var ft:int=c.get("feet",0)
@@ -34,6 +34,11 @@ func player_look(c:Dictionary,col:Color)->void:
 	part("Beanie").visible=hd<2; part("Beanie").material_override=cloth([Color(0.07,0.07,0.075),Color(0.20,0.07,0.055),Color.BLACK][hd]); part("Hat2").visible=hd>=2; part("HatFur").visible=hd>=2; part("Hat2").material_override=cloth(Color(0.15,0.10,0.07),0.7); part("HatFur").material_override=cloth(fur*0.9)
 	var gl:=StandardMaterial3D.new(); gl.albedo_color=Color(0.02,0.022,0.03); gl.metallic=0.4; gl.roughness=0.12; part("Lens").material_override=gl; part("Lens").visible=hd>=1; part("Strap").visible=hd>=1; part("Strap").material_override=cloth(Color(0.03,0.03,0.03))
 	part("Pack").material_override=cloth(Color(0.125,0.115,0.075)); part("Roll").material_override=cloth(col.lerp(Color(0.16,0.13,0.09),0.6)); part("Belt").material_override=cloth(Color(0.06,0.045,0.03),0.6); part("Straps").material_override=part("Belt").material_override
+	# Haendler Juri: Vollbart statt Maske und Brille, Fellmantel, kein Rucksack
+	var ju:bool=c.get("beard",false); part("Beard").visible=ju; part("Beard").material_override=cloth(Color(0.33,0.30,0.26))
+	if ju:
+		for n in ["Mask","Lens","Strap","Pack","Roll","Straps"]: part(n).visible=false
+		part("Coat").material_override=cloth(Color(0.20,0.13,0.08)); part("Hood").material_override=part("Coat").material_override; part("Fur").material_override=cloth(Color(0.42,0.36,0.27))
 	part("Gloves2").material_override=cloth([Color(0.05,0.045,0.04),Color(0.10,0.07,0.045),Color(0.16,0.11,0.07)][hn],0.7)
 func husk_look(v:int)->void:
 	for n in OUTFIT: part(n).visible=false

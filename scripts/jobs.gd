@@ -147,7 +147,7 @@ func _probe(j:Dictionary)->void:
 	probe.add_child(Act.make(Vector3(0.9,0.8,0.9),Vector3(0,0.3,0),func()->String: return "Messsonde bergen",func()->void: World.c_story.rpc_id(1,"probe",null),1.5))
 func _juri()->void:
 	who=Node3D.new(); who.position=_at(); who.rotation.y=atan2(-(0.0-who.position.x),-(20.0-who.position.z)); add_child(who); S.clear_trees(Vector2(who.position.x,who.position.z),2.6)
-	var h:=Human.new(); h.player_look({"head":2,"body":2,"hands":2,"feet":2},Color(0.16,0.10,0.05)); who.add_child(h); h.play("idle"); var g:=Geo.new(8)
+	var h:=Human.new(); h.player_look({"head":2,"body":2,"hands":2,"feet":2,"beard":true},Color(0.16,0.10,0.05)); who.add_child(h); h.play("idle"); var g:=Geo.new(8)
 	for s in [-0.42,0.42]: g.box("beam",Vector3(1.7+s,0.10,0.2),Vector3(0.08,0.08,2.8),Vector3.ZERO,false); g.box("beam",Vector3(1.7+s,0.34,-1.25),Vector3(0.07,0.07,0.8),Vector3(0.8,0,0),false); for z in [-0.8,0.2,1.2]: g.box("beam",Vector3(1.7+s,0.24,z),Vector3(0.06,0.24,0.06),Vector3.ZERO,false)
 	g.box("planks",Vector3(1.7,0.38,0.2),Vector3(1.0,0.06,2.5)); Places.crate(g,Vector3(1.6,0.41,-0.4),0.7,0.15); Places.crate(g,Vector3(1.8,0.41,0.5),0.62,-0.2); g.box("tarp",Vector3(1.7,0.72,1.1),Vector3(0.9,0.55,0.7),Vector3(0,0.1,0),false); g.cyl("darksteel",Vector3(1.65,1.22,-0.4),0.09,0.09,0.04); g.cyl("lamp_warm",Vector3(1.65,1.32,-0.4),0.05,0.05,0.14); g.cyl("darksteel",Vector3(1.65,1.41,-0.4),0.02,0.09,0.06)
 	for i in 3: g.box("cloth",Vector3(1.7,1.05-0.01*i,0.35+0.18*i),Vector3(0.75,0.07,0.16),Vector3(0,0.1*i,0.05),false)

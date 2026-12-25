@@ -24,10 +24,11 @@ func run()->void:
 			# Mitspieler aus der Naehe: hu1 stehend mit Gewehr, hu2 gehend, hu3 Axt, hu4 von hinten, hu5 Gegner
 			w.wx.hour=11.0; w.wx.storm=0; w.wx.storm_t=0; p.vmr.visible=false; p.set_physics_process(false); p.set_process(false); w.hud.visible=false
 			for x in get_children(): if x.has_meta("tmp"): x.queue_free()
-			for k in 2:
+			for k in (0 if n=="hu7" else 2):
 				if n=="hu5" or n=="hu6": var e:=w.spawn_enemy(w.ter.at(8.3+k*1.4,36),Vector3.ZERO,["husk","howler"][k] if n=="hu5" else ["lurker","brute"][k]); e.freeze(true); e.rotation.y=PI+0.2-0.4*k; continue
 				var q:=Player.new(); q.pid=50+k; q.pname=""; q.set_meta("tmp",true); add_child(q); q.wpn={"hu1":1,"hu2":1,"hu3":2,"hu4":1}[n]; q.better=k==1; q.cloth={"head":k+1,"body":1+k*2,"hands":1,"feet":1}; q.hum.player_look(q.cloth,q.color)
 				q.position=w.ter.at(8.3+k*1.4,36); q.net_pos=q.position; q.net_yaw=(PI+0.35-0.7*k) if n!="hu4" else 0.4; q.yaw=q.net_yaw; q.net_speed=1.5 if n=="hu2" else 0.0; for i in 30: q._other(0.05)
+			if n=="hu7": var j:=Human.new(); j.set_meta("tmp",true); add_child(j); j.position=w.ter.at(9.0,36); j.rotation.y=PI+0.35; j.player_look({"head":2,"body":2,"hands":2,"feet":2,"beard":true},Color(0.16,0.10,0.05)); j.play("idle"); w.wx.hour=14.5; c.look_at_from_position(w.ter.at(9.2,37.5,1.62),w.ter.at(9.0,36,1.42)); c.current=true; await fr(8); await snap(n); continue
 			c.look_at_from_position(w.ter.at(9.0,38.9,1.55),w.ter.at(9.0,36,1.05)); c.current=true
 		elif n.begins_with("vm_"):
 			# vm_<Handlung>_<Zeit in 1/100 s>, davor optional 2 fuer die bessere Waffe: vm_bolt_45, vm_axe_30, vm2_idle_0
