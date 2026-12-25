@@ -87,6 +87,7 @@ func run()->void:
 		var c:Vector3=w.story.raupe.position; ok(w.structs.values().all(func(x:Structure)->bool: return x.type=="stove" or x.position.distance_to(c)>4.0),"Raupe steht in keinem Bauteil"); w.save_game()
 	if part in ["all","orte"]: await _orte()
 	if part=="komfort": await _komfort()
+	if part=="foto": await _foto()
 	if part=="mine": await _mine()
 	if part=="bal": await _bal()
 	if part=="hafen": await _hafen()
@@ -650,3 +651,20 @@ func _finds()->void:
 	w.set_level(3,{"dmg":0.5}); await wait(0.1); w.save_game(); var d:Dictionary=Game.read_save(Game.save_path()); ok(d.lv==3 and d.rules=={"dmg":0.5},"Regeln stehen im Spielstand"); w.set_level(1)
 	for s in ["subs","compass","goals","marks","hits"]: Game.cfg[s]=not Game.cfg[s]
 	Game.cfg.cross=1; Sfx.at("growl1",P.position+Vector3(12,0,0)); ok(w.hud.subs.size()==1 and w.hud.subs[0][0]=="Knurren","Geräusch als Text"); await wait(0.3); ok(not w.hud.compass.visible,"Kompass abschaltbar"); var box:=VBoxContainer.new(); w.hud.root.add_child(box); Settings.add(box); Settings.rules(box,{}); await wait(0.2); box.queue_free(); w.hud.open_menu(); await wait(0.1); w.hud.close()
+func _foto()->void:
+	var w:=World; p.position=w.ter.at(9,40,0.1); await wait(0.5); var F:Photo=w.hud.photo; p.set_build(0); F.start(); await wait(0.2)
+	ok(F.on() and w.hud.mode=="photo" and p.lock and p.build_i<0,"Fotomodus an, Spieler steht"); ok(get_viewport().get_camera_3d()==F.cam and not w.hud.root.visible and not p.vmr.visible,"Freie Kamera ohne Anzeigen")
+	ok(not w.players.has(-7) and F.me.collision_layer==0,"Doppelgänger zählt nicht als Spieler")
+	for i in 80: F.move(Vector2(0,1),0.0,0.5)
+	ok(F.cam.position.distance_to(p.position)<=Photo.REACH+2.0,"Leine: %.1f m"%F.cam.position.distance_to(p.position))
+	for i in 80: F.move(Vector2.ZERO,-1.0,0.5)
+	ok(F.cam.position.y>w.ter.height(F.cam.position.x,F.cam.position.z),"Kamera bleibt über dem Schnee")
+	for i in Photo.POSES.size(): F.set_pose(i); await wait(0.08); ok(F.me.visible==(i<Photo.POSES.size()-1),"Haltung "+Photo.POSES[i][0])
+	F.set_pose(0); F.set_blur(true); await wait(0.2); ok(F.cam.attributes!=null,"Unschärfe"); F.set_blur(false); var k:=InputEventKey.new(); k.pressed=true; k.physical_keycode=KEY_F; F.input(k); ok(F.mood==1,"Farben"); ok(F.info.text.contains("Warm"),"Hilfe zeigt Stand")
+	w.hud.close(); await wait(0.2); ok(not F.on() and get_viewport().get_camera_3d()==p.cam and p.vmr.visible and not p.lock and w.hud.root.visible,"Zurück im Spiel")
+	F.start(); await wait(0.1); p.spawn_grace=0; p.hp-=10; await wait(0.2); ok(not F.on() and w.hud.mode=="","Treffer beendet den Fotomodus")
+	p.downed=true; F.start(); ok(not F.on(),"Am Boden kein Fotomodus"); p.downed=false
+	# Automatische Aufloesung
+	ok(Game.dyn_next(1.0,30.0,30.0,45.0)<1.0,"Grafikkarte zu langsam: gröber"); ok(Game.dyn_next(1.0,5.0,30.0,45.0)==1.0,"Prozessor bremst: bleibt scharf"); ok(Game.dyn_next(0.7,5.0,60.0,45.0)>0.7,"Luft nach oben: schärfer"); ok(Game.dyn_next(0.7,16.0,58.0,45.0)==0.7,"Passt: kein Hin und Her")
+	var s:=1.0; for i in 40: s=Game.dyn_next(s,40.0*s*s,minf(60,1000.0/(40.0*s*s)),45.0)
+	var s2:=Game.dyn_next(s,40.0*s*s,minf(60,1000.0/(40.0*s*s)),45.0); ok(s==s2 and s>0.5,"Pendelt sich ein bei %.2f"%s)

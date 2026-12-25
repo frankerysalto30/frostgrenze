@@ -49,6 +49,7 @@ var low:={}		# Feuer, vor deren Ende schon gewarnt wurde
 var chat_v:VBoxContainer
 var chat_e:LineEdit
 var hidden:=false
+var photo:Photo
 const DIM:=Color(0.80,0.82,0.82,0.92)
 static func style(c:Color,pad:=0)->StyleBoxFlat: var s:=StyleBoxFlat.new(); s.bg_color=c; s.set_content_margin_all(pad); s.set_corner_radius_all(2); return s
 func lab(sz:int,col:=DIM)->Label: var l:=Label.new(); l.add_theme_font_size_override("font_size",sz); l.add_theme_color_override("font_color",col); l.add_theme_color_override("font_outline_color",Color(0.02,0.03,0.04,0.55)); l.add_theme_constant_override("outline_size",5); l.mouse_filter=Control.MOUSE_FILTER_IGNORE; return l
@@ -79,6 +80,7 @@ func _ready()->void:
 	peekc=Control.new(); peekc.mouse_filter=Control.MOUSE_FILTER_IGNORE; place(peekc,Control.PRESET_CENTER,Rect2(-300,104,600,60)); peekc.draw.connect(_draw_peek)
 	tip_p=PanelContainer.new(); tip_p.add_theme_stylebox_override("panel",Ui.box(Color(0.03,0.036,0.042,0.82),0.0,14)); tip_p.mouse_filter=Control.MOUSE_FILTER_IGNORE; tip_p.modulate.a=0.0; place(tip_p,Control.PRESET_TOP_RIGHT,Rect2(-372,70,336,10)); tip_l=lab(16,Color(0.90,0.90,0.86)); tip_l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; tip_l.custom_minimum_size.x=308; tip_p.add_child(tip_l)
 	chat_v=VBoxContainer.new(); chat_v.mouse_filter=Control.MOUSE_FILTER_IGNORE; chat_v.alignment=BoxContainer.ALIGNMENT_END; place(chat_v,Control.PRESET_BOTTOM_LEFT,Rect2(36,-430,430,180)); chat_e=LineEdit.new(); chat_e.max_length=160; chat_e.visible=false; chat_e.placeholder_text="Nachricht an alle, Eingabe sendet"; place(chat_e,Control.PRESET_BOTTOM_LEFT,Rect2(36,-242,430,36)); chat_e.text_submitted.connect(func(t:String)->void: close(); if t.strip_edges()!="": World.p_chat.rpc(t))
+	photo=Photo.new(); photo.hud=self; add_child(photo)
 	Game.net_info.connect(func(_i:String)->void: if mode=="menu": open_menu())
 func chat_line(who:String,t:String)->void:
 	if t=="": return
@@ -207,7 +209,7 @@ func build_changed(i:int)->void: l_build.visible=i>=0
 func _process(d:float)->void:
 	var p:=World.local; if p==null: return
 	tick-=d; if tick<=0: tick=1.0; _second(p)
-	tip_t-=d; tip_p.modulate.a=move_toward(tip_p.modulate.a,1.0 if tip_t>0 and mode=="" else 0.0,d*3.0); peekc.visible=mode==""; root.visible=not hidden or mode!=""; compass.visible=Game.cfg.compass; l_goal.visible=Game.cfg.goals; root.modulate.a=Game.cfg.hud_a if mode=="" else 1.0; for q in subs.duplicate(): q[2]-=d; if q[2]<=0: subs.erase(q)
+	tip_t-=d; tip_p.modulate.a=move_toward(tip_p.modulate.a,1.0 if tip_t>0 and mode=="" else 0.0,d*3.0); peekc.visible=mode==""; root.visible=(not hidden or mode!="") and mode!="photo"; compass.visible=Game.cfg.compass; l_goal.visible=Game.cfg.goals; root.modulate.a=Game.cfg.hud_a if mode=="" else 1.0; for q in subs.duplicate(): q[2]-=d; if q[2]<=0: subs.erase(q)
 	msg_t-=d; toast_t-=d; hm_t=maxf(0,hm_t-d); l_msg.modulate.a=clampf(msg_t,0,1); l_toast.modulate.a=clampf(toast_t,0,1); cross.queue_redraw(); compass.queue_redraw(); screen.queue_redraw(); _team()
 	for h in hits.duplicate(): h[1]-=d; if h[1]<=0: hits.erase(h)
 	for k in marks.keys(): if marks[k].has("left"): marks[k].left-=d; if marks[k].left<=0: marks.erase(k)
@@ -243,10 +245,15 @@ func _goals(p:Player)->String:
 # ---------- Fenster ----------
 func _unhandled_input(e:InputEvent)->void:
 	if World.local==null: return
+	if mode=="photo":
+		if e.is_action_pressed("menu") or e.is_action_pressed("photo"): close()
+		else: photo.input(e)
+		get_viewport().set_input_as_handled(); return
 	if e.is_action_pressed("menu"):
 		if mode!="": close()
 		else: open_menu()
 	elif e.is_action_pressed("hide"): hidden=not hidden
+	elif e.is_action_pressed("photo") and mode=="": photo.start()
 	elif e.is_action_pressed("chat") and mode=="" and World.players.size()>1: _lock("chat"); chat_e.text=""; chat_e.visible=true; chat_e.grab_focus()
 	elif e.is_action_pressed("use") and mode in ["inv","map"]: close()
 	elif e.is_action_pressed("map"):
@@ -263,7 +270,7 @@ func close()->void:
 ## Allein haelt das Spiel an, solange Menue, Karte oder Tagebuch offen sind
 var auto_pause:=not Game.args.has("test")
 func _lock(m:String)->void:
-	mode=m; if auto_pause and Game.cfg.pause and World.players.size()==1 and multiplayer.is_server() and m in ["menu","map","journal","note","sign"]: get_tree().paused=true
+	mode=m; if auto_pause and Game.cfg.pause and World.players.size()==1 and multiplayer.is_server() and m in ["menu","map","journal","note","sign","photo"]: get_tree().paused=true
 	World.local.lock=true; World.local.release(); Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 func _open(m:String,title:String)->void:
 	_lock(m); inv.shut()
@@ -301,4 +308,4 @@ func open_menu()->void:
 		ob.selected=World.lvl; rb.visible=World.lvl==3; ob.item_selected.connect(func(i:int)->void: World.set_level(i,World.rules if World.rules.size() else Game.cfg.rules); rb.visible=i==3); g.add_child(ob); g.add_child(rb)
 	else: var l:=lab(16); l.text="Schwierigkeit: %s"%World.lv().name; pbox.add_child(l)
 	Settings.add(pbox)
-	pbox.add_child(btn("Weiter (Esc)",close)); pbox.add_child(btn("Speichern und zum Hauptmenü" if multiplayer.is_server() else "Zum Hauptmenü",func()->void: get_tree().paused=false; World.c_save_me.rpc_id(1,World.local.data()); await get_tree().create_timer(0.2).timeout; Game.leave()))
+	pbox.add_child(btn("Fotomodus ({photo})",func()->void: close(); photo.start())); pbox.add_child(btn("Weiter (Esc)",close)); pbox.add_child(btn("Speichern und zum Hauptmenü" if multiplayer.is_server() else "Zum Hauptmenü",func()->void: get_tree().paused=false; World.c_save_me.rpc_id(1,World.local.data()); await get_tree().create_timer(0.2).timeout; Game.leave()))

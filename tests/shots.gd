@@ -20,6 +20,13 @@ func run()->void:
 			if n in ["night","menu"]:
 				for i in 2: var h:=Human.new(); w.add_child(h); h.position=w.ter.at(1.2-i*2.4,24.0-i*0.6); h.rotation.y=PI+0.4-i*0.6; h.player_look({"head":1+i,"body":2-i*1,"hands":1,"feet":1},Color(0.10,0.13,0.10)); h.play("idle")
 				w._add_struct("campfire",Transform3D(Basis(),w.ter.at(0.2,25.2)),{"fuel":300.0})
+		elif n.begins_with("ph"):
+			# Fotomodus: ph1 mit Hilfe, ph2 Knien mit Unschaerfe warm, ph3 Schwarzweiss, ph4 alter Film; dazu ein echtes Foto
+			w.hud.visible=true; w.wx.hour=10.5; w.wx.storm=0; w.wx.storm_t=0; p.set_physics_process(false); p.position=w.ter.at(9,33,0.05); p.yaw=0.5; p.cloth={"head":2,"body":2,"hands":1,"feet":2}; var F:Photo=w.hud.photo; p.cam.current=true; w.hud.mode=""; await fr(3); F.start(); F.pitch=-0.05
+			var i:=int(n.substr(2)); F.me.yaw=p.yaw+PI+0.5; F.me.net_yaw=F.me.yaw; F.me.hum.rotation.y=F.me.yaw; F.mood=[0,0,1,3,4][i]; F.set_pose([0,0,1,3,0][i]); F.help=i==1; F.grid=i==1; if i==2: F.set_blur(true); F.cam.fov=40
+			F._show(); F._turn(); F.ui.queue_redraw(); if i==3: F.shoot(); await fr(4); print("FOTO ",F.last," ",FileAccess.file_exists(F.last))
+			for q in 12: await fr(1)
+			await snap(n); w.hud.close(); await fr(2); continue
 		elif n.begins_with("hu"):
 			# Mitspieler aus der Naehe: hu1 stehend mit Gewehr, hu2 gehend, hu3 Axt, hu4 von hinten, hu5 Gegner
 			w.wx.hour=11.0; w.wx.storm=0; w.wx.storm_t=0; p.vmr.visible=false; p.set_physics_process(false); p.set_process(false); w.hud.visible=false
