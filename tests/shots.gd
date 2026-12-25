@@ -32,7 +32,7 @@ func run()->void:
 			c.look_at_from_position(w.ter.at(9.0,38.9,1.55),w.ter.at(9.0,36,1.05)); c.current=true
 		elif n.begins_with("f_"):
 			# Fundstellen: f_camp, f_sled, f_frozen, f_kill, f_balloon, f_cache, f_fire, f_skidoo
-			w.wx.hour=11.5; w.wx.storm=0; w.wx.storm_t=0; p.vmr.visible=false; p.set_physics_process(false); w.hud.visible=false; w.orte.state.finds.list=[{"k":n.substr(2),"x":9.0,"z":38.0,"a":0.3,"s":3,"done":false}]; w.orte.finds.refresh(); await fr(6)
+			w.wx.hour=11.5; w.wx.storm=0; w.wx.storm_t=0; p.vmr.visible=false; p.set_physics_process(false); w.hud.visible=false; w.orte.state.finds.list=[{"k":n.substr(2).trim_suffix("2"),"x":9.0,"z":38.0,"a":0.3,"s":4 if n.ends_with("2") else 3,"done":false}]; w.orte.finds.refresh(); await fr(6)
 			var o:Vector3=w.ter.at(9,38); c.look_at_from_position(w.ter.at(11.6,34.2,1.9),o+Vector3(0,0.5,0)); c.current=true
 		elif n=="mates8":
 			w.wx.hour=11.5; w.wx.storm=0; w.wx.storm_t=0; p.vmr.visible=false; p.set_physics_process(false); p.set_process(false); w.hud.visible=false
@@ -133,6 +133,17 @@ func _story(n:String,c:Camera3D,p:Player)->void:
 			var D:Drop=S.drop; S.state.heard=1; D.start(Vector2(12,42)); S.state.drop.a=0.8; S.state.drop.t={"y_d1":Drop.OUT_T-0.7,"y_d2":Drop.OUT_T+9.5,"y_d3":Drop.fall_time()+9.0}[n]; D.landed=true; var g:=w.ter.at(12,42); if n=="y_d3": D.crate.queue_free(); D.crate=null; D.refresh()
 			_cam(c,p,{"y_d1":w.ter.at(12,2,1.7),"y_d2":w.ter.at(10,20,1.7),"y_d3":w.ter.at(9,35.5,1.7)}[n],{"y_d1":g+Vector3(0,58,0),"y_d2":g+Vector3(0,42,0),"y_d3":g+Vector3(0,1.4,0)}[n],11.5)
 		"y_k1": w.hud.visible=true; p.skill.xp={"lauf":60.0,"schuss":120.0,"axt":9.0,"frost":35.0,"hand":330.0,"holz":17.0}; S.journal.skills()
+		"y_g1","y_g2":
+			var D:Dawn=S.dawn; S.state.winter=3; S.state.heard=2; w.wx.hour=19.0 if n=="y_g1" else 11.0; D.refresh(); D.st().horn=2 if n=="y_g1" else 0; var o:=D.ring()
+			if n=="y_g1":
+				D.st().st=1; D.st().t=100.0
+				for k in 5: var e:=w.spawn_enemy(w.ter.at(o.x-3+k*2.1,o.z-8-(k%2)*2.5),Vector3.ZERO,"heim"); e.set_physics_process(false); e.rotation.y=PI+0.2*k-0.4
+				_cam(c,p,w.ter.at(o.x+0.8,o.z-3.6,1.7),w.ter.at(o.x+0.6,o.z-9.5,1.1),19.0)
+			else: _cam(c,p,D.start_p()+Vector3(2.4,1.5,3.6),D.start_p()+Vector3(0,0.5,0),11.0)
+		"y_z1","y_z2":
+			S.state.heard=2; S.state.omen={"opts":["sturm","nord","harz"],"k":""}; S.state.chron.n={"husk":31,"wolf":9,"day":6,"tree":44,"jobdone":4}; S.state.chron.ach={"n1":2,"k25":5,"dog":3}; S.state.chron.log=[[2,"Buran zieht bei uns ein."],[3,"Die Gruft unter der Kapelle steht offen."],[5,"Errungenschaft: Aufgetaut"],[6,"Die Raupe läuft."]]
+			if n=="y_z1": S.journal.omen()
+			else: S.journal.chron()
 		"y_h1","y_h2":
 			w.day=2; S.state.heard=1; S.dog.refresh(); if n=="y_h1": var hp:=S.dog.b.position; S.dog.b.rotation.y=2.2; _cam(c,p,hp+Vector3(2.6,1.1,1.6),hp+Vector3(-0.2,0.35,-0.1),11.0)
 			else:

@@ -54,7 +54,7 @@ func _at()->Vector3: return S.ter.at(_s().trade.x,_s().trade.z)
 func offer(id:="")->void:
 	var s:=_s(); var l:=DEFS.keys().filter(func(k:String)->bool: return World.day>=DEFS[k][0] and k!=s.jlast and not (k=="fire" and _place()==""))
 	if id=="": id=l[randi()%l.size()]
-	var j:={"id":id,"n":0,"need":DEFS[id][1],"pay":DEFS[id][2]+(1 if rank()>=2 else 0),"day":World.day}
+	var j:={"id":id,"n":0,"need":DEFS[id][1],"pay":DEFS[id][2]+(1 if rank()>=2 else 0)+(2 if S.omen.is_("marken") else 0),"day":World.day}
 	if id=="probe":
 		var c:=Drop.place(Vector2.ZERO,45,130,20.0); if c==Vector2.INF: return
 		var a:=randf()*TAU; j.x=c.x; j.z=c.y; j.mx=c.x+cos(a)*randf_range(6,20); j.mz=c.y+sin(a)*randf_range(6,20)
@@ -64,6 +64,7 @@ func _place()->String:
 	var l:=PLACES.filter(func(k:String)->bool: return not World.orte.state.off.has(k)); return "" if l.is_empty() else l[randi()%l.size()]
 ## Fortschritt melden, von ueberall beim Host
 func hit(id:String,n:=1)->void:
+	if id in ["husk","tree","fish","wolf","howler","lurk","brute"]: S.chron.hit(id,n)
 	var j:Dictionary=_s().get("job",{}); if j.is_empty() or j.id!=id: return
 	j.n=mini(j.need,j.n+n)
 	if j.n>=j.need: _done()

@@ -105,12 +105,12 @@ func _build(i:int,e:Dictionary)->void:
 			g.planks("planks",Transform3D(Basis(),at.call(0,-0.05,0.0)),2.2,0.75,false,0.15,0.04); g.prop("crate_a",at.call(0.5,0.95),0.5,true); g.prop("crate_old",at.call(-0.8,1.1,-0.03),1.9,true,true,1.0,Vector3(0.12,0,0)); g.prop("jerrycan",at.call(1.5,0.5,0.08),0.3,true,false,1.0,Vector3(1.45,0,0)); g.prop("carton",at.call(-1.7,0.4,-0.05),0.8,true,false,1.0,Vector3(0.3,0,0))
 			for k in 3: g.cyl("bark",at.call(0.2+k*0.3,1.7+k*0.12,0.08),0.08,0.09,0.9,Vector3(PI/2,k*0.7,0))
 		"frozen":
-			var h:=Human.new(); n.add_child(h); h.position=at.call(0,0,-0.12); h.player_look({"head":int(e.s)%3,"body":1+int(e.s)%2,"hands":1,"feet":1},[Color(0.09,0.12,0.17),Color(0.17,0.10,0.07),Color(0.14,0.13,0.09)][int(e.s)%3]); h.ap.play("kneel" if int(e.s)%2 else "death",0.0); h.ap.advance(0.0); h.ap.seek(h.ap.current_animation_length*0.98,true); h.ap.pause()
+			var h:=Human.new(); n.add_child(h); h.position=at.call(0,0,-0.12); h.player_look({"head":int(e.s)%3,"body":1+int(e.s)%2,"hands":1,"feet":1},[Color(0.09,0.12,0.17),Color(0.17,0.10,0.07),Color(0.14,0.13,0.09)][int(e.s)%3]); h.ap.play("kneel" if int(e.s)%2 else "death",0.0); h.ap.advance(0.0); h.ap.seek(h.ap.current_animation_length*(0.5 if int(e.s)%2 else 0.98),true); h.ap.pause()
 			for m in Human.OUTFIT+["BodyP","Mask"]: var ma=h.part(m).material_override; if ma is ShaderMaterial: ma=ma.duplicate(); ma.set_shader_parameter("frost",0.75); h.part(m).material_override=ma
 			g.prop("torch6v",at.call(0.7,0.5,0.0),0.5,true,false,1.2); g.prop("spade",at.call(-0.8,0.3,0.0),0.4,true,false,1.0,Vector3(0,0,0.12)); g.blob("snowroof",at.call(0,-0.5,-0.05),Vector3(1.5,0.45,0.9)); g.blob("snowroof",at.call(0.3,0.35,-0.10),Vector3(1.2,0.30,0.8))
 		"kill":
 			var w:=Wolf.new(true); n.add_child(w); w.scale=Vector3.ONE*1.3; w.position=at.call(0,0,0.02); w.play("death"); for k in 60: w._process(0.05)
-			w.set_process(false); for k in 7: var a:=k*2.4; g.blob("gore",at.call(cos(a)*(0.4+k*0.16),sin(a)*(0.4+k*0.14),0.0),Vector3(0.75-0.05*k,0.09,0.55-0.04*k),a)
+			w.set_process(false); for k in 7: var a:=k*2.4; g.blob("gore",at.call(cos(a)*(0.4+k*0.16),sin(a)*(0.4+k*0.14),0.0),Vector3(0.95-0.07*k,0.035,0.75-0.06*k),a)
 		"balloon":
 			var m:=MeshInstance3D.new(); var sp:=SphereMesh.new(); sp.radius=1.5; sp.height=1.5; sp.radial_segments=18; sp.rings=8; m.mesh=sp; var ma:=StandardMaterial3D.new(); ma.albedo_color=Color(0.72,0.25,0.06); ma.roughness=0.55; ma.normal_enabled=true; ma.normal_texture=load("res://assets/tex/Snow006_n.jpg"); ma.normal_scale=1.6; m.material_override=ma; m.scale=Vector3(1.2,0.55,0.9); m.position=at.call(-1.7,-1.2,0.12); m.rotation=Vector3(0.1,0.4,0.12); n.add_child(m)
 			for k in 5: var q0:Vector3=at.call(-1.4+k*0.35,-0.9+k*0.25,0.1); var q1:Vector3=at.call(-1.05+k*0.35,-0.65+k*0.25,0.1); g.box("darksteel",(q0+q1)/2,Vector3(0.015,0.015,0.45),Basis.looking_at((q1-q0).normalized()).get_euler(),false)

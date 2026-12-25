@@ -82,3 +82,5 @@ t=T(6); save("lure",(np.sin(2*np.pi*98*t)+.5*np.sin(2*np.pi*98.5*t)+.35*np.sin(2
 def bark(f0): t=T(.22); p=np.cumsum(np.interp(t,[0,.04,.22],[f0*.8,f0*1.25,f0*.7]))/SR*2*np.pi; return f(np.tanh(1.6*(np.sin(p)+.55*np.sin(2*p)+.3*np.sin(3*p)+.5*bp(n(.22),300,1400))),'low',1500)*np.interp(t,[0,.012,.08,.22],[0,1,.6,0])
 save("bark",verb(seq(.75,[(0,bark(235),1),(.30,bark(215),.85)]),.5,.18),.55)
 t=T(1.0); save("whine",np.sin(2*np.pi*np.cumsum(np.interp(t,[0,.3,1],[430,560,390]))/SR)*np.interp(t,[0,.15,.6,1],[0,1,.5,0])*(1+.25*np.sin(2*np.pi*17*t)),.25)
+# Klangstein: ein weicher, runder Ton (Tonhoehe kommt ueber das Abspieltempo)
+t=T(2.2); save("tone",verb((np.sin(2*np.pi*220*t)+.35*np.sin(2*np.pi*440.6*t)*np.exp(-t/.5)+.12*np.sin(2*np.pi*1188*t)*np.exp(-t/.12))*np.exp(-t/.7)*np.interp(t,[0,.02,2.2],[0,1,1]),1.6,.35),.5)

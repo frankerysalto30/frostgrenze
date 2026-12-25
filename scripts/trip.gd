@@ -278,7 +278,7 @@ func event(ev:String,a:Variant)->void:
 		"free": hud.msg("Die Raupe ist frei.",4)
 		"port": Sfx.at("horn",pas.at_.ship,8,320); S.journal.say(PORT_RADIO)
 		"steam": Sfx.at("horn",pas.at_.ship,8,320); S.journal.say(STEAM_RADIO)
-		"end": ending=0.001; S.journal.stats=a; hud.fade(2.0); Sfx.at("horn",pas.at_.ship,8,320); S.journal.say(Heart.END if S.heart.on() else END_RADIO2 if S.rescue.on() and S.rescue.saved()==3 else END_RADIO)
+		"end": ending=0.001; S.journal.stats=a; hud.fade(2.0); Sfx.at("horn",pas.at_.ship,8,320); S.journal.say(Heart.END if S.heart.on() else Dawn.END if S.dawn.on() else END_RADIO2 if S.rescue.on() and S.rescue.saved()==3 else END_RADIO)
 		"home":
 			var p:=World.local; hud.close(); hud.root.visible=true; p.cam.current=true; p.vmr.visible=true; p.position=World.spawn_pos(); p.velocity=Vector3.ZERO; p.hp=100; p.body=37.0; p.downed=false; p.wet=0; seat_was=-1; hud.fade(2.5); hud.msg("Ein neuer Winter. Eure Basis steht noch, und das Funkgerät rauscht wieder.",9)
 ## Schlussbild: Das Schiff legt ab, danach die Uebersicht
@@ -295,7 +295,7 @@ func _next_winter()->void:
 	if World.structs.has(old.cargo): keep=World.structs[old.cargo].items.duplicate(true)
 	for id in World.structs.keys(): if id==old.cargo or World.structs[id].position.x>1000.0: World.s_remove.rpc(id)
 	for id in World.enemies.keys(): World.s_egone.rpc(id)
-	S.state=Story.fresh(); var s:=S.state; s.seed=randi_range(1,999999); s.winter=old.winter+1; s.notes=old.notes; s.tapes=old.tapes; for k in ["coins","jobs","ups","dog"]: s[k]=old[k]
+	S.state=Story.fresh(); var s:=S.state; s.seed=randi_range(1,999999); s.winter=old.winter+1; s.notes=old.notes; s.tapes=old.tapes; for k in ["coins","jobs","ups","dog","chron","omenlast"]: s[k]=old[k]
 	s.spot=S.pick_spot(); S.boss_id=0
 	# Die Raupe ist repariert und braucht nur Diesel, Tresor und Silo stehen offen
 	for k in Story.PARTS: s.parts[k]=true; s.inst[k]=true

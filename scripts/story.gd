@@ -34,6 +34,9 @@ var rescue:Rescue	## Ueberlebende ab dem zweiten Winter
 var tapes:Tapes		## Nebenspur "Der Ton"
 var drop:Drop			## Versorgungsabwuerfe und Lauerer
 var jobs:Jobs		## Auftraege, Marken, Haendler
+var omen:=Omen.new()		## Zeichen des Winters
+var chron:=Chron.new()		## Chronik und Errungenschaften
+var dawn:Dawn		## vierter Winter: die Heimkehrer
 var dog:Dog			## Buran, der Schlittenhund
 var nights:=Nights.new()	## besondere Naechte
 var heart:Heart		## dritter Winter: das Bohrloch im See
@@ -49,7 +52,7 @@ var boss_id:=0
 var sync_t:=0.0
 var hum:AudioStreamPlayer3D
 
-static func fresh()->Dictionary: return {"seed":0,"heard":0,"parts":{},"inst":{},"fuel":[false,false,false],"filled":0,"braz":[0.0,0.0,0.0],"thaw":0.0,"silo":false,"safe":false,"map":false,"notes":[],"locks":[],"boss":0,"packs":[false,false,false],"spot":0,"running":false,"lured":false,"winter":0,"tapes":[]}.merged(Trip.FRESH.duplicate(true)).merged(Rescue.FRESH.duplicate(true)).merged(Heart.FRESH.duplicate(true)).merged(Drop.FRESH.duplicate(true)).merged(Jobs.FRESH.duplicate(true)).merged(Dog.FRESH.duplicate(true)).merged(Nights.FRESH.duplicate(true))
+static func fresh()->Dictionary: return {"seed":0,"heard":0,"parts":{},"inst":{},"fuel":[false,false,false],"filled":0,"braz":[0.0,0.0,0.0],"thaw":0.0,"silo":false,"safe":false,"map":false,"notes":[],"locks":[],"boss":0,"packs":[false,false,false],"spot":0,"running":false,"lured":false,"winter":0,"tapes":[]}.merged(Trip.FRESH.duplicate(true)).merged(Rescue.FRESH.duplicate(true)).merged(Heart.FRESH.duplicate(true)).merged(Drop.FRESH.duplicate(true)).merged(Jobs.FRESH.duplicate(true)).merged(Dog.FRESH.duplicate(true)).merged(Dawn.FRESH.duplicate(true)).merged(Nights.FRESH.duplicate(true)).merged(Omen.FRESH.duplicate(true)).merged(Chron.FRESH.duplicate(true))
 func new_game()->void:
 	state=fresh(); state.seed=randi_range(1,999999); refresh()
 func set_state(d:Dictionary)->void:
@@ -95,12 +98,12 @@ func goals(all:=false)->Array:
 		for k in PARTS: var w:={"battery":"im Lager der Relaisstation","pump":"im Tresor des Militärlagers","track":"im zugefrorenen Silo beim Hof"}; g.append(["%s einbauen"%PARTS[k] if s.parts.has(k) else "%s holen: %s"%[PARTS[k],w[k]],s.inst.has(k)])
 		var f:int=s.fuel.count(true); g.append(["Diesel: %d von 3 Kanistern getankt%s"%[s.filled,", %d dabei"%(f-s.filled) if f>s.filled else ""],s.filled>=3])
 		if ready(): g.append(["Pistenraupe starten",s.running])
-		g.append_array(heart.goals())
+		g.append_array(heart.goals()); g.append_array(dawn.goals())
 		if rescue.on():
 			for i in 3: if s.npc[i]==1: g.append(["%s zur Jagdhütte bringen"%Rescue.PEOPLE[i].name,false])
 			g.append(["Notrufe anpeilen (T) und die Leute retten: %d von 3"%rescue.saved(),rescue.done()])
-	if s.running and rescue.done() and heart.done(): g.append(["Funkgerät: NORDSTERN Bescheid geben",s.heard>2])
-	g.append_array(tapes.goals()); g.append_array(drop.goals()); g.append_array(jobs.goals())
+	if s.running and rescue.done() and heart.done() and dawn.done(): g.append(["Funkgerät: NORDSTERN Bescheid geben",s.heard>2])
+	g.append_array(tapes.goals()); g.append_array(drop.goals()); g.append_array(jobs.goals()); g.append_array(omen.goals())
 	if s.trip>0:
 		g=[]; var km:=maxi(0,int(trip.z-Passage.PORT_Z)); var rh:=" (Raupe %d %%)"%int(s.hp)
 		g.append(["Über den Pass zum Hafen, noch %d m%s"%[km,rh],s.trip>1])
@@ -133,7 +136,7 @@ func entries()->Array:
 	if state.notes.has("fischer"): o.append(["Kodetafel",_table("   ")])
 	return o
 func _radio(i:int)->Array:
-	var o:=[]; for l in (RADIO if state.winter==0 else (RADIO2 if rescue.on() else Heart.RADIO))[i]: o.append(l%[", ".join(code_words()),", ".join(code_words())] if l.contains("%s") else l)
+	var o:=[]; for l in (RADIO if state.winter==0 else (RADIO2 if rescue.on() else (Heart.RADIO if heart.on() else Dawn.RADIO)))[i]: o.append(l%[", ".join(code_words()),", ".join(code_words())] if l.contains("%s") else l)
 	return o
 func _table(sep:="\n")->String:
 	var p:=_perm(); var a:=PackedStringArray(); for i in WORDS.size(): a.append("%s = %d"%[WORDS[i],p[i]])
@@ -158,6 +161,7 @@ func marks()->Array:
 	if not s.parts.has("battery"): o.append([World.st.position,c,"Batterie"])
 	if not s.parts.has("pump"): o.append([at_.safe,c,"Tresor"]); if not s.notes.has("fischer"): o.append([at_.shack,c,"Kodetafel"])
 	if not s.parts.has("track"): o.append([at_.silo,c,"Silo"])
+	o.append_array(dawn.marks())
 	if heart.on() and s.h<3: o.append([at_.hole+Vector3(0,2.0,0),c,"Bohrgerät"])
 	for i in 3: if s.npc[i]==1: o.append([rescue.who[i].position+Vector3(0,2.0,0),Color(0.6,0.9,0.6),Rescue.PEOPLE[i].name])
 	if s.notes.has("funker"): for i in 3: if not s.fuel[i]: o.append([at_["sled%d"%i],c,"Diesel"])
@@ -165,12 +169,12 @@ func marks()->Array:
 
 # ---------- Host: Bitten der Spieler ----------
 func ask(w:String,v:Variant,by:int)->void:
-	var s:=state; if jobs.ask(w,v,by) or dog.ask(w,v,by) or trip.ask(w,v,by) or rescue.ask(w,v,by) or tapes.ask(w,v) or heart.ask(w,v) or drop.ask(w,v,by): return
+	var s:=state; if omen.ask(w,v) or jobs.ask(w,v,by) or dog.ask(w,v,by) or dawn.ask(w,v,by) or trip.ask(w,v,by) or rescue.ask(w,v,by) or tapes.ask(w,v) or heart.ask(w,v) or drop.ask(w,v,by): return
 	match w:
 		"radio":
 			if s.heard==0: s.heard=1
 			elif s.heard==1 and World.pz.powered: s.heard=2
-			elif s.heard==2 and s.running and rescue.done() and heart.done(): s.heard=3
+			elif s.heard==2 and s.running and rescue.done() and heart.done() and dawn.done(): s.heard=3
 			push("radio",s.heard-1)
 		"note": if NOTES.has(v) and not s.notes.has(v): s.notes.append(v); push("note",v)
 		"lock": if not s.locks.has(v) and v in ["safe","silo"]: s.locks.append(v); push("",null)
@@ -192,7 +196,7 @@ func ask(w:String,v:Variant,by:int)->void:
 			if s.safe: return
 			if v==code(): s.safe=true; push("safe",null); _wake_boss()
 			else: World.s_sound.rpc("empty",at_.safe); World.s_msg.rpc("Falsch. Das Knacken hallt durch das Lager.",4); for e in World.enemies.values(): e.alert(at_.safe,45.0)
-func push(ev:String,v:Variant)->void: World.s_story.rpc(state,ev,v)
+func push(ev:String,v:Variant)->void: chron.note(ev,v); World.s_story.rpc(state,ev,v)
 func _lure()->void: World._wave("Das Feuer am Silo lockt etwas an …",2+World.players.size())
 func _wake_boss()->void:
 	state.boss=1; await get_tree().create_timer(3.5).timeout
@@ -200,7 +204,7 @@ func _wake_boss()->void:
 	if World.enemies.has(boss_id) and World.enemies[boss_id].sleep: World.e_wake.rpc(boss_id); World.s_msg.rpc("Das Eis am Tresor bricht.",5); World.enemies[boss_id].alert(at_.safe,99.0)
 func tick(d:float)->void:
 	trip.tick(d); if trip.away(): return
-	rescue.tick(d); heart.tick(d); drop.tick(d); jobs.tick(d); nights.tick(); dog.tick(d)
+	rescue.tick(d); heart.tick(d); dawn.tick(d); drop.tick(d); jobs.tick(d); nights.tick(); dog.tick(d); omen.tick(); chron.tick()
 	var s:=state; var lit:=0
 	for i in 3:
 		if s.braz[i]>0:
@@ -229,7 +233,7 @@ func tick(d:float)->void:
 # ---------- Alle: neuer Stand ----------
 func apply(d:Dictionary,ev:String,v:Variant)->void:
 	if not multiplayer.is_server(): state=d
-	refresh(); var hud:=World.hud; trip.event(ev,v); rescue.event(ev,v); heart.event(ev,v); drop.event(ev,v); jobs.event(ev,v); nights.event(ev); dog.event(ev,v); tapes.event(ev,v)
+	refresh(); var hud:=World.hud; trip.event(ev,v); rescue.event(ev,v); heart.event(ev,v); dawn.event(ev,v); drop.event(ev,v); jobs.event(ev,v); nights.event(ev); omen.event(ev,v); chron.event(ev,v); dog.event(ev,v); tapes.event(ev,v)
 	match ev:
 		"radio": journal.say(_radio(v)); if v==1: hud.toast("Neue Ziele. Tagebuch mit J öffnen.")
 		"note": hud.toast("Im Tagebuch (J): %s"%NOTES[v][0]); if v=="fischer": hud.toast("Die Kodetafel steht jetzt im Tagebuch (J).")
@@ -251,7 +255,7 @@ func refresh()->void:
 	if s.running and not hum.playing: hum.play()
 	elif not s.running and hum.playing: hum.stop()
 	if s.trip==0 and trip.pas or s.spot!=spot_now: _place_raupe()
-	trip.refresh(); rescue.refresh(); drop.refresh(); jobs.refresh(); dog.refresh()
+	trip.refresh(); rescue.refresh(); drop.refresh(); jobs.refresh(); dog.refresh(); dawn.refresh()
 func heat(p:Vector3)->float:
 	if state.is_empty(): return 0.0
 	var h:=dog.heat(p)
@@ -293,12 +297,12 @@ func setup(t:Terrain)->void:
 	ter=t; name="Story"; add_child(acts); journal=null; var g:=Geo.new(31)
 	# Funkgeraet in der Huette
 	var hy:float=ter.pad_y["cabin"]+0.18; var r:=Vector3(2.55,hy+0.93,20.25); var rg:=Geo.new(); rg.prop("radio",Vector3(-0.02,-0.125,-0.13),-PI/2,false,false); rg.solid(Vector3(0,0.03,-0.13),Vector3(0.36,0.30,0.5)); _mesh(rg,r)
-	act(Vector3(0.45,0.5,0.55),r,func()->String: return "Funkgerät: NORDSTERN rufen" if (state.heard==1 and World.pz.powered) or (state.heard==2 and state.running and rescue.done() and heart.done()) else "Funkgerät abhören",func()->void: World.c_story.rpc_id(1,"radio"))
+	act(Vector3(0.45,0.5,0.55),r,func()->String: return "Funkgerät: NORDSTERN rufen" if (state.heard==1 and World.pz.powered) or (state.heard==2 and state.running and rescue.done() and heart.done() and dawn.done()) else "Funkgerät abhören",func()->void: World.c_story.rpc_id(1,"radio"))
 	_note("jaeger",Vector3(2.0,hy+0.80,20.12),0.3)
 	# Pistenraupe
 	raupe=Raupe.new(); add_child(raupe); _place_raupe()
 	raupe_act=Act.make(Vector3(3.3,2.2,4.0),Vector3(0,1.1,-1.0),func()->String: return _raupe_label(),func()->void: _raupe_use(),1.6); raupe.add_child(raupe_act)
-	raupe.add_child(Act.make(Vector3(3.3,2.2,1.5),Vector3(0,1.1,-2.5),func()->String: return trip.hood_label(),func()->void: trip.hood_use(),2.6)); trip=Trip.new(); trip.S=self; add_child(trip); rescue=Rescue.new(); rescue.S=self; add_child(rescue); tapes=Tapes.new(); tapes.S=self; add_child(tapes); heart=Heart.new(); heart.S=self; add_child(heart); heart.setup(); drop=Drop.new(); drop.S=self; add_child(drop); jobs=Jobs.new(); jobs.S=self; add_child(jobs); nights.S=self; dog=Dog.new(); dog.S=self; add_child(dog)
+	raupe.add_child(Act.make(Vector3(3.3,2.2,1.5),Vector3(0,1.1,-2.5),func()->String: return trip.hood_label(),func()->void: trip.hood_use(),2.6)); trip=Trip.new(); trip.S=self; add_child(trip); rescue=Rescue.new(); rescue.S=self; add_child(rescue); tapes=Tapes.new(); tapes.S=self; add_child(tapes); heart=Heart.new(); heart.S=self; add_child(heart); heart.setup(); drop=Drop.new(); drop.S=self; add_child(drop); jobs=Jobs.new(); jobs.S=self; add_child(jobs); nights.S=self; omen.S=self; chron.S=self; dawn=Dawn.new(); dawn.S=self; add_child(dawn); dog=Dog.new(); dog.S=self; add_child(dog)
 	hum=AudioStreamPlayer3D.new(); hum.stream=Sfx.loop("engine"); hum.unit_size=5; hum.max_db=-6; hum.volume_db=-8; hum.max_distance=70; hum.bus="Effekte"; raupe.add_child(hum)
 	# Batterie im Lager der Relaisstation
 	var sp:=World.st.position; var bg:=Geo.new(); bg.box("black",Vector3.ZERO,Vector3(0.42,0.26,0.24)); for x in [-0.14,0.14]: bg.cyl("steel",Vector3(x,0.15,0),0.022,0.022,0.05)

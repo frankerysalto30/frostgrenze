@@ -208,4 +208,15 @@ func trip(w:Node)->void:
 	var G:Dog=S.dog; ok(await until(func()->bool: return G.b!=null),"Hund bei beiden da"); if not host: w.c_story.rpc_id(1,"dogfeed",null)
 	ok(await until(func()->bool: return G.mine() and G.st().who!=1),"Folgt dem Mitspieler"); ok(await until(func()->bool: return G.b.position.distance_to(w.ter.at(6,38))<5.0,15),"Und ist bei ihm"); await wait(0.6)
 	if not host: p.spawn_grace=0; p.damage(999); ok(p.downed,"Mitspieler am Boden"); ok(await until(func()->bool: return not p.downed,6),"Buran holt ihn hoch")
+	# Zeichen des Winters und die Heimkehrer
+	await wait(0.5); if host: S.omen.draw()
+	ok(await until(func()->bool: return S.omen.open()),"Drei Zeichen bei beiden"); var pick:String=S.omen.st().opts[2]; if not host: w.c_story.rpc_id(1,"omen",pick)
+	ok(await until(func()->bool: return S.omen.is_(pick) and S.chron.st().log.size()>0),"Mitspieler wählt für beide"); await wait(0.4)
+	var DW:Dawn=S.dawn; if host: S.state.winter=3; S.state.heard=2; S.push("",null)
+	ok(await until(func()->bool: return DW.on() and DW.horn!=null),"Schalltrichter bei beiden"); if not host: p.position=DW.horn.position+Vector3(0,0.4,2.0); await wait(0.6); w.c_story.rpc_id(1,"horn",null)
+	ok(await until(func()->bool: return DW.carries(2 if host else p.pid) or DW.st().horn==1),"Mitspieler trägt ihn"); if not host: p.position=DW.ring()+Vector3(0,0.3,2.2)
+	await wait(0.8); ok(DW.horn.position.distance_to(DW.ring())<6.0,"Er kommt am Steinkreis mit"); if not host: w.c_story.rpc_id(1,"altar",null)
+	ok(await until(func()->bool: return DW.st().horn==2),"Aufgestellt"); if host: DW.st().seq=2; await wait(0.3); w.c_story("altar"); DW.home_t=0
+	ok(await until(func()->bool: return DW.sings() and w.enemies.values().any(func(e:Enemy)->bool: return e.kind=="heim")),"Ton und Heimkehrer bei beiden"); await wait(0.5); if host: DW.st().t=0.1
+	ok(await until(func()->bool: return DW.freed() and S.chron.has("dawn")),"Geschafft, Errungenschaft bei beiden")
 	await wait(1.0); print("RESULT ","[H]" if host else "[C]"," fails=",fails); await wait(0.5 if not host else 5.0); get_tree().quit(fails)

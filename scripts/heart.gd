@@ -24,7 +24,7 @@ var lamp:OmniLight3D
 var hum:AudioStreamPlayer3D
 var used:={}		## Lockbojen, die schon gewirkt haben
 
-func on()->bool: var w:int=S.state.get("winter",0); return w>0 and w%2==0
+func on()->bool: var w:int=S.state.get("winter",0); return w%3==2
 func done()->bool: return not on() or S.state.h==3
 func quiet()->bool: return on() and S.state.h==3
 func ready()->bool: return on() and S.state.heard>1 and not S.trip.away()

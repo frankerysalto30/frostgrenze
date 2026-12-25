@@ -252,7 +252,7 @@ func _physics_process(d:float)->void:
 	if run_on and mv.y>-0.1: run_on=false
 	if sleeping and mv.length()>0.3: wake_up()
 	var run:=(Input.is_action_pressed("sprint") if not Game.cfg.run_toggle else run_on) and mv.y<-0.1 and stamina>1.0 and aim<0.3 and not lock and not downed
-	var sp:=(RUN*(1.06 if World.story.jobs.up("schuhe") else 1.0) if run else WALK)*(1.0-0.38*cold)*lerpf(1.0,0.55,aim); var dir:=Vector3(mv.x,0,mv.y).rotated(Vector3.UP,yaw)
+	var sp:=(RUN*(1.06 if World.story.jobs.up("schuhe") else 1.0) if run else WALK)*(1.0-0.38*cold)*lerpf(1.0,0.55,aim)*(0.62 if World.story.dawn.carries(pid) else 1.0); var dir:=Vector3(mv.x,0,mv.y).rotated(Vector3.UP,yaw)
 	stamina=clampf(stamina+(-11.0*(1.0-skill.f("lauf")) if run and mv.length()>0.1 else 9.0*(1.0-0.5*cold))*d,0,100)
 	if run: wet=minf(100,wet+d*0.10)
 	if run and mv.length()>0.1 and is_on_floor(): skill.up("lauf",Vector2(velocity.x,velocity.z).length()*d/30.0)
@@ -523,6 +523,7 @@ func _view(d:float)->void:
 	var dd:=minf(d,0.05); arms.vel+=(-kick_p*260.0-arms.vel*22.0)*dd; kick_p+=arms.vel*dd; arms.rvel+=(-kick_r*230.0-arms.rvel*20.0)*dd; kick_r+=arms.rvel*dd
 	var h:Node3D=vm[wpn]; pose_p=pose_p.lerp(p,minf(1,d*18)); pose_r=pose_r.lerp(rot,minf(1,d*18)); h.rotation=pose_r+kick_r*(0.3+0.7*free); h.position=pose_p+kick_p*(0.5+0.5*free)
 func attack()->void:
+	if World.story.dawn.carries(pid): busy=0.6; World.c_story.rpc_id(1,"horndrop",null); return
 	if wpn==1:
 		if mag>0: shoot()
 		elif count("ammo")>0: reload()

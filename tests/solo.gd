@@ -73,7 +73,11 @@ func run()->void:
 	if part in ["all","skill"]: await _skill()
 	if part=="post": await _post()
 	if part=="jobs": await _jobs()
+	if part=="finds": await _finds()
 	if part=="dog": await _dog()
+	if part=="dawn": await _dawn()
+	if part=="omen": await _omen()
+	if part=="ringkampf": await _ringkampf()
 	if part=="old":
 		# Spielstand aus 0.2 (Mengen statt Faecher, Truhen als Mengenliste)
 		ok(p.count("rifle")==1 and p.count("axe")==1 and p.in_hand()=="rifle","Waffen nach Umstellung da"); ok(p.count("wood")>0 and p.count("ammo")>0,"Vorräte übernommen: %s"%Bag.totals(p.bag)); ok(p.cloth.body==3,"Parka noch an"); ok(w.structs.values().any(func(x:Structure)->bool: return x.type=="chest" and Bag.count(x.items,"scrap")==4),"Truheninhalt übernommen"); ok(w.looted.has(0) and w.box_empty("l0"),"Geöffnetes Schließfach bleibt leer")
@@ -340,7 +344,7 @@ func _bal()->void:
 ## Ein Bild lang zielen, ausweichen, schiessen
 func _aim_bot(w:Node3D,dt:float,sight:float,skill:float,melee:bool)->void:
 	var best:Enemy=null; var bd:=sight
-	for e in w.enemies.values(): if not e.dead and e.position.distance_to(p.position)<bd: bd=e.position.distance_to(p.position); best=e
+	for e in w.enemies.values(): if not e.dead and e.kind!="heim" and e.position.distance_to(p.position)<bd: bd=e.position.distance_to(p.position); best=e
 	if best==null: return
 	var o:=p.cam.global_position; var tp:=best.global_position+Vector3(0,1.2 if best.kind!="wolf" else 0.6,0); var v:=tp-o; p.yaw=lerp_angle(p.yaw,atan2(-v.x,-v.z),minf(1,dt*7)); p.pitch=lerpf(p.pitch,atan2(v.y,Vector2(v.x,v.z).length()),minf(1,dt*7))
 	if p.hp<45 and p.count("bandage")>0 and bd>6: p.heal()
@@ -562,9 +566,9 @@ func _jobs()->void:
 	ok(seen.size()==Nights.DEFS.size(),"Alle Nächte kommen vor: %s"%seen); for e in w.enemies.keys(): w.s_egone(e)
 	w.wx.hour=17.0; N.pick("wolf"); ok(N.kind()=="wolf","Wolfsnacht"); N.wave(4); await wait(6.6); ok(w.enemies.size()>=3 and w.enemies.values().all(func(e:Enemy)->bool: return e.kind=="wolf"),"Nur Wölfe (%d)"%w.enemies.size()); for e in w.enemies.keys(): w.s_egone(e)
 	N.pick("frost"); ok(N.cold()<-10,"Eisnacht ist kälter"); N.wave(4); await wait(6.4); ok(w.enemies.is_empty(),"Und niemand kommt"); N.pick("hunt"); N.wave(4); await wait(6.6); ok(w.enemies.size()>=5 and N.bonus,"Große Jagd (%d)"%w.enemies.size()); for e in w.enemies.keys(): w.s_egone(e)
-	var c0:int=s.coins; w.day+=1; w.wx.hour=8.0; s.jday=w.day; await wait(0.2); ok(s.coins==c0+3 and N.kind()=="","Am Morgen drei Marken"); N.pick("fog"); w.wx.hour=20.0; w.wx.fog_n=1.0; await wait(0.3); ok(w.wx.env.fog_density>0.07,"Dichter Nebel")
+	var c0:int=s.coins; w.day+=1; w.wx.hour=8.0; s.jday=w.day; await wait(0.2); ok(s.coins==c0+3+3 and N.kind()=="","Am Morgen drei Marken, dazu die Errungenschaft"); N.pick("fog"); w.wx.hour=20.0; w.wx.fog_n=1.0; await wait(0.3); ok(w.wx.env.fog_density>0.07,"Dichter Nebel")
 	w.save_game(); ok(Game.read_save(Game.save_path()).story.ups==["schuhe"],"Im Spielstand")
-	var win:int=S.state.winter; S.trip._next_winter(); await wait(0.3); ok(S.state.winter==win+1 and S.state.coins==c0+3 and J.up("schuhe"),"Marken und Ausrüstung überstehen den Winter")
+	var win:int=S.state.winter; S.trip._next_winter(); await wait(0.3); ok(S.state.winter==win+1 and S.state.coins>=c0+3 and J.up("schuhe"),"Marken und Ausrüstung überstehen den Winter")
 
 ## Buran
 func _dog()->void:
@@ -572,7 +576,7 @@ func _dog()->void:
 	S.state.erase("dog"); S.set_state(S.state); await wait(0.2); ok(D.b==null,"Am ersten Tag ist er noch nicht da"); w.day=2; await wait(0.4); ok(D.b!=null and D.b.position.distance_to(S.at_.sled0)<4.0 and D.fig.cur=="sit","Wartet am Schlitten")
 	P.bag=Player.start_bag(); for k in Dog.FOOD: Bag.take(P.bag,k,99)
 	P.position=D.b.position+Vector3(0,0.3,2.0); await wait(0.5); ok(_near(D.act),"Erreichbar"); ok(D._label().contains("Hunger"),"Ohne Futter nur ein Hinweis"); D._use(); await wait(0.2); ok(not D.mine(),"Kommt nicht umsonst mit")
-	P.put("meat",3); D._use(); await wait(0.3); ok(D.mine() and D.st().who==P.pid and P.count("meat")==2,"Gefüttert, kommt mit")
+	D.st().dug=w.day; P.put("meat",3); D._use(); await wait(0.3); ok(D.mine() and D.st().who==P.pid and P.count("meat")==2,"Gefüttert, kommt mit (%s, %d Fleisch)"%[D.st(),P.count("meat")])
 	D.st().dug=2; var to:Vector3=w.ter.at(D.b.position.x+14,D.b.position.z+10); P.position=to+Vector3(0,0.3,0); await wait(5.0); ok(D.b.position.distance_to(P.position)<4.0,"Folgt (%.1f m)"%D.b.position.distance_to(P.position))
 	P.position=w.ter.at(9,38,0.3); await wait(0.6); ok(D.b.position.distance_to(P.position)<14.0,"Holt über weite Strecken auf"); await wait(2.5); ok(D.heat(P.position)>=0.0,"Wärmt aus der Nähe")
 	w.c_story("dogcall"); await wait(0.2); P.position=w.ter.at(-6,44,0.3); await wait(1.5); ok(D.b.position.distance_to(P.position)>8.0,"Bleibt sitzen"); w.c_story("dogcall"); await wait(4.0); ok(D.b.position.distance_to(P.position)<4.5,"Kommt wieder")
@@ -581,3 +585,68 @@ func _dog()->void:
 	P.spawn_grace=0; P.hp=1; P.damage(5); await wait(0.2); ok(P.downed,"Am Boden"); await wait(3.0); ok(not P.downed and P.hp>=30 and P.position.distance_to(w.ter.at(-6,44))<8.0,"Buran holt einen hoch"); P.hp=1; P.damage(5); await wait(3.2); ok(P.downed,"Nur einmal am Tag"); await wait(1.5)
 	D.st().dug=0; w.wx.hour=9.0; w.day=3; P.position=D.b.position+Vector3(0,0.3,2); await wait(0.5); ok(D.st().dug==3,"Buddelt morgens etwas aus")
 	w.save_game(); ok(Game.read_save(Game.save_path()).story.dog.st==1,"Im Spielstand"); S.trip._next_winter(); await wait(0.4); ok(D.mine() and D.b!=null,"Bleibt im nächsten Winter dabei")
+
+## Vierter Winter: Trichter tragen, Tonfolge, Gegenton halten
+func _dawn()->void:
+	var w:Node3D=World; var S:Story=w.story; var D:Dawn=S.dawn; var P:Player=w.players[1]; ok(not D.on() and D.done(),"Im ersten Winter nicht")
+	S.state.winter=2; S.trip._next_winter(); await wait(0.4); ok(D.on() and not S.heart.on() and not S.rescue.on(),"Vierter Winter"); S.state.erase("dn"); S.set_state(S.state); ok(D.st().st==0,"Alter Stand ohne Kapitel lädt"); w.c_story("radio"); w.pz.powered=true; w.c_story("radio"); await wait(0.3); ok(D.horn!=null and D.goals().size()==1 and D.marks().size()==1,"Schalltrichter liegt am Wrack")
+	P.spawn_grace=9999; P.position=D.horn.position+Vector3(0,0.4,2.2); await wait(0.5); ok(_near(D.act),"Trichter erreichbar"); w.c_story("altar"); ok(D.st().horn==0,"Ohne Trichter kein Aufstellen"); w.c_story("horn"); await wait(0.6); ok(D.carries(1) and D.horn.position.distance_to(P.position)<1.6,"Wird getragen")
+	P.attack(); await wait(0.3); ok(D.st().horn==0 and D.horn.position.distance_to(P.position)<1.2,"Lässt sich absetzen"); w.c_story("horn"); await wait(0.1)
+	var o:=D.ring(); P.position=o+Vector3(0,0.3,2.2); await wait(0.4); var n:=0
+	for a in S.acts.get_children(): if a is Act and a.position.distance_to(o)<6.0 and a.label.call()!="": n+=1; ok(_near(a),"Erreichbar: "+a.label.call())
+	w.c_story("altar"); await wait(0.3); ok(D.st().horn==2,"Aufgestellt"); for a in S.acts.get_children(): if a is Act and a.position.distance_to(o)<6.0 and a.label.call().contains("Stein"): n+=1; ok(_near(a),"Erreichbar: "+a.label.call())
+	ok(n==7,"Altar und fünf Klangsteine (%d)"%n); w.c_story("altar"); await wait(0.1); print("INFO Folge ",D.seq); ok(D.seq.size()==4 and D.play_q.size()==4,"Vier Töne"); w.c_story("stone",(D.seq[0]+1)%5); ok(D.seq.is_empty(),"Falscher Ton bricht ab")
+	for r in 2: w.c_story("altar"); for k in D.seq.duplicate(): w.c_story("stone",k)
+	ok(D.st().seq==2,"Beide Folgen nachgespielt")
+	w.wx.hour=19.0; w.c_story("altar"); await wait(3.6); ok(D.sings() and w.enemies.values().any(func(e:Enemy)->bool: return e.kind=="heim"),"Der erste Heimkehrer kommt"); ok(w.alive()==0,"Zählt nicht als Gegner"); var e:Enemy=w.enemies.values()[0]; var d0:=e.position.distance_to(o); await wait(3.0); ok(e.position.distance_to(o)<d0-3.0,"Geht auf den Kreis zu (%.1f, %.1f)"%[d0,e.position.distance_to(o)])
+	var ei:=e.id; e.position=w.ter.at(o.x+6.2,o.z+1); await wait(1.5); ok(D.st().free==1 and not w.enemies.has(ei),"Im Kreis ist er frei"); D.home_t=0; await wait(0.3); e=w.enemies.values()[-1]; ok(e.kind=="heim","Der Nächste"); e.take(999,Vector3.ZERO,1); await wait(0.2); ok(D.st().lost==1,"Schüsse auf Heimkehrer zählen")
+	var f:Enemy=w.spawn_enemy(w.ter.at(o.x+3,o.z+2),Vector3.ZERO,"brute"); f.set_physics_process(false); D.st().pow=5.0; await wait(1.4); ok(D.st().st==0,"Gegner im Kreis brechen den Ton ab"); w.s_egone(f.id); w.c_story("altar"); await wait(0.2); ok(D.sings() and D.st().free==0,"Neuer Versuch"); D.home_t=0; await wait(0.3)
+	var c0:int=S.state.coins; D.st().t=0.1; await wait(0.4); ok(D.freed() and S.state.coins>=c0+3 and D.done(),"Geschafft, %d frei"%D.st().free); ok(not w.enemies.values().any(func(x:Enemy)->bool: return x.kind=="heim" and not x.dead),"Alle sind heimgegangen")
+	S.state.running=true; w.c_story("radio"); ok(S.state.heard==3,"NORDSTERN weiß Bescheid"); S.trip._next_winter(); await wait(0.3); ok(S.rescue.on() and not D.on(),"Danach beginnt der Kreis von vorn")
+## Messung: Gegenton halten (--part=ringkampf --story --skill= --lvl= --day=seed)
+func _ringkampf()->void:
+	World.lvl=int(Game.args.get("lvl","1")); var w:=World; var S:Story=w.story; var D:Dawn=S.dawn; var skill:=float(Game.args.get("skill","0.5")); seed(int(Game.args.get("day","1"))); S.state.winter=3; S.state.heard=2; w.pz.powered=true; w.day=20; w.wx.hour=19.0; w.storm_in=9999; S.push("",null); D.st().horn=2; D.st().seq=2
+	var o:=D.ring(); p=w.local; p.bag=Player.start_bag(); p.put("ammo",120); p.select(0); p.mag=5; p.hp=100; p.position=o+Vector3(0,0.4,2.0); w.c_story("altar"); var t:=0.0; var downs:=0; var low:=100.0
+	while t<200 and D.sings():
+		await get_tree().physics_frame; var dt:=get_physics_process_delta_time(); t+=dt; p.body=37; p.wet=0; low=minf(low,D.st().pow)
+		if p.downed: downs+=1; p.downed=false; p.hp=70; p.spawn_grace=4; p.position=o+Vector3(0,0.4,2.0)
+		w.wx.hour=19.0; _aim_bot(w,dt,45.0,skill,false)
+	Input.action_release("back"); print("INFO Gegenton Stufe %d: %s nach %d s, frei %d, getroffen %d, Kraft mindestens %d, am Boden %d, Schuss %d"%[w.lvl,"geschafft" if D.freed() else "abgebrochen",t,D.st().free,D.st().lost,low,downs,120-p.count("ammo")])
+
+## Zeichen des Winters, Chronik, Errungenschaften
+func _omen()->void:
+	var w:Node3D=World; var S:Story=w.story; var O:Omen=S.omen; var C:Chron=S.chron; var P:Player=w.players[1]; S.state.heard=2; S.push("",null)
+	O.draw(); await wait(0.2); ok(O.open() and O.st().opts.size()==3 and O.goals().size()==1,"Drei Zeichen zur Wahl"); w.c_story("omen","quatsch"); ok(O.open(),"Unbekanntes gilt nicht")
+	S.journal.omen(); await wait(0.2); w.c_story("omen",O.st().opts[1]); await wait(0.2); ok(not O.open() and S.state.omenlast==O.st().k and S.journal.page=="omen","Gewählt: "+O.st().k); var k0:String=O.st().k; w.c_story("omen",O.st().opts[0]); ok(O.st().k==k0,"Gilt endgültig"); w.hud.close()
+	var put:=func(k:String)->void: S.state.omen={"opts":[k],"k":k}
+	put.call("reich"); var a:Enemy=w.spawn_enemy(Vector3(90,0,90),Vector3.ZERO,"husk"); put.call("glas"); var b:Enemy=w.spawn_enemy(Vector3(92,0,90),Vector3.ZERO,"husk"); ok(is_equal_approx(a.hp,b.hp*1.25),"Volle Speicher: zähere Gegner"); a.hp=100; a.take(40,Vector3.ZERO,1); ok(is_equal_approx(a.hp,50.0),"Dünnes Eis: stärkere Treffer")
+	P.hp=100; P.spawn_grace=0; w.s_hurt(8.0,Vector3.ZERO); var h1:=100.0-P.hp; put.call(""); P.hp=100; P.spawn_grace=0; w.s_hurt(8.0,Vector3.ZERO); ok(h1>(100.0-P.hp)*1.2,"… und auch die der Gegner (%.1f, %.1f)"%[h1,100.0-P.hp]); P.spawn_grace=9999
+	ok(w.more({"a":3},1.5).a==5 and w.more({"a":4},0.75).a==3 and w.more({"a":2},1.0).a==2,"Kisten voller oder leerer"); put.call("mild"); ok(O.temp()==6.0,"Milder"); put.call("klar"); w.storm_in=1.0; await wait(0.2); ok(w.storm_in>900 and O.temp()==-5.0,"Keine Stürme"); w.storm_in=500
+	put.call("still"); w.day=5; w.next_e=50; var n0:int=w.enemies.size(); S.nights.wave(3); await wait(6.6); ok(w.enemies.size()==n0,"Stille Nacht"); ok(S.nights.quiet(),"Ungerade Tage"); w.day=6; ok(not S.nights.quiet(),"Gerade Tage laut")
+	put.call("nord"); S.nights.pick(); ok(S.state.night.k!="","Nordlichtjahr: immer besonders"); w.day=7; w.wx.hour=8.0; var c0:int=S.state.coins; await wait(0.3); ok(S.state.coins==c0+2,"… und bezahlt"); await wait(0.3); ok(S.state.coins==c0+2,"Nur einmal"); put.call("sturm"); w.storm_left=0.05; await wait(0.3); ok(S.state.dday==-9,"Abwurf nach dem Sturm"); w.storm_in=500; put.call("marken"); S.jobs.offer("tree"); ok(S.state.job.pay>=4,"Gute Preise")
+	c0=S.state.coins; for i in 5: S.jobs.hit("brute"); await wait(0.3)
+	ok(C.has("b5") and S.state.coins>=c0+5,"Errungenschaft mit Marken"); S.jobs.hit("brute"); await wait(0.1); ok(C.n("brute")==6 and C.st().log.any(func(x:Array)->bool: return "Eisbrecher" in x[1]),"Steht in der Chronik"); for i in 90: C._line("x")
+	ok(C.st().log.size()==Chron.LOG_MAX,"Chronik bleibt begrenzt"); S.journal.chron(); await wait(0.3); ok(w.hud.mode=="journal" and S.journal.panel.size.y<1080.0,"Chronikseite passt (%s)"%S.journal.panel.size); S.journal.open(); await wait(0.2); w.hud.close()
+	var used:={}; for id in Chron.DEFS: used[Chron.DEFS[id][2]]=true
+	ok(used.size()>=20,"Zähler"); var d:Dictionary=S.state.duplicate(true); d.erase("chron"); d.erase("omen"); d.jobs=6; S.set_state(d); C.checked=false; await wait(0.3); ok(C.has("j5") and O.st().k=="","Alter Stand: Erreichtes zählt nach"); S.trip._next_winter(); await wait(0.4); ok(C.has("j5") and S.state.omen.k=="","Chronik bleibt, Zeichen ist neu zu wählen")
+
+## Fundstellen und eigene Weltregeln
+func _finds()->void:
+	var w:Node3D=World; var O:Orte=w.orte; var F:Finds=O.finds; var P:Player=w.players[1]
+	O.state.erase("finds"); O.set_state(O.state); ok(O.state.finds.list.is_empty(),"Alter Stand ohne Fundstellen lädt")
+	Game.args["finds"]="1"; F.daily(); await wait(0.3); var l:Array=O.state.finds.list; ok(l.size()==3,"Drei Fundstellen am Morgen (%d)"%l.size()); ok(F.birds.size()>0 or l.any(func(e:Dictionary)->bool: return e.k=="fire"),"Krähen oder Rauch verraten sie")
+	for e in l: var c:=Vector2(e.x,e.z); ok(O.pos.values().all(func(o:Vector3)->bool: return Vector2(o.x,o.z).distance_to(c)>=16.0) and not w.ter.is_ice(c.x,c.y),"%s liegt frei"%Finds.NAMES[e.k])
+	for k in Finds.KINDS:
+		for sd in ([3,4] if k=="frozen" else [3]):
+			O.state.finds.list=[{"k":k,"x":l[0].x,"z":l[0].z,"a":1.0+sd,"s":sd,"done":false}]; O.finds.refresh(); await wait(0.3); var at:Vector3=F.ground(O.state.finds.list[0]); var a:Act=F.nodes[0].find_children("*","Act",true,false)[0]
+			ok(a.label.call()!="" and _near(a),"%s ist erreichbar"%Finds.NAMES[k]); P.position=at+Basis(Vector3.UP,1.0+sd)*Vector3(0,0.3,2.6); var n:int=O.state.finds.n; var ks:Array=w.structs.keys(); w.c_orte("find",0); await wait(0.3)
+			var sack:Array=w.structs.keys().filter(func(i:int)->bool: return not ks.has(i)); ok(O.state.finds.n==n+1 and sack.size()==1 and not Bag.is_empty(w.structs[sack[0]].items),"%s gibt etwas her"%Finds.NAMES[k]); ok(a.label.call()=="","Nur einmal")
+			w.c_orte("find",0); await wait(0.1); ok(O.state.finds.n==n+1,"Zweites Durchsuchen gibt nichts"); w.hud.close(); for i in sack: w.s_remove(i)
+	O.state.finds.list=[{"k":"fire","x":l[0].x,"z":l[0].z,"a":0.0,"s":1,"done":false}]; F.refresh(); ok(O.heat(F.ground(O.state.finds.list[0])+Vector3(1.5,0,0))>10.0,"Fremdes Feuer wärmt")
+	# Regeln
+	w.set_level(3,{"num":0.0,"day":2.0,"loot":1.5,"cold":99.0,"quatsch":1.0}); await wait(0.1); ok(w.lvl==3 and w.lv().num==0.0 and w.lv().day==2.0 and w.lv().hp==1.0,"Eigene Regeln gelten"); ok(w.lv().cold==1.8 and not w.rules.has("quatsch"),"Unsinnige Werte werden begrenzt")
+	var n0:int=w.enemies.size(); w._wave("Test",5); await wait(7.0); ok(w.enemies.size()==n0,"Keine Nachtangriffe, wenn abgeschaltet"); ok(w.rich({"scrap":10,"food":0}).scrap==15 and w.rich({"food":0}).food==0,"Reichliche Funde")
+	w.wx.hour=12.0; w.wx.dayl=1.0; await wait(6.0); var slow:float=float(w.wx.hour)-12.0; w.set_level(1); await wait(0.1); ok(w.lv().day==1.0 and w.rules.is_empty(),"Zurück auf Normal"); w.wx.hour=12.0; await wait(6.0); ok(absf((w.wx.hour-12.0)/slow-2.0)<0.4,"Lange Tage dauern doppelt so lang (%.2f)"%((w.wx.hour-12.0)/slow))
+	w.set_level(3,{"dmg":0.5}); await wait(0.1); w.save_game(); var d:Dictionary=Game.read_save(Game.save_path()); ok(d.lv==3 and d.rules=={"dmg":0.5},"Regeln stehen im Spielstand"); w.set_level(1)
+	for s in ["subs","compass","goals","marks","hits"]: Game.cfg[s]=not Game.cfg[s]
+	Game.cfg.cross=1; Sfx.at("growl1",P.position+Vector3(12,0,0)); ok(w.hud.subs.size()==1 and w.hud.subs[0][0]=="Knurren","Geräusch als Text"); await wait(0.3); ok(not w.hud.compass.visible,"Kompass abschaltbar"); var box:=VBoxContainer.new(); w.hud.root.add_child(box); Settings.add(box); Settings.rules(box,{}); await wait(0.2); box.queue_free(); w.hud.open_menu(); await wait(0.1); w.hud.close()

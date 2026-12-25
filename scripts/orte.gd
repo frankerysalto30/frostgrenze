@@ -109,7 +109,8 @@ func _process(d:float)->void:
 	if see_t<=0:
 		see_t=0.7
 		for k in pos: if not state.seen.has(k) and not state.off.has(k) and p.position.distance_to(pos[k])<(32.0 if k!="station" else 45.0): World.c_orte.rpc_id(1,"see",k)
-	var au:=World.wx.aurora(); for l in stones: l.light_energy=au*1.6; l.visible=au>0.05
+	var au:=World.wx.aurora(); if World.story.dawn.sings(): au=1.0
+	for i in stones.size(): var e:float=maxf(au*1.6,World.story.dawn.flash.get(i,0.0)*3.0); stones[i].light_energy=e; stones[i].visible=e>0.05
 	if spin>0: spin-=d; blade.rotation.z+=d*minf(spin,3.0)*14.0
 	if fish.is_empty(): return
 	if p.downed or p.position.distance_to(holes[fish.i])>2.6: fish={}; World.hud.msg("Leine eingeholt.",2); return
@@ -134,7 +135,7 @@ func _top(c:Vector2,r:Vector2,ry:float)->float:
 	return h
 func setup(t:Terrain)->void:
 	ter=t; name="Orte"; pos={"cabin":t.at(0,20),"camp":t.at(-78,-98),"farm":t.at(96,92),"station":t.at(112,-88),"pier":Vector3(-62,t.lake_y,56),"shack":World.story.at_.shack}
-	finds=Finds.new(); finds.O=self; add_child(finds); _tower(); _mill(); _plane(); _chapel(); _ice(); _bus(); _stand(); _ring(); _mine(); _signs(); _post()
+	finds=Finds.new(); finds.O=self; add_child(finds); _tower(); _mill(); _plane(); _chapel(); _ice(); _bus(); _stand(); _ring(); _mine(); _signs(); _post(); World.story.dawn.setup()
 func _spot(k:String,p:Vector3,ry:float,kind:String,tab:String)->void: spots.append([k,[p,ry,kind,tab]])
 func _tower()->void:
 	var c:=World.story.flat(WANT.tower,14.0,2.4) as Vector2; World.story.clear_trees(c,5.5); var n:=_root("tower"); var y:=ter.height(c.x,c.y); var o:=Vector3(c.x,y,c.y); pos.tower=o; var g:=Geo.new(61)
