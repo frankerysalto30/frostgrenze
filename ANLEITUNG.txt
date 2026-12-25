@@ -253,3 +253,7 @@ SPIELSTAND
 Einstellungen: Im Hauptmenü oder mit Esc. Bei schwachen Rechnern unter Grafik zuerst
 "Auflösung der Welt" und "Schatten" senken. Beim Anlegen einer Welt lassen sich unter
 "Eigene Regeln" Gegner, Kälte, Stürme, Tageslänge, Funde und Verluste einstellen.
+
+FOTOMODUS
+  P startet ihn, auch über das Esc-Menü. Die Kamera fliegt frei um eure Figur, die Bilder
+  landen im Windows-Ordner Bilder unter "Frostgrenze". Allein hält das Spiel so lange an.

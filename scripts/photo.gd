@@ -33,7 +33,7 @@ func on()->bool: return cam!=null
 func start()->void:
 	var p:=World.local
 	if on() or hud.mode!="" or p==null: return
-	if p.downed or p.seat>=0 or get_viewport().get_camera_3d()!=p.cam: hud.toast("Hier geht der Fotomodus gerade nicht."); return
+	if p.downed or p.seat>=0 or p.sled.on or get_viewport().get_camera_3d()!=p.cam: hud.toast("Hier geht der Fotomodus gerade nicht."); return
 	if p.build_i>=0: p.set_build(-1)
 	hud._lock("photo"); Input.mouse_mode=Input.MOUSE_MODE_CAPTURED; hp0=p.hp; pose=0; mood=0; blur=false; yaw=p.yaw; pitch=-0.12
 	me=Player.new(); me.pid=-7; me.pname=""; me.position=p.position; World.add_child(me); me.process_mode=Node.PROCESS_MODE_ALWAYS; me.set_process(false); me.set_physics_process(false); me.collision_layer=0; me.color=[Color(0.10,0.13,0.10),Color(0.09,0.12,0.17),Color(0.17,0.10,0.07),Color(0.14,0.13,0.09)][World.pidx(p.pid)%4]; me.cloth=p.cloth.duplicate(); me.hum.player_look(me.cloth,me.color)
