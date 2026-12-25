@@ -13,7 +13,7 @@ CUT=dict(shot=3200,bolt=2600,reload=2600,empty=2200,swing=1100,hit=900,treefall=
 def save(name,x,peak=.8):
     c=CUT.get(name) or CUT.get(name.rstrip("0123456789")) or {"snow":1100,"chop":900,"wood":700,"growl":1400}.get(name.rstrip("0123456789"),2000)
     x=sosfilt(butter(3,c,'low',fs=SR,output='sos'),np.asarray(x,float))
-    if name not in("wind","storm","fire"): k=int(SR*.004); x[:k]*=np.linspace(0,1,k)
+    if name not in("slide","wind","storm","fire"): k=int(SR*.004); x[:k]*=np.linspace(0,1,k)
     x=np.asarray(x,float); x=x/np.abs(x).max()*peak; wavfile.write(O+name+".wav",SR,(x*32767).astype(np.int16))
 def loop(x,fade=1.0):
     k=int(SR*fade); a=x[:-k].copy(); w=np.linspace(0,1,k); a[:k]=x[:k]*np.sqrt(w)+x[-k:]*np.sqrt(1-w); return a
@@ -84,3 +84,4 @@ save("bark",verb(seq(.75,[(0,bark(235),1),(.30,bark(215),.85)]),.5,.18),.55)
 t=T(1.0); save("whine",np.sin(2*np.pi*np.cumsum(np.interp(t,[0,.3,1],[430,560,390]))/SR)*np.interp(t,[0,.15,.6,1],[0,1,.5,0])*(1+.25*np.sin(2*np.pi*17*t)),.25)
 # Klangstein: ein weicher, runder Ton (Tonhoehe kommt ueber das Abspieltempo)
 t=T(2.2); save("tone",verb((np.sin(2*np.pi*220*t)+.35*np.sin(2*np.pi*440.6*t)*np.exp(-t/.5)+.12*np.sin(2*np.pi*1188*t)*np.exp(-t/.12))*np.exp(-t/.7)*np.interp(t,[0,.02,2.2],[0,1,1]),1.6,.35),.5)
+save("slide",loop(f(n(5),"low",420)*slow(5,3,.7,1)+bp(n(5),300,900)*.35*slow(5,5,.5,1),1.0),.45)

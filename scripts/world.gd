@@ -115,7 +115,7 @@ func _struct_data()->Array:
 	n=n.strip_edges().left(20); if n=="": n="Spieler"
 	while names.values().has(n): n+="*"
 	var en:=[]
-	for e in enemies.values(): en.append([e.id,e.position,e.rotation.y,e.dead,e.corpse==null,e.kind,e.sleep])
+	for e in enemies.values(): en.append([e.id,e.position,e.rotation.y,e.dead,e.corpse==null,e.boss if e.boss!="" else e.kind,e.sleep])
 	story.snap_state(); order.append(id); s_full.rpc_id(id,{"hour":wx.hour,"storm":wx.storm_t,"temp":wx.temp,"day":day,"structs":_struct_data(),"trees":forest.gone.keys(),"looted":looted.keys(),"boxes":boxes,"pz":pz,"names":names,"order":order,"enemies":en,"me":saved_players.get(n,{}),"myname":n,"story":story.state,"orte":orte.state,"lv":lvl,"notes":notes})
 	s_join.rpc(id,n,order)
 @rpc("authority","reliable") func s_refuse(t:String)->void: Game.fail(t)
@@ -434,7 +434,7 @@ func _mk_enemy(id:int,p:Vector3,k:="husk")->Enemy: var e:=Enemy.make(id,p,k); e.
 @rpc("authority","call_local","reliable") func e_anim(id:int,n:String)->void: if enemies.has(id) and not enemies[id].dead: enemies[id].anim(n)
 @rpc("authority","call_local","reliable") func e_die(id:int)->void:
 	if not enemies.has(id) or enemies[id].dead: return
-	enemies[id].die(); if is_host(): story.state.kills+=1; story.jobs.hit(enemies[id].kind); if enemies[id].kind=="heim": story.dawn.hurt_one()
+	enemies[id].die(); if is_host(): story.state.kills+=1; story.jobs.hit(enemies[id].kind); story.legend.fell(enemies[id]); if enemies[id].kind=="heim": story.dawn.hurt_one()
 	if is_host(): get_tree().create_timer(90).timeout.connect(func()->void: if is_host() and enemies.has(id): s_egone.rpc(id))
 @rpc("authority","call_local","reliable") func s_egone(id:int)->void: if enemies.has(id): enemies[id].queue_free(); enemies.erase(id); boxes.erase("e%d"%id); hud.box_changed("e%d"%id)
 @rpc("any_peer","call_local","reliable") func c_hit(id:int,dmg:float,dir:Vector3)->void: if is_host() and enemies.has(id): enemies[id].take(clampf(dmg,0,250),dir,sid())
@@ -516,9 +516,14 @@ func e_scream(e:Enemy)->void:
 
 # ---------- Wurfgegenstaende und Fallen ----------
 @rpc("any_peer","call_local","reliable") func c_throw(k:String,p:Vector3,v:Vector3)->void:
-	if is_host() and k in Thrown.KINDS and p.is_finite() and v.is_finite(): s_throw.rpc(next_t,k,p,v.limit_length(22)); next_t+=1
-@rpc("authority","call_local","reliable") func s_throw(id:int,k:String,p:Vector3,v:Vector3)->void:
-	if running: next_t=maxi(next_t,id+1); var t:=Thrown.new(); t.id=id; t.kind=k; t.vel=v; t.position=p; add_child(t); thrown[id]=t
+	if is_host() and k in Thrown.KINDS and p.is_finite() and v.is_finite(): s_throw.rpc(next_t,k,p,v.limit_length(22),sid()); next_t+=1
+@rpc("authority","call_local","reliable") func s_throw(id:int,k:String,p:Vector3,v:Vector3,by:=0)->void:
+	if running: next_t=maxi(next_t,id+1); var t:=Thrown.new(); t.id=id; t.kind=k; t.by=by; t.vel=v; t.position=p; add_child(t); thrown[id]=t
+@rpc("authority","call_local","reliable") func s_snowed(who:int,by:int)->void:
+	if not running: return
+	if is_host(): story.chron.hit("snow")
+	if local.pid==who: local.recoil=0.06; hud.toast("Schneeball von %s!"%names.get(by,"irgendwem"))
+	elif local.pid==by: hud.toast("Treffer! %s hat Schnee im Kragen."%names.get(who,"Jemand"))
 @rpc("authority","call_local","reliable") func s_burst(id:int,p:Vector3)->void: if thrown.has(id): thrown[id].burst(p)
 var trap_t:=0.0
 func _traps(d:float)->void:

@@ -76,6 +76,8 @@ func run()->void:
 	if part=="dog": await _dog()
 	if part=="dawn": await _dawn()
 	if part=="omen": await _omen()
+	if part=="leg": await _leg()
+	if part=="rodel": await _rodel()
 	if part=="ringkampf": await _ringkampf()
 	if part=="old":
 		# Spielstand aus 0.2 (Mengen statt Faecher, Truhen als Mengenliste)
@@ -628,3 +630,44 @@ func _omen()->void:
 	ok(C.st().log.size()==Chron.LOG_MAX,"Chronik bleibt begrenzt"); S.journal.chron(); await wait(0.3); ok(w.hud.mode=="journal" and S.journal.panel.size.y<1080.0,"Chronikseite passt (%s)"%S.journal.panel.size); S.journal.open(); await wait(0.2); w.hud.close()
 	var used:={}; for id in Chron.DEFS: used[Chron.DEFS[id][2]]=true
 	ok(used.size()>=20,"Zähler"); var d:Dictionary=S.state.duplicate(true); d.erase("chron"); d.erase("omen"); d.jobs=6; S.set_state(d); C.checked=false; await wait(0.3); ok(C.has("j5") and O.st().k=="","Alter Stand: Erreichtes zählt nach"); S.trip._next_winter(); await wait(0.4); ok(C.has("j5") and S.state.omen.k=="","Chronik bleibt, Zeichen ist neu zu wählen")
+
+## Jagd auf Legenden: Spur, drei Tiere, Trophaeen
+func _leg()->void:
+	var w:Node3D=World; var S:Story=w.story; var L:Legend=S.legend; var P:Player=w.players[1]; S.state.heard=2; w.day=5; w.wx.hour=10.0; P.spawn_grace=9999; S.push("",null); L.start("king"); await wait(0.3)
+	ok(L.on() and L.act!=null and L.goals().size()==1 and L.marks().size()==1,"Spur gefunden")
+	for i in 3: P.position=L.at()+Vector3(0,0.4,2.2); await wait(0.5); ok(_near(L.act),"Spur %d erreichbar"%(i+1)); w.c_story("trace"); await wait(0.2); ok(L.st().step==i+1 and Vector2(L.st().x-L.st().ox,L.st().z-L.st().oz).length()<70.0,"Führt nach "+L.where())
+	ok(L.act==null,"Ende der Spur"); P.position=L.at()+Vector3(18,1.0,0); P.position.y=w.ter.height(P.position.x,P.position.z)+0.4; await wait(0.5); var e:Enemy=w.enemies.get(L.beast); ok(e!=null and e.boss=="king" and e.kind=="wolf" and e._pack(),"Leitwolf mit Rudel")
+	var h0:=e.hp; e.take(100,Vector3.ZERO,1); ok(is_equal_approx(e.hp,h0-45.0),"Rudel schützt ihn"); for x in w.enemies.values(): if x!=e: w.s_egone(x.id)
+	e.hp=e.full*0.6; await wait(0.4); ok(e.called==1 and e._pack(),"Ruft sein Rudel"); var c0:int=S.state.coins; for x in w.enemies.values(): if x!=e: w.s_egone(x.id)
+	e.take(250,Vector3.ZERO,1); e.take(250,Vector3.ZERO,1); await wait(0.4); ok(L.has("king") and not L.on() and S.state.coins>=c0+6 and L.wall.get_child_count()==1,"Erlegt, Trophäe hängt"); ok(w.structs.values().any(func(x:Structure)->bool: return x.type=="sack" and x.position.distance_to(e.position)<2.0),"Beute liegt da")
+	# Eishirsch
+	var tr:=-1; var bd:=1e9; for i in w.forest.trees.size(): var q:Vector3=w.forest.trees[i][0]; if not w.forest.gone.has(i) and w.ter.normal(q.x,q.z).y>0.97 and q.length()>45.0 and q.length()<bd and w.forest.trees[i][2]>=1.0: bd=q.length(); tr=i
+	var b:Vector3=w.forest.trees[tr][0]; L.start("stag"); L.st().step=3; var far:=Vector3(200,0,200); e=w.spawn_enemy(w.ter.at(b.x+9.0,b.z,0.2),Vector3.ZERO,"stag"); L.beast=e.id; e.full=e.hp; P.position=w.ter.at(b.x-6.0,b.z,0.3); await wait(0.1); ok(e.armor(1)<0.5,"Hält viel aus"); e.state=10; e.tm=0.6; await wait(2.2); ok(e.daze>0 and e.armor(1)==1.0,"Rennt in den Baum und ist benommen (%.1f)"%e.daze)
+	e.daze=0; e.state=0; e.tm=9; P.position=w.ter.at(b.x-14.0,b.z+14,0.3); P.hp=100; e.position=P.position+Vector3(-9,0.4,3); P.spawn_grace=0; e.state=10; e.tm=0.6; await wait(2.0); ok(P.hp<100,"Trifft, wer stehen bleibt (%d)"%P.hp); P.spawn_grace=9999; var dash:=0; for i in 24: await wait(0.5); if e.state==11: dash+=1
+	ok(dash>0 and w.enemies.has(e.id) and e.position.distance_to(P.position)<70.0,"Greift immer wieder an (%d)"%dash); w.e_die(e.id); await wait(0.3); ok(L.has("stag") and L.wall.get_child_count()==2,"Zweite Trophäe")
+	# Graeber
+	L.start("digger"); L.st().step=3; var o:=Vector3(0,0,0); o=P.position; e=w.spawn_enemy(w.ter.at(o.x+14,o.z,0.2),Vector3.ZERO,"digger"); L.beast=e.id; e.full=e.hp; w.e_anim(e.id,"!dig"); e.dig_t=30.0; await wait(0.2); var h1:=e.hp; e.take(100,Vector3.ZERO,1); ok(e.under and e.hp==h1 and e.armor(1)==0.0,"Unter dem Schnee unverwundbar")
+	await wait(2.0); ok(e.tgt==0,"Wer steht, bleibt unbemerkt"); Input.action_press("fwd"); Input.action_press("sprint"); var up:=false; for i in 40: await wait(0.25); P.yaw+=PI if i%4==3 else 0.0; if not e.under: up=true; break
+	Input.action_release("fwd"); Input.action_release("sprint"); ok(up,"Schritte locken ihn hervor"); ok(e.position.distance_to(P.position)<6.0,"Er bricht in der Nähe heraus (%.1f)"%e.position.distance_to(P.position)); e.take(100,Vector3.ZERO,1); ok(e.hp<h1,"Oben verwundbar"); w.e_anim(e.id,"!dig"); e.dig_t=20; e.ignite(4.0); await wait(0.2); ok(not e.under and e.daze>0,"Feuer treibt ihn nach oben")
+	w.e_die(e.id); await wait(0.4); ok(L.st().done.size()==3 and S.chron.has("leg3"),"Alle drei Legenden"); var l:Enemy=w.spawn_enemy(P.position+Vector3(20,0,0),Vector3.ZERO,"lurk"); w.e_sleep(l.id); await wait(0.2); ok(L.marks().size()==1,"Klaue zeigt Lauerer"); w.s_egone(l.id)
+	S.trip._next_winter(); await wait(0.3); ok(L.st().done.size()==3 and not L.on(),"Trophäen bleiben im nächsten Winter"); w.wx.hour=9.0; L.start("king"); w.day+=2; await wait(0.3); ok(not L.on() or Game.args.has("nospawn"),"Alte Spur verweht")
+
+## Rodel und Schneeball
+func _rodel()->void:
+	var w:Node3D=World; var P:Player=w.players[1]; var C:Chron=w.story.chron; P.spawn_grace=9999; P.bag=Bag.empty(Bag.SIZE); P.put("rodel",1); P.select(0); var bs:=0.0; var at:=Vector2.ZERO; var dir:=0.0
+	# steilster freier Hang
+	for i in 4000:
+		var c:=Vector2(randf_range(-150,150),randf_range(-150,150)); if c.length()>150 or not w.forest.free_spot(c,2.0): continue
+		var n:Vector3=w.ter.normal(c.x,c.y); if n.y<0.82 or 1.0-n.y<bs: continue
+		var g:=Vector2(n.x,n.z).normalized(); var fr:=true; for q in 8: if w.ter.height(c.x+g.x*(q+1)*3,c.y+g.y*(q+1)*3)>w.ter.height(c.x+g.x*q*3,c.y+g.y*q*3): fr=false
+		for tr in w.forest.trees.size(): var tp:Vector3=w.forest.trees[tr][0]; var rel:=Vector2(tp.x,tp.z)-c; var al:=rel.dot(g); if fr and al>-2 and al<26 and absf(rel.cross(g))<2.0: fr=false
+		if fr: bs=1.0-n.y; at=c; dir=atan2(-g.x,-g.y)
+	ok(bs>0.01,"Freier Hang (%.2f)"%bs); P.position=w.ter.at(at.x,at.y,0.3); P.yaw=dir; await wait(0.6); P.attack(); await wait(0.2); ok(P.sled.on,"Aufgestiegen"); var vm:=0.0; for i in 8: await wait(0.25); vm=maxf(vm,P.sled.v)
+	ok(vm>5.0,"Bergab von selbst schnell (%.1f m/s)"%vm); ok(not P.sled.on or P.position.distance_to(w.ter.at(at.x,at.y))>5.0,"Kommt voran"); P.sled.stop(); ok(P.sled.node==null and P.floor_snap_length==0.35,"Abgestiegen")
+	# Kegeln und Aufprall
+	var f:Vector3=w.ter.at(11,46,0.3); P.position=f; P.yaw=PI; await wait(0.5); P.sled.start(); P.sled.v=9.0; var e:Enemy=w.spawn_enemy(w.ter.at(11,48.6,0.1),Vector3.ZERO,"husk"); e.set_physics_process(false); var h:=e.hp; await wait(0.5); ok(e.hp<h-20 and C.n("sledhit")==1,"Umgefahren (%.0f)"%(h-e.hp)); P.sled.stop(); w.s_egone(e.id)
+	var tr:Vector3=Vector3.ZERO; for i in w.forest.trees.size(): var q:Vector3=w.forest.trees[i][0]; if w.forest.trees[i][2]>=1.0 and not w.forest.gone.has(i) and w.ter.normal(q.x,q.z).y>0.975 and absf(w.ter.height(q.x,q.z+4)-q.y)<0.6: tr=q; break
+	P.hp=100; P.spawn_grace=-1; P.position=w.ter.at(tr.x,tr.z+4.0,0.3); P.yaw=0.0; await wait(0.4); P.sled.start(); P.sled.v=13.0; await wait(0.8); ok(not P.sled.on and P.hp<95,"Aufprall wirft ab (%d)"%P.hp); P.spawn_grace=9999
+	P.position=f; P.yaw=0; await wait(0.4); P.sled.start(); await wait(2.0); ok(P.sled.v<2.5,"In der Ebene wird er langsam (%.1f)"%P.sled.v); Input.action_press("fwd"); await wait(1.0); ok(P.sled.v>2.0,"Anschieben"); Input.action_release("fwd"); Input.action_press("jump"); await wait(0.1); Input.action_release("jump"); ok(not P.sled.on,"Leertaste steigt ab")
+	# Schneeball
+	P.select(5); ok(P.in_hand()=="","Leere Hand"); await wait(0.6); P.position=f; P.yaw=PI; P.pitch=0.0; e=w.spawn_enemy(w.ter.at(11,75,0.1),Vector3.ZERO,"husk"); e.state=0; e.tm=60; await wait(0.3); var c0:Vector3=e.goal; P.attack(); await wait(0.1); ok(w.thrown.size()==1,"Schneeball fliegt"); await wait(2.5); ok(w.thrown.is_empty(),"und zerplatzt"); w.s_throw(900,"snow",e.position+Vector3(6,3,0),Vector3(0,-2,0),1); await wait(1.2); ok(e.goal!=c0,"Lärm lockt Erfrorene"); w.s_snowed(1,1); ok(C.n("snow")==1,"Zählt für die Chronik")

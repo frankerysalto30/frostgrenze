@@ -18,6 +18,9 @@ var bag:=start_bag()	## 40 Faecher, die ersten 10 sind die Schnellleiste
 var sel:=0			## gewaehltes Fach der Schnellleiste
 var cloth:={"head":0,"body":0,"hands":0,"feet":0}
 var mag:=5
+var sled:=Sled.new(self)	## Rodel, siehe sled.gd
+var riding:=false			## Mitspieler rodelt (Abbild)
+var sled3:Node3D
 var skill:=Skills.new(self)	## Fertigkeiten, siehe skills.gd
 var downed:=false
 var down_t:=0.0
@@ -201,7 +204,7 @@ func _process(d:float)->void:
 	if not mine: _other(d); return
 	_vitals(d); _view(d); _interact(d); _building(d)
 	send_t-=d
-	if send_t<=0: send_t=0.05; World.p_state.rpc(position,yaw,pitch,Vector2(velocity.x,velocity.z).length() if is_on_floor() else -1.0,(wpn+(10 if in_hand() in ["rifle2","axe2"] else 0)) if build_i<0 else 0,torch,downed,cloth)
+	if send_t<=0: send_t=0.05; World.p_state.rpc(position,yaw,pitch,Vector2(velocity.x,velocity.z).length() if is_on_floor() else -1.0,((wpn+(10 if in_hand() in ["rifle2","axe2"] else 0)) if build_i<0 else 0)+(20 if sled.on else 0),torch,downed,cloth)
 func _unhandled_input(e:InputEvent)->void:
 	if not mine or lock: return
 	if e is InputEventMouseMotion and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
@@ -244,6 +247,7 @@ func _physics_process(d:float)->void:
 	if not mine: return
 	if seat>=0: spawn_grace-=d; stamina=minf(100,stamina+9.0*d); return
 	if climb_t>0: _climb(d); return
+	if sled.on: spawn_grace-=d; stamina=minf(100,stamina+5.0*d); sled.step(d); return
 	spawn_grace-=d; var mv:=Vector2.ZERO; var cold:=clampf((35.2-body)/3.0,0,1)
 	if not lock and not downed: mv=Input.get_vector("left","right","fwd","back")
 	if autorun:
@@ -253,7 +257,7 @@ func _physics_process(d:float)->void:
 	if sleeping and mv.length()>0.3: wake_up()
 	var run:=(Input.is_action_pressed("sprint") if not Game.cfg.run_toggle else run_on) and mv.y<-0.1 and stamina>1.0 and aim<0.3 and not lock and not downed
 	var sp:=(RUN*(1.06 if World.story.jobs.up("schuhe") else 1.0) if run else WALK)*(1.0-0.38*cold)*lerpf(1.0,0.55,aim)*(0.62 if World.story.dawn.carries(pid) else 1.0); var dir:=Vector3(mv.x,0,mv.y).rotated(Vector3.UP,yaw)
-	stamina=clampf(stamina+(-11.0*(1.0-skill.f("lauf")) if run and mv.length()>0.1 else 9.0*(1.0-0.5*cold))*d,0,100)
+	stamina=clampf(stamina+(-11.0*(1.0-skill.f("lauf"))*(0.75 if World.story.legend.has("stag") else 1.0) if run and mv.length()>0.1 else 9.0*(1.0-0.5*cold))*d,0,100)
 	if run: wet=minf(100,wet+d*0.10)
 	if run and mv.length()>0.1 and is_on_floor(): skill.up("lauf",Vector2(velocity.x,velocity.z).length()*d/30.0)
 	var acc:=11.0 if is_on_floor() else 2.5; velocity.x=lerpf(velocity.x,dir.x*sp,minf(1,acc*d)); velocity.z=lerpf(velocity.z,dir.z*sp,minf(1,acc*d))
@@ -375,6 +379,11 @@ func throw()->void:
 	var id:=in_hand(); if Bag.take(bag,id,1)<1: return
 	var o:=cam.global_position; var f:=-cam.global_basis.z; var at:=o+f*0.6 if ray(o,f,0.8,1).is_empty() else o
 	World.c_throw.rpc_id(1,id,at,f*15.0+Vector3.UP*2.5+velocity*0.5); World.p_anim.rpc("swing"); Sfx.ui("swing",-8); busy=0.8; bag_changed()
+## Leere Haende: Schneeball. Macht kaum Schaden, aber Laerm am Aufschlagort
+func snowball()->void:
+	if roofed or Orte.deep(position): busy=0.2; return
+	act_kind="toss"; busy=0.7; var o:=cam.global_position; var f:=-cam.global_basis.z; if not ray(o,f,0.8,1).is_empty(): return
+	World.c_throw.rpc_id(1,"snow",o+f*0.6,f*17.0+Vector3.UP*2.0+velocity*0.5); World.p_anim.rpc("swing"); Sfx.ui("swing",-12)
 func give(it:Dictionary)->void:
 	var any:=false
 	for k in it: if Game.INFO.has(k): put(k,it[k]); any=true
@@ -483,9 +492,10 @@ func _view(d:float)->void:
 	var cold:=clampf((35.0-body)/2.5,0,1); recoil=lerpf(recoil,0,minf(1,d*9)); var t:=Time.get_ticks_msec()/1000.0; var fs:=Vector2(velocity.x,velocity.z).length(); var mvk:=clampf(fs/WALK,0,1.4) if is_on_floor() else 0.0
 	rotation.y=yaw; var shake:=Vector2(sin(t*31.0),cos(t*27.0))*0.0022*cold if Game.cfg.shake else Vector2.ZERO; var bk:=1.0 if Game.cfg.bob else 0.0
 	cam.rotation=Vector3(pitch+recoil*0.9+shake.x,shake.y,sin(bob*0.5)*0.004*mvk*bk); cam.position=Vector3(sin(bob*0.5)*0.022*mvk*bk*(1-aim),1.68+absf(sin(bob*0.5))*0.035*mvk*bk*(1-aim*0.8),0)
+	if sled.on: cam.position=Vector3(0,1.05,0.05); cam.rotation.z-=sled.node.rotation.z*0.35 if Game.cfg.shake else 0.0
 	if downed: cam.position.y=0.45; cam.rotation.z=0.5
 	var can:=not lock and not downed and build_i<0 and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED or Game.args.has("bot")
-	var glas:=in_hand()=="binoc"; var want:=1.0 if can and (wpn==1 or glas) and (Input.is_action_pressed("aim") if not Game.cfg.aim_toggle else aim_on) and act_kind!="reload" else 0.0; aim=move_toward(aim,want,d*5.0); cam.fov=lerpf(Game.cfg.fov,Game.cfg.fov*(0.16 if glas else (0.66 if in_hand()!="rifle2" else 0.30)),smoothstep(0,1,aim))
+	var glas:=in_hand()=="binoc"; var want:=1.0 if can and (wpn==1 or glas) and (Input.is_action_pressed("aim") if not Game.cfg.aim_toggle else aim_on) and act_kind!="reload" else 0.0; aim=move_toward(aim,want,d*5.0); cam.fov=lerpf(Game.cfg.fov,Game.cfg.fov*(0.16 if glas else (0.66 if in_hand()!="rifle2" else 0.30)),smoothstep(0,1,aim))*(1.0+0.14*smoothstep(5.0,16.0,sled.v if sled.on else 0.0))
 	var w:=ray(cam.global_position,-cam.global_basis.z,1.15,1); wall_near=lerpf(wall_near,1.0-cam.global_position.distance_to(w.position)/1.15 if w else 0.0,minf(1,d*9))
 	if aim_on and not (wpn==1 or glas): aim_on=false
 	busy=maxf(0,busy-d*(1.0+skill.f("schuss") if act_kind in ["reload","bolt"] else 1.0)); if busy<=0 and act_kind!="": if act_kind=="reload": _reloaded()
@@ -539,6 +549,10 @@ func attack()->void:
 			"binoc": pass
 			"meal": eat_meat(true)
 			"molotov","flare","lure": throw()
+			"rodel":
+				if sled.on: sled.stop()
+				else: sled.start()
+			"": snowball()
 			"wood","scrap","cloth","steel": World.hud.msg("Bauen mit {build}",2)
 			_: if in_hand()!="": wear(sel)
 	elif stamina>5:
@@ -613,7 +627,11 @@ func net(p:Vector3,y:float,pi:float,sp:float,w:int,l:bool,dn:bool,c:Dictionary)-
 	net_pos=p; net_yaw=y; pitch=pi; net_speed=sp; torch=l; downed=dn
 	if position.distance_to(p)>6: position=p
 	if wpn!=w%10: wpn=w%10
-	better=w>=10
+	better=(w/10)%2==1
+	if riding!=(w>=20):
+		riding=w>=20
+		if riding: sled3=Sled.model(); add_child(sled3)
+		else: sled3.queue_free(); sled3=null
 	if c!=cloth: cloth=c.duplicate(); hum.player_look(cloth,color)
 func anim(n:String)->void: if hum: hum.play(n,1.3,true); anim_t=0.45
 func _other(d:float)->void:
@@ -623,6 +641,7 @@ func _other(d:float)->void:
 	if axe_b==Basis(): var hb:=hum.sk.get_bone_global_rest(hum.sk.find_bone("hand_r")).basis.orthonormalized(); axe_b=hb.inverse()*Basis(Vector3(0,-1,0),Vector3(0,0,1),Vector3(-1,0,0)); axe_o=hb.inverse()*Vector3(-0.085,-0.03,-0.14)
 	axe3.transform=Transform3D(axe_b,axe_o)
 	if downed: hum.play("death"); return
+	if riding: hum.play("kneel"); hum.position=Vector3(0,0.16,0); sled3.rotation.y=yaw; return
 	if anim_t>0: return
 	var sf:="_gun" if wpn==1 else ("_axe" if wpn==2 else "")
 	if net_speed<0: hum.play("jump"+sf)
