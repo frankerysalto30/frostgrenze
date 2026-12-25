@@ -1,0 +1,1 @@
+Lies zuerst [AGENTS.md](../AGENTS.md) im Hauptordner und halte dich daran. Dort steht, welche Dokumente vor der Arbeit zu lesen und welche danach zu aktualisieren sind. Danach `docs/ki/STAND.md` für den aktuellen Stand.
