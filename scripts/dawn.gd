@@ -36,7 +36,7 @@ func ring()->Vector3: return World.orte.pos.ring
 func start_p()->Vector3: var p:Vector3=World.orte.pos.plane; return S.ter.at(p.x-7.5,p.z+6.5)
 func carries(pid:int)->bool: return on() and not st().is_empty() and st().horn==1 and st().by==pid
 func setup()->void:
-	var o:=ring(); S.act(Vector3(1.7,1.0,1.3),o+Vector3(0,0.75,0),_label,_use,1.2)
+	var o:=ring(); S.act(Vector3(1.8,0.6,1.3),o+Vector3(0,0.25,0),_label,_use,1.2)
 	for i in KEYS.size():
 		var a:float=TAU*[0,1,4,5,8][i]/9; var q:=S.ter.at(o.x+cos(a)*4.6,o.z+sin(a)*4.6); S.act(Vector3(1.3,2.0,1.3),q+Vector3(0,1.1,0),func()->String: return "Den Stein anschlagen" if ready() and st().horn==2 and st().seq<LEN.size() else "",func()->void: World.c_story.rpc_id(1,"stone",i))
 	hum=AudioStreamPlayer3D.new(); hum.stream=Sfx.loop("lure"); hum.unit_size=9; hum.max_db=-7; hum.volume_db=-8; hum.max_distance=130; hum.bus="Effekte"; hum.pitch_scale=1.5; hum.position=o+Vector3(0,2,0); add_child(hum)
